@@ -1,0 +1,1589 @@
+# SamCode — Build Plan (v1.0 → Cloud)
+
+> **What this is:** the step-by-step implementation plan for SamCode, built from the spec pack in [`specs/`](specs/00-README.md).
+> It is split into **Phases → Tasks → Sub-tasks**, each with a checklist. Every task names the spec files you **must** read before you write code.
+> **Starting point:** the working prototype in `src/` (≈ 380 lines, see §4). We grow it into the monorepo the specs describe; we do not throw away what already works.
+> **Created:** 2026-12-09 · **Plan version:** 1.0 · **Owner:** Samboy (Misnova Technologies Ltd)
+
+---
+
+## Contents
+
+1. [Mandatory rules for AI agents and developers](#1-mandatory-rules-for-ai-agents-and-developers)
+2. [How to use the checklists](#2-how-to-use-the-checklists)
+3. [Spec context index (the tags)](#3-spec-context-index-the-tags)
+4. [Current app audit: where we pick up](#4-current-app-audit-where-we-pick-up)
+5. [Spec conflicts and decisions to make](#5-spec-conflicts-and-decisions-to-make)
+6. [Progress tracker](#6-progress-tracker)
+7. Phases
+   - [Phase 0 — Baseline & migration prep](#phase-0--baseline--migration-prep-prototype--repo)
+   - [Phase 1 — Foundation & monorepo (M0)](#phase-1--foundation--monorepo-m0)
+   - [Phase 2 — Providers & core loop (M1)](#phase-2--providers--core-loop-m1)
+   - [Phase 3 — Tools, permissions & checkpoints (M2)](#phase-3--tools-permissions--checkpoints-m2)
+   - [Phase 4 — TUI, themes & settings (M3)](#phase-4--tui-themes--settings-m3)
+   - [Phase 5 — Context & sessions (M4) → Public beta](#phase-5--context--sessions-m4--public-beta)
+   - [Phase 6 — Extensibility (M5)](#phase-6--extensibility-m5)
+   - [Phase 7 — Server, SDK & integrations (M6)](#phase-7--server-sdk--integrations-m6)
+   - [Phase 8 — Release v1.0 (M7)](#phase-8--release-v10-m7)
+   - [Phase 9 — Post-1.0 (P1/P2 backlog)](#phase-9--post-10-p1p2-backlog)
+   - [Phase 10 — SamCode Cloud (roadmap)](#phase-10--samcode-cloud-roadmap)
+8. [Decisions log](#decisions-log)
+9. [Progress log](#progress-log)
+
+---
+
+## 1. Mandatory rules for AI agents and developers
+
+> ⚠️ **These rules are compulsory.** They apply to every human developer and every AI agent (Claude Code, SamCode itself, Cursor, Kilo, Copilot…) working on this repository. A change that breaks them must not be merged.
+
+### 1.1 Read before you build (no exceptions)
+
+**R1 — Always-read set.** Before starting **any** task, read these files in full (or re-read them if you have not read them in this session):
+
+| Tag | File | Why |
+|---|---|---|
+| [S00] | `specs/00-README.md` | Map, glossary, version targets |
+| [SAG] | `specs/AGENTS.md` | Golden rules, commands, style, where things live |
+| [S05] | `specs/05-ARCHITECTURE.md` **§3, §4, §5, §6, §7** | Canonical package layout, class names, data model, events, state machines |
+| — | `BUILD-PLAN.md` **§1, §4, §5** and the phase you are working in | Rules, current state, open decisions |
+
+**R2 — Task-tagged specs.** Every phase has a **📚 Phase context** block and every task has a **📚 Specs** line. You **must** read every file and section listed there **before** writing code for that task. The phase block applies to every task inside that phase.
+
+**R3 — Read receipt.** When you start a task, write a read receipt in the PR description (humans) or in your first message / commit message (AI agents):
+
+```text
+Spec read receipt — Task 3.4 (S5.1 PermissionEngine)
+Read: S00, SAG, S05 §3–§7, S02 FR-4, S08 §3, S10 §4, S16 §2–§3, S15 §3
+Prototype files checked: src/agent.ts (confirm flow)
+```
+
+A PR without a read receipt is sent back without review.
+
+**R4 — Specs win over memory and over the prototype.** If the prototype (`src/`), your training data, or a blog post disagrees with the specs, the specs win. If two specs disagree, **stop**, add a row to the [Decisions log](#decisions-log), and ask the owner. Do not guess.
+
+**R5 — Canonical names only.** Class, event, config-key, status and file names come from [S05] §4–§7 and [S10] §2. Do not invent synonyms (`PermissionManager` instead of `PermissionEngine`, `tool.finished` instead of `tool.completed`, etc.).
+
+**R6 — Respect dependencies.** Do not start a task while any task in its **Depends on** list is unchecked. If you must, record why in the Decisions log.
+
+**R7 — Golden rules from [SAG] apply to every line of code:** every tool call goes through `PermissionEngine.check()`; `core` never imports `tui`; config changes go through Zod; prompt/tool-description changes need an eval comparison; no network on the startup path; never log secrets; Windows is first-class.
+
+### 1.2 Mark what you finish (no exceptions)
+
+**R8 — Tick as you go.** The moment a sub-task is done **and verified**, change `- [ ]` to `- [x]` and append the date and your name/agent id:
+`- [x] Write golden table for layer precedence — 2026-12-20 · samboy`
+`- [x] Add redaction tests — 2026-12-21 · claude-code`
+
+**R9 — Verify before you tick.** Only tick what you have proven: tests ran green, command output seen, screen checked. Never tick from memory or "it should work". If something is partly done, leave it `[ ]` and add `(in progress — <who>, <what's left>)`.
+
+**R10 — Close the task, then the phase.** A task is done only when **all** its sub-tasks **and** its **Task DoD** boxes are ticked. A phase is done only when **all** its tasks **and** its **Phase exit gate** boxes are ticked. Then update the [Progress tracker](#6-progress-tracker).
+
+**R11 — Self-check before you hand off.** Before you report a task as finished, re-read its sub-task list and acceptance criteria and check each one against what you actually changed. Add one line to the [Progress log](#progress-log): date, task id, who, what was done, what's left.
+
+**R12 — Never untick someone else's work silently.** If you find a ticked item that is actually broken, untick it, add `(reopened <date> — reason)`, and log it.
+
+---
+
+## 2. How to use the checklists
+
+```text
+Phase N — name (milestone)
+ ├─ 📚 Phase context ............ specs every task in this phase needs (MANDATORY)
+ ├─ 🎯 Exit test ................ what "done" means for the phase
+ ├─ Task N.k — Story id — title
+ │    ├─ Meta: priority · points · depends on · FRs
+ │    ├─ 📚 Specs ................ extra specs for this task (MANDATORY)
+ │    ├─ ♻️ Prototype ............ what to reuse / replace from src/
+ │    ├─ Sub-tasks ............... - [ ] checkbox per unit of work
+ │    └─ Task DoD ................ - [ ] AC tests · lint/typecheck · docs+changeset · tracker
+ └─ 🚦 Phase exit gate ........... - [ ] checkboxes for the whole phase
+```
+
+**Status legend in the tracker:** ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked.
+
+**Task DoD (the standard Definition of Done, from [S04] §0)** — each task repeats it as checkboxes:
+1. Every acceptance criterion has a passing test (unit/integration/E2E as appropriate).
+2. `typecheck` + `lint` clean; tests green on ubuntu/macOS/windows (from Phase 1 on, CI proves it).
+3. Docs page updated (or a TODO issue in the docs epic) + changeset added.
+4. Prompt/tool-description change → eval quick-suite comparison attached (from Phase 8's harness on; before then, note "eval pending").
+5. Ticked here + Progress log line written.
+
+---
+
+## 3. Spec context index (the tags)
+
+Tags like **[S08] §2.1** mean "read section 2.1 of `specs/08-TOOLS-PERMISSIONS-AND-SANDBOX.md`". All tags are clickable.
+
+| Tag | File | Covers |
+|---|---|---|
+| [S00] | `specs/00-README.md` | Map, glossary, version targets |
+| [S01] | `specs/01-PROJECT-OVERVIEW.md` | Vision, personas, capabilities, stack, milestones, metrics |
+| [S02] | `specs/02-PRD.md` | FR/NFR requirements, status models, business rules |
+| [S03] | `specs/03-DESIGN-SYSTEM.md` | Brand, colour tokens, themes, glyphs, components, keybindings, copy |
+| [S04] | `specs/04-EPICS-AND-STORIES.md` | 13 epics, 72 stories, acceptance criteria, traceability, sprint plan |
+| [S05] | `specs/05-ARCHITECTURE.md` | Packages, CoreAPI, classes, data model, storage, events, state machines |
+| [S06] | `specs/06-DEPLOYMENT-AND-DEV-SETUP.md` | Dev setup, builds, signing, release pipeline, channels, website, CI |
+| [S07] | `specs/07-AGENT-LOOP-AND-CONTEXT.md` | Loop, dispatch, retries, repetition, agents, prompt order, rules, compaction, mentions, sub-agents, todos, tokens |
+| [S08] | `specs/08-TOOLS-PERMISSIONS-AND-SANDBOX.md` | Tool contract, built-in tools, edit algorithm, bash, permissions, hard-deny, modes, trust, checkpoints, sandbox |
+| [S09] | `specs/09-PROVIDERS-AND-MODELS.md` | Providers, custom providers, catalogue, auth, conversion, reasoning, retries, cost, quirks |
+| [S10] | `specs/10-CONFIGURATION-AND-SETTINGS.md` | Config layers, full schema, env vars, settings screen, managed settings |
+| [S11] | `specs/11-TUI-SCREENS-AND-COMMANDS.md` | Rendering model, layout, dialogs, slash commands, CLI reference, plain mode |
+| [S12] | `specs/12-EXTENSIBILITY.md` | MCP, custom agents, commands, hooks, skills, plugins |
+| [S13] | `specs/13-SESSIONS-CHECKPOINTS-AND-GIT.md` | Session JSONL format, titles, resume, export, undo/rewind, git |
+| [S14] | `specs/14-HEADLESS-SERVER-AND-INTEGRATIONS.md` | `samcode run`, server API, SDK, GitHub Action, Docker, editors |
+| [S15] | `specs/15-TESTING-AND-EVALS.md` | Test layers, mock model, golden tests, gates, evals, perf, manual QA |
+| [S16] | `specs/16-SECURITY-AND-PRIVACY.md` | Threats T1–T12, folder trust, data flows, telemetry, disclosure, release checklist |
+| [S17] | `specs/17-OPEN-SOURCE-GOVERNANCE.md` | Licence, repo files, contribution flow, governance, release policy |
+| [S18] | `specs/18-CLOUD-BACKEND-AND-BILLING-ROADMAP.md` | Cloud gateway, billing, v1 hooks, phasing |
+| [SAG] | `specs/AGENTS.md` | Rules for AI agents working on this repo |
+
+---
+
+## 4. Current app audit: where we pick up
+
+### 4.1 What exists today (`/Users/macbookpro/Developer/samcode`)
+
+| File | Lines | What it does |
+|---|---|---|
+| `package.json` | — | Single npm package `samcode`, ESM, scripts `dev` (tsx), `build` (tsc), `typecheck`; bin `samcode → dist/cli.js`. Deps: `@anthropic-ai/sdk`, `ink` 8, `react` 19, `ink-text-input`, `ink-spinner`, `marked` + `marked-terminal`, `cli-highlight`, `diff`. Dev: `typescript` ^7, `tsx`. |
+| `tsconfig.json` | — | Strict, ES2022, NodeNext, `react-jsx`, `src → dist`. |
+| `src/agent.ts` | 101 | The agent loop. One Anthropic SDK client (OpenRouter via its Anthropic-compatible endpoint when `OPENROUTER_API_KEY` is set). 3 tools: `read_file`, `edit_file` (exact match once; empty `old_text` creates/overwrites), `run_command` (`execSync`, 2-min timeout). `makeDiff()` builds hunks with `diff.structuredPatch`. `runAgent()` streams text, loops while `stop_reason === 'tool_use'`. Loads `.env` from the install folder. |
+| `src/config.ts` | 48 | Hard-coded model presets with prices (OpenRouter + Anthropic). Model precedence `--model` > saved (`~/.samcode/config.json`) > `SAMCODE_MODEL` > default. `saveModel()`. |
+| `src/markdown.ts` | 44 | Markdown → ANSI via `marked-terminal`; `cli-highlight` per line; extension → language map; width helpers. |
+| `src/cli.tsx` | 183 | Ink app: header box, `<Static>` for finished lines + live streaming region, y/n approval box with coloured diff, `/model` picker (↑/↓), `/model <id>`, `/clear`, `/help`, spinner, footer with model + provider, 429 hint. |
+| `index.html` | 404 | Stand-alone portfolio page — **not part of SamCode** (looks like output of a test run). |
+| `specs/` | 20 files | The spec pack. |
+| `.env` | — | `OPENROUTER_API_KEY`, `SAMCODE_MODEL` (git-ignored). |
+| — | — | **No git repo, no tests, no linter, no CI.** |
+
+### 4.2 Gap matrix: prototype vs specs
+
+| Area | Prototype today | Spec target | Gap / action |
+|---|---|---|---|
+| Repo | Single package, npm, no git | Bun workspaces + Turborepo monorepo, `packages/{core,tui,cli,sdk,plugin,models}` [S05] §3 | Phase 0–1: git init, restructure |
+| Runtime/build | Node + tsx + tsc | Bun dev/build/binaries + Node ≥ 22 npm path [S06] §4 | Phase 1 |
+| Model layer | `@anthropic-ai/sdk` only, OpenRouter via Anthropic-compatible URL | Vercel AI SDK 7, 15+ providers, lazy-loaded [S09] §1–§2 | Phase 2 — replace |
+| Agent loop | `while(true)`, no step limit, no abort, no retries, no cost | `AgentRunner` per-step `streamText`, limits, interrupts, retries, repetition, budgets [S07] §1 | Phase 2–3 — rewrite, keep shape |
+| Tools | 3 tools, plain-string schemas | 15+ tools with Zod, categories, renderers, stale-read [S08] §1–§2 | Phase 3 |
+| Edit | exact-once match, no stale-read, non-atomic write | fallback matchers, similar-snippet errors, BOM/EOL kept, atomic, diff result [S08] §2.1 | Phase 3 — extend; keep `makeDiff` idea |
+| Shell | `execSync` (blocks UI, no streaming, no kill) | streamed, process-group kill, persistent cwd, background jobs [S08] §2.2 | Phase 3 — replace |
+| Permissions | y/n for every edit and command | `PermissionEngine`: rules, layers, 5 answers, modes, hard-deny, trust [S08] §3 | Phase 3 — replace `confirm` |
+| Checkpoints/undo | none | shadow-git `CheckpointStore`, `/undo`, `/rewind` [S08] §4, [S13] §5 | Phase 3, 5 |
+| Sessions | in-memory history, lost on exit | append-only JSONL, resume, export [S13] | Phase 2, 5 |
+| Config | `~/.samcode/config.json`, one key | layered JSONC `ConfigService` with Zod, `~/.config/samcode/config.jsonc` [S10] | Phase 4 (S7.3) + migration of old file |
+| Secrets | `.env` in install dir | env vars → config → OS keychain `AuthStore` [S09] §4, [S16] T4 | Phase 2 — remove install-dir `.env` loading |
+| Models list | hard-coded presets | `ModelCatalog` (bundled snapshot + remote + provider lists + config) [S09] §3 | Phase 2 — presets seed the snapshot |
+| Model refs | `deepseek/deepseek-v4-flash` (no provider prefix) | `provider/model-id`, e.g. `openrouter/deepseek/deepseek-v4-flash` [S00] glossary | Phase 2 — migrate saved refs |
+| TUI shell | Static + live regions ✔, one file | `packages/tui` with components/dialogs/screens, `CoreClient` only [S11] §1, [S03] §6 | Phase 4 — split & extend (pattern is right) |
+| Markdown | `marked-terminal` + `cli-highlight` | `marked` lexer + custom Ink renderer + `shiki`, incremental [S04] S6.2 | Phase 4 — replace renderer, keep language map |
+| Diff view | unified with bg colours ✔ | unified/split, line numbers, word-level [S03] §6 | Phase 4 — extend |
+| Theme | hard-coded cyan/magenta | token-based themes (12 + custom) [S03] §2–§3 | Phase 4 |
+| Commands | `/model`, `/clear`, `/help` | 27 slash commands + palette [S11] §4 | Phase 4–6 |
+| CLI | manual `--model` parse | `commander`, subcommands `run/serve/auth/models/mcp/config/doctor/…` [S11] §5 | Phase 1–2 |
+| Tests/CI | none | Vitest, mock model, golden, PTY E2E, 3-OS CI [S15] | Phase 1 on |
+
+### 4.3 Prototype → target file map (use this when migrating)
+
+| Prototype code | Goes to | How |
+|---|---|---|
+| `src/agent.ts` `runAgent()` | `packages/core/src/agent/runner.ts` (`AgentRunner`) | Rewrite on AI SDK `streamText`, one step at a time [S07] §1 |
+| `src/agent.ts` `tools[]` + `runTool()` | `packages/core/src/tool/{read,edit,bash}/` + `ToolRegistry` | One folder per tool, Zod input, `ToolDef` contract [S08] §1 |
+| `src/agent.ts` `makeDiff()` / `DiffLine` | `packages/core/src/tool/edit/diff.ts` (core produces the patch) + `packages/tui/src/components/DiffView.tsx` (renders) | Keep logic, add line numbers + word diff |
+| `src/agent.ts` `confirm` callback | `PermissionEngine` + `permission.asked`/`answered` events + `CoreAPI.answerPermission` | Replace |
+| `src/agent.ts` client selection (OpenRouter/Anthropic) | `packages/core/src/provider/registry.ts` + `auth.ts` | Replace with registry |
+| `src/agent.ts` `.env` loading from install dir | **delete** | Keys from env/keychain only ([S16] T4) |
+| `src/config.ts` presets | `packages/models` bundled snapshot | Convert to `ModelInfo` entries with provider-prefixed refs |
+| `src/config.ts` `initialModel()` / `saveModel()` | `ConfigService` layers (flag > env > project > user > default) | Replace; one-time migration of `~/.samcode/config.json` |
+| `src/markdown.ts` `EXT_LANG` / `languageFor()` | `packages/tui/src/components/markdown/lang.ts` | Keep |
+| `src/markdown.ts` renderer | `packages/tui/src/components/Markdown.tsx` | Replace with custom Ink renderer + shiki |
+| `src/cli.tsx` `App`, `<Static>` + live region | `packages/tui/src/app.tsx` | Keep the pattern, move state to an event reducer |
+| `src/cli.tsx` `Diff` | `packages/tui/src/components/DiffView.tsx` | Extend |
+| `src/cli.tsx` `ModelPicker` | `packages/tui/src/dialogs/ModelPicker.tsx` on shared `Picker` | Extend (search, favourites, groups) |
+| `src/cli.tsx` approval box | `packages/tui/src/dialogs/PermissionDialog.tsx` | Extend to 5 answers |
+| `src/cli.tsx` header / footer | `components/Header.tsx`, `components/StatusBar.tsx` | Extend |
+| `src/cli.tsx` slash command `if/else` | `packages/tui/src/commands/` + palette | Replace with registry |
+| `src/cli.tsx` `render(<App/>)` entry | `packages/cli/src/index.ts` (commander) → `tui` | Replace |
+
+---
+
+## 5. Spec conflicts and decisions to make
+
+Resolve each before the phase that needs it; record the answer in the [Decisions log](#decisions-log).
+
+| # | Topic | Conflict | Proposed default | Needed by |
+|---|---|---|---|---|
+| D1 | TypeScript version | [S00] says TS 5.x; prototype uses `typescript ^7.0.2` | Re-check at kickoff (as [S00] says); pick the version Bun + Biome + `dependency-cruiser` support | Phase 1 |
+| D2 | Specs location | [SAG] says specs live in `docs/specs/`; they are in `specs/` | Keep `specs/`; update the root `AGENTS.md` path (all tags in this plan use `specs/`) | Phase 0 |
+| D3 | Runtime | Prototype on Node/npm; specs say Bun workspaces | Move to Bun (spec); keep Node ≥ 22 support for the npm bundle | Phase 1 |
+| D4 | `samcode run` vs permissions | M1 exit test needs headless `run`, but S3.5 depends on S5.1 (M2) | Split: minimal `run` in Phase 2 (Task 2.10), full S3.5 in Phase 3 (Task 3.12) | Phase 2 |
+| D5 | Milestone vs sprint plan | [S04] App. B puts S12.2–S12.5 post-1.0; [S01] §7 M6 includes SDK + GitHub Action | Follow M6: S12.1, S12.3, S12.4 in Phase 7; S12.2, S12.5 in Phase 9 | Phase 7 |
+| D6 | S2.6 / S4.6 placement | Sprint plan puts them late (sprints 11–12); epics put them in M1/M2 | Follow epics: S2.6 in Phase 2, S4.6 in Phase 3 | Phase 2–3 |
+| D7 | Config file migration | Prototype writes `~/.samcode/config.json` with unprefixed refs | One-time migration to `~/.config/samcode/config.jsonc` with `openrouter/`/`anthropic/` prefixes | Phase 4 |
+| D8 | Name/domain | `samcode.dev`, npm `@samcode-code/*`, GitHub `samcode-code` not yet checked ([S00]) | Check availability before Phase 8; renaming only touches package names | Phase 1 (packages), Phase 8 |
+| D9 | Stray `index.html` | Portfolio page in repo root | Delete or move out of the repo | Phase 0 |
+
+---
+
+## 6. Progress tracker
+
+Update this table whenever a task changes state (R10).
+
+| Phase | Milestone | Tasks | Done | Status | Started | Finished |
+|---|---|---|---|---|---|---|
+| 0 — Baseline & migration prep | — | 5 | 0 | ⬜ | | |
+| 1 — Foundation & monorepo | M0 | 6 | 0 | ⬜ | | |
+| 2 — Providers & core loop | M1 | 10 | 0 | ⬜ | | |
+| 3 — Tools, permissions & checkpoints | M2 | 12 | 0 | ⬜ | | |
+| 4 — TUI, themes & settings | M3 | 12 | 0 | ⬜ | | |
+| 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
+| 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
+| 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
+| 8 — Release v1.0 | M7 | 9 | 0 | ⬜ | | |
+| 9 — Post-1.0 backlog | — | 13 | 0 | ⬜ | | |
+| 10 — SamCode Cloud | C1–C4 | 4 | 0 | ⬜ | | |
+
+---
+
+# Phase 0 — Baseline & migration prep (prototype → repo)
+
+**Goal:** put the prototype under version control, record what it does, and get ready to restructure without losing the working behaviour.
+
+> 📚 **Phase context (MANDATORY):** [S00] all · [SAG] all · [S01] §4–§7 · [S05] §3 · [S06] §1–§3 · [S17] §1–§2 · this plan §4–§5
+
+🎯 **Exit test:** the prototype is in git, still runs with `npm run dev`, its behaviour is written down as a manual test script, and D2/D9 are decided.
+
+### Task 0.1 — Put the project under git
+**Meta:** P0 · 1 pt · Depends on — · FRs —
+📚 **Specs:** [S17] §2 · [S16] T4
+- [ ] `git init`, default branch `main`
+- [ ] Check `.gitignore` covers `node_modules/`, `dist/`, `.env`, `.env.*`, `.samcode-dev/`, `.DS_Store`
+- [ ] Confirm `.env` is **not** staged (`git status` shows it ignored) — it holds a live API key
+- [ ] Decide D9: delete `index.html` or move it out of the repo
+- [ ] First commit: `chore: import prototype`
+- [ ] Create the GitHub repo (private until Phase 8) and push
+
+**Task DoD**
+- [ ] `git log` shows the import commit; `git check-ignore .env` prints `.env`
+- [ ] Progress log line written
+
+### Task 0.2 — Record prototype behaviour as a manual test script
+**Meta:** P0 · 1 pt · Depends on 0.1
+📚 **Specs:** [S11] §2–§4 · [S15] §7 · this plan §4.1
+- [ ] Write `docs/dev/prototype-behaviour.md` listing what works today: streaming text, `read_file`, `edit_file` with diff approval, `run_command` approval, `/model` picker, `/model <id>`, `/clear`, `/help`, 429 hint, model saved between runs
+- [ ] Run each item once with a cheap model and note result (pass/fail)
+- [ ] Note known bugs: `execSync` blocks UI; no Esc interrupt; no step limit; history lost on exit
+- [ ] This script becomes the regression check in Task 4.2 (nothing the prototype could do may be lost)
+
+**Task DoD**
+- [ ] File committed; every item has a pass/fail mark
+- [ ] Progress log line written
+
+### Task 0.3 — Put AGENTS.md in the repo root
+**Meta:** P0 · 1 pt · Depends on 0.1
+📚 **Specs:** [SAG] all · [S00] Files table
+- [ ] Copy `specs/AGENTS.md` to `/AGENTS.md`
+- [ ] Decide D2; update the specs path in root `AGENTS.md` (`docs/specs/` → `specs/`)
+- [ ] Add a line at the top of root `AGENTS.md`: "Before any task, follow `BUILD-PLAN.md` §1 (mandatory spec reading + checklist marking)"
+- [ ] Add `CLAUDE.md` containing only `@AGENTS.md` (so Claude Code loads the same rules)
+- [ ] Mark commands that don't exist yet (`bun run …`) as "available from Phase 1"
+
+**Task DoD**
+- [ ] An AI agent opened in the repo sees the rules (check by asking one "what are the golden rules?")
+- [ ] Progress log line written
+
+### Task 0.4 — Freeze the prototype as a reference
+**Meta:** P0 · 1 pt · Depends on 0.2
+📚 **Specs:** this plan §4.3
+- [ ] Tag the commit `prototype-v0`
+- [ ] Keep `src/` untouched until Task 1.1 moves it; later tasks reference `git show prototype-v0:src/agent.ts`
+- [ ] Copy the gap matrix (§4.2) into a GitHub issue "Prototype → v1 migration" with one checkbox per row
+
+**Task DoD**
+- [ ] Tag pushed; issue created
+- [ ] Progress log line written
+
+### Task 0.5 — Kickoff decisions
+**Meta:** P0 · 1 pt · Depends on 0.1
+📚 **Specs:** [S00] version targets · [S06] §1, §11 · [S17] §1 · this plan §5
+- [ ] Re-check version targets in [S00] (Bun, AI SDK 7, Ink, MCP spec) and write today's versions in the Decisions log
+- [ ] Decide D1 (TypeScript version) and D3 (Bun)
+- [ ] Check name availability (npm `@samcode-code`, GitHub org, `samcode.dev`) — D8; reserve what is free
+- [ ] Add `LICENSE` (MIT, Misnova Technologies Ltd)
+
+**Task DoD**
+- [ ] Decisions log has D1, D2, D3, D8, D9 answered
+- [ ] Progress log line written
+
+🚦 **Phase 0 exit gate**
+- [ ] All Phase 0 tasks ticked
+- [ ] Prototype runs from the repo: `npm install && npm run dev`
+- [ ] Tracker updated
+
+---
+
+# Phase 1 — Foundation & monorepo (M0)
+
+**Goal:** a monorepo that builds an npm bundle and binaries for every OS, with CI and quality gates. Epic **E1**.
+
+> 📚 **Phase context (MANDATORY):** [S00] all · [SAG] all · [S01] §6–§7 · [S04] E1 (S1.1–S1.5) · [S05] §3, §5.1, §9 · [S06] §1–§4, §9 · [S15] §1, §4 · [S17] §2–§3
+
+🎯 **Exit test (M0):** `samcode --version` works as a binary on macOS, Linux and Windows; CI runs lint, typecheck and tests on 3 OSes. ([S01] §7)
+
+### Task 1.1 — S1.1 Monorepo scaffold
+**Meta:** P0 · 3 pts · Depends on Phase 0 · FRs —
+📚 **Specs:** [S04] S1.1 · [S05] §3 (layout + dependency rule) · [S06] §2–§3
+♻️ **Prototype:** move `src/*` into `packages/legacy/` temporarily so `bun run dev` can still launch the old UI until Phase 4 replaces it.
+- [ ] Root `package.json` per [S06] §3 (`workspaces`, scripts `dev/build/build:all/test/test:e2e/typecheck/lint/gen:schema/evals/changeset/release`)
+- [ ] Pin Bun in `packageManager` + `.bun-version`
+- [ ] `turbo.json`, `bunfig.toml`, `tsconfig.base.json` (strict, ESM), `biome.json`
+- [ ] Create packages with `package.json` + `src/index.ts` + `tsconfig.json`: `core`, `tui`, `cli`, `sdk`, `plugin`, `models` (names `@samcode-code/*`, sdk `@samcode/sdk`)
+- [ ] Create empty folders per [S05] §3 inside `core/src/` (`api, server, session, agent, context, provider, tool, permission, checkpoint, mcp, hooks, plugin, config, storage, cost, telemetry, bus, util`) with a `README.md` stub each
+- [ ] Move prototype into `packages/legacy/` and make `bun run dev` start it (temporary)
+- [ ] `dependency-cruiser` config: fail if `core` imports `tui`; `cli → tui → sdk|core-types`; `cli → core`
+- [ ] Vitest workspace config; one sample test per package
+- [ ] `SAMCODE_DATA_DIR=.samcode-dev` set by the `dev` script
+- [ ] AC1: `bun install && bun run dev` starts the CLI from source — test on a clean clone
+- [ ] AC2: write a test file that imports `tui` from `core` and confirm the cruiser check fails, then delete it
+- [ ] AC3: `bun run typecheck && bun run lint && bun run test` pass on a clean clone
+
+**Task DoD**
+- [ ] AC tests pass · lint/typecheck clean
+- [ ] `CONTRIBUTING.md` "Getting started" section drafted · changeset tooling installed (`@changesets/cli`)
+- [ ] Tracker + Progress log updated
+
+### Task 1.2 — S1.5 Logger, errors and paths
+**Meta:** P0 · 3 pts · Depends on 1.1 · FRs FR-14.3, NFR-4
+📚 **Specs:** [S04] S1.5 · [S05] §5.1 (storage layout), §9 (logging/errors) · [S16] T4 · [S10] §3 (`SAMCODE_*_DIR`)
+- [ ] `core/src/util/errors.ts`: `SamCodeError { code, message, hint, cause }` + error-code catalogue (start with `PROVIDER_UNKNOWN`, `AUTH_FAILED`, `CONFIG_INVALID`, `TOOL_INPUT_INVALID`, `FILE_STALE`, `PERMISSION_DENIED`, `BUDGET_EXCEEDED`)
+- [ ] `docs/dev/error-codes.md` generated or hand-written from the catalogue
+- [ ] `core/src/util/logger.ts`: JSON lines to `logs/samcode-YYYY-MM-DD.log`; redacts by key name (`key|token|secret|password|authorization`) and by value pattern (`sk-…`, `AIza…`, `Bearer …`)
+- [ ] Lint rule: no `console.log` in `packages/core`
+- [ ] `core/src/util/paths.ts`: config/data/state/cache/log dirs — XDG on Linux/macOS, `%APPDATA%`/`%LOCALAPPDATA%` on Windows; honour `SAMCODE_CONFIG_DIR` / `SAMCODE_DATA_DIR`
+- [ ] `projectHash(root)` = first 16 hex of sha256(abs root) + slug ([S05] §5.1)
+- [ ] AC1 test: error has `code`, `message`, `hint`
+- [ ] AC2 tests: log lines containing `sk-abc`, `AIzaXYZ`, `Bearer xyz` are redacted
+- [ ] AC3 tests: path resolution per OS (mock `process.platform`)
+
+**Task DoD**
+- [ ] AC tests pass · lint/typecheck clean · docs + changeset
+- [ ] Tracker + Progress log updated
+
+### Task 1.3 — S1.2 CLI entry, arg parsing and version
+**Meta:** P0 · 2 pts · Depends on 1.1 · FRs FR-1.4 (skeleton)
+📚 **Specs:** [S04] S1.2 · [S11] §5 (full CLI reference) · [S06] §4 (`--define SAMCODE_VERSION`)
+♻️ **Prototype:** replaces the manual `process.argv.indexOf('--model')` in `src/config.ts`.
+- [ ] `packages/cli/src/index.ts` with `commander`; register every command from [S11] §5 as a stub that prints "not implemented yet" and exits 1
+- [ ] Root options: `-c, -r, -m, -a, --yolo, --plan, --config, --attach, --plain, --debug, -v, -h`
+- [ ] `--version` prints `x.y.z (<os>-<arch>, <runtime>)`; version from `SAMCODE_VERSION` define (fallback `package.json` in dev)
+- [ ] Default action (no subcommand) launches the TUI package (for now: the legacy app)
+- [ ] AC1 test: `--version` format
+- [ ] AC2 test: `--help` lists every command in [S11] §5
+- [ ] AC3 test: unknown flag → helpful error, exit 1
+
+**Task DoD**
+- [ ] AC tests pass · lint/typecheck clean · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 1.4 — S1.3 Binary and npm builds
+**Meta:** P0 · 5 pts · Depends on 1.3 · FRs FR-13.1 (build side)
+📚 **Specs:** [S04] S1.3 · [S06] §4 (targets, flags), §5 (checksums)
+- [ ] `scripts/build-binaries.ts`: `Bun.build({ compile })` per target: darwin-arm64/x64, linux-x64/arm64 (glibc + musl), windows-x64/arm64 (8 total)
+- [ ] Flags `--minify --bytecode`, `--define SAMCODE_VERSION`
+- [ ] npm bundle: `bun build packages/cli/src/index.ts --target=node --outdir dist/npm` + `bin/samcode.js` with `#!/usr/bin/env node`
+- [ ] Archives (`.tar.gz` / `.zip`) + `SHA256SUMS`
+- [ ] `--current` flag builds only this OS (used by `bun run build`)
+- [ ] AC1: `bun run build:all` produces 8 binaries + npm bundle
+- [ ] AC2: each binary runs `--version` on its OS (done in CI, Task 1.5)
+- [ ] AC3: npm bundle runs on Node 22 and Node 24
+
+**Task DoD**
+- [ ] AC checks pass · lint/typecheck clean · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 1.5 — S1.4 CI matrix and quality gates
+**Meta:** P0 · 3 pts · Depends on 1.4 · FRs NFR-8
+📚 **Specs:** [S04] S1.4 · [S06] §9 (workflows) · [S15] §1, §2 (mock model selector), §4 (gates)
+- [ ] `.github/workflows/ci.yml`: lint, typecheck, unit+integration on ubuntu/macos/windows; cache Bun
+- [ ] Linux binary build + smoke E2E job (`samcode --version` now; `samcode run` with mock model once Task 2.10 lands)
+- [ ] Coverage report on PRs; `core` < 80 % lines fails **main** builds
+- [ ] `SAMCODE_TEST_MODEL=mock:<script>` env switch reserved (implemented in Task 2.6)
+- [ ] Bundle size check job
+- [ ] `bun audit` / `npm audit` step ([S16] T7)
+- [ ] Branch protection on `main`: CI required
+
+**Task DoD**
+- [ ] A test PR shows all jobs green on 3 OSes
+- [ ] Tracker + Progress log updated
+
+### Task 1.6 — Repo hygiene files (early part of S13.7)
+**Meta:** P0 · 1 pt · Depends on 1.1
+📚 **Specs:** [S17] §1–§3, §5 · [S16] §6
+- [ ] `CONTRIBUTING.md` (setup, scripts, PR checklist incl. **spec read receipt** and **plan ticking**, per §1 of this plan)
+- [ ] `.github/PULL_REQUEST_TEMPLATE.md` with: Spec read receipt · Tasks ticked in BUILD-PLAN.md · tests · changeset · docs · eval comparison · screenshots
+- [ ] `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `SECURITY.md`
+- [ ] `CODEOWNERS` (2 reviewers for `core/src/permission/**`, `core/src/tool/bash/**`)
+- [ ] DCO GitHub App enabled
+
+**Task DoD**
+- [ ] Files merged; PR template shows on a new PR
+- [ ] Tracker + Progress log updated
+
+🚦 **Phase 1 exit gate (M0)**
+- [ ] All Phase 1 tasks ticked
+- [ ] `samcode --version` binary verified on macOS, Linux, Windows (CI artifacts)
+- [ ] CI green on 3 OSes; coverage gate active
+- [ ] Root `AGENTS.md` commands section now true (`bun run dev/test/typecheck/lint/build`)
+- [ ] Tracker updated
+
+---
+
+# Phase 2 — Providers & core loop (M1)
+
+**Goal:** any model from any supported provider works through one interface, and the core loop works end-to-end **headlessly**, before any new TUI exists. Epics **E2** (S2.1–S2.4, S2.6) and **E3** (S3.1–S3.3, S3.6, minimal S3.5).
+
+> 📚 **Phase context (MANDATORY):** [S00] · [SAG] · [S02] FR-1.3, FR-2, FR-5, FR-12, FR-15 · [S04] E2, E3 · [S05] §4–§7 · [S07] §1 · [S09] all · [S13] §1 · [S15] §2
+
+🎯 **Exit test (M1):** headless `samcode run "create hello.ts and run it"` works with Anthropic, OpenAI, Gemini, OpenRouter and Ollama. ([S01] §7)
+
+### Task 2.1 — EventBus, CoreAPI skeleton and core types
+**Meta:** P0 · 3 pts · Depends on Phase 1 · (enabler for S3.2, S6.1)
+📚 **Specs:** [S05] §4 (CoreAPI, classes), §5 (data model), §6 (events), §7 (state machines) · [S02] §4 (status models)
+- [ ] `core/src/bus/events.ts`: `SamCodeEvent` union with every event name from [S05] §6, shape `{ type, sessionId?, at, data }`
+- [ ] `core/src/bus/bus.ts`: typed `EventBus` (subscribe with filter, unsubscribe, emit)
+- [ ] `core/src/api/types.ts`: `ModelRef`, `SessionInfo`, `Message`, `Part`, `Usage`, `ToolCallState` exactly as [S05] §5
+- [ ] `core/src/api/schemas.ts`: Zod schemas for the same (reused by server in Phase 7)
+- [ ] `core/src/api/core-api.ts`: `CoreAPI` interface exactly as [S05] §4; `InProcessCoreClient` class with methods throwing `NOT_IMPLEMENTED` until filled in
+- [ ] Turn state machine helper (`idle → streaming → tool_pending_permission → tool_running → … → done|interrupted|error|budget_exceeded`) with a transition test table
+- [ ] Unit tests: event ordering helper, state machine illegal transitions throw
+
+**Task DoD**
+- [ ] Tests pass · names match [S05] exactly (reviewer checks) · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 2.2 — S2.1 ProviderRegistry on AI SDK
+**Meta:** P0 · 5 pts · Depends on 1.2, 2.1 · FRs FR-5.1, FR-15.1
+📚 **Specs:** [S04] S2.1 · [S09] §1, §2 (provider table) · [S07] §1.2 · [S02] FR-15.1
+♻️ **Prototype:** replaces the `Anthropic` client + OpenRouter switch in `src/agent.ts` lines 9–16.
+- [ ] Add `ai` (AI SDK 7) to `core`; providers as optional deps loaded with dynamic `import()`
+- [ ] `core/src/provider/registry.ts`: `ProviderRegistry.getModel(ref: ModelRef): Promise<LanguageModel>`
+- [ ] Adapters for launch families: `anthropic`, `openai`, `google`, `openrouter`, `ollama` (OpenAI-compatible at `http://localhost:11434/v1`)
+- [ ] Remaining adapters from [S09] §2: `google-vertex`, `groq`, `deepseek`, `mistral`, `xai`, `azure`, `amazon-bedrock`, `together`, `fireworks`, `cerebras`, `lmstudio`
+- [ ] Reserve provider id `samcode` (gateway, openai-compatible) — resolves only when a cloud token exists ([S18] §2)
+- [ ] AC2 test: importing `core` does not import any `@ai-sdk/*` package (spy on module loading)
+- [ ] AC3 test: unknown provider → `SamCodeError PROVIDER_UNKNOWN` with the available list in `hint`
+- [ ] AC1: nightly smoke job stub (`.github/workflows/nightly.yml`) running a 3-step tool task per family (real keys, cheap models) — finish wiring in Task 2.6
+
+**Task DoD**
+- [ ] AC tests pass · lint/typecheck · docs page "Providers" stub · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 2.3 — S2.2 OpenAI-compatible custom providers
+**Meta:** P0 · 3 pts · Depends on 2.2 · FRs FR-5.1
+📚 **Specs:** [S04] S2.2 · [S09] §2.1 · [S10] §2 (`provider` key)
+- [ ] Minimal Zod schema for the `provider` block in `core/src/config/schema.ts` (full ConfigService comes in Task 4.1; for now load user config read-only)
+- [ ] `{env:NAME}` and `{file:path}` substitution helper (shared later by ConfigService)
+- [ ] Custom `headers` passed through; `apiKey` optional
+- [ ] Models declared in config become `ModelInfo` entries with their prices
+- [ ] AC1 test: config from [S09] §2.1 resolves, including env substitution and headers (mock HTTP)
+- [ ] AC2: manual smoke against LM Studio and vLLM (record in Progress log)
+- [ ] AC3 test: configured models appear in `listModels()` with given prices
+
+**Task DoD**
+- [ ] AC tests pass · docs "Custom providers" stub · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 2.4 — S2.3 AuthStore and login flows
+**Meta:** P0 · 5 pts · Depends on 2.2 · FRs FR-5.2, FR-15.2
+📚 **Specs:** [S04] S2.3 · [S09] §4 · [S16] T4, T10 · [S18] §2 (`DeviceFlowAuth`)
+♻️ **Prototype:** **remove** `process.loadEnvFile(...)` of the install-folder `.env` (`src/agent.ts` line 9). Keys now come from env vars or the keychain.
+- [ ] `core/src/provider/auth.ts`: `AuthStore` with `@napi-rs/keyring` (service `samcode-code`, account `<provider>`)
+- [ ] Resolution order: `--api-key` flag → env var (table in [S10] §3) → config `apiKey` → keychain
+- [ ] Fallback store: `auth.json` encrypted with machine-derived key, mode 0600, with warning (headless Linux)
+- [ ] `samcode auth login <provider>`: masked input → test call (`/models` or 1-token completion) → save
+- [ ] `samcode auth logout <provider>`, `samcode auth list` (✓/✗ + source, never the key)
+- [ ] OpenRouter OAuth PKCE: open browser, localhost callback, exchange code, save key
+- [ ] `DeviceFlowAuth` interface stub (no implementation)
+- [ ] AC1 test: invalid key → not saved, `AUTH_FAILED` with hint
+- [ ] AC2 test: env var wins over stored key; `auth list` shows `env` as source
+- [ ] AC3: manual OpenRouter login test (record in Progress log)
+- [ ] AC4 test: keyring unavailable → encrypted file + warning
+- [ ] Secret-redaction test: `auth list` output and logs contain no key material
+
+**Task DoD**
+- [ ] AC tests pass · docs "Authentication" stub · changeset · security reviewer approved (CODEOWNERS)
+- [ ] Tracker + Progress log updated
+
+### Task 2.5 — S2.4 ModelCatalog with prices and capabilities
+**Meta:** P0 · 5 pts · Depends on 2.2 · FRs FR-5.3
+📚 **Specs:** [S04] S2.4 · [S09] §3 (`ModelInfo`, merge order) · [S05] §5.1 (`cache/models.json`)
+♻️ **Prototype:** turn `OPENROUTER_PRESETS` / `ANTHROPIC_PRESETS` in `src/config.ts` into the first entries of the bundled snapshot, with provider-prefixed refs (`openrouter/deepseek/deepseek-v4-flash`, `anthropic/claude-sonnet-5-5`).
+- [ ] `packages/models`: snapshot JSON + generator script (pulls from a `models.dev`-style source at release time)
+- [ ] `core/src/provider/catalog.ts`: merge bundled → remote cache (daily, `cache/models.json`) → provider lists (OpenRouter `/models`, Ollama `/api/tags`) → config overrides
+- [ ] Remote refresh runs **after** startup, never on the startup path ([SAG] rule 6)
+- [ ] Flag `capabilities.tools === false` as "chat only"; block from `build` agent (enforced in Task 6.1; expose flag now)
+- [ ] `samcode models [provider] [--refresh] [--json]`
+- [ ] AC1 test: merge order (later wins) with fixtures
+- [ ] AC2 test: remote refresh failure is silent and keeps cache
+- [ ] AC3 test: model without tools is flagged chat-only
+- [ ] AC4 test: `samcode models openrouter --json` prints merged list
+
+**Task DoD**
+- [ ] AC tests pass · docs "Models" stub · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 2.6 — Mock model and test harness
+**Meta:** P0 · 3 pts · Depends on 2.2 · (enabler for every loop test)
+📚 **Specs:** [S15] §2 (script API, simulations), §1 (layers) · [S04] S1.4 (`SAMCODE_TEST_MODEL`)
+- [ ] `core/test/mock-model.ts`: `MockLanguageModel` implementing the AI SDK model interface
+- [ ] Script helpers `script([...])`, `toolCall(name, input)`, `text(str)`, `reasoning(str)`
+- [ ] Simulations: chunked streaming, 429 then success, context-length error, malformed tool JSON, reasoning parts
+- [ ] `SAMCODE_TEST_MODEL=mock:<script-file>` makes `ProviderRegistry` return the mock
+- [ ] Temp-dir fixture helper for tool tests
+- [ ] Wire the nightly provider smoke job from Task 2.2 (3-step tool task, opens an issue on failure)
+
+**Task DoD**
+- [ ] Mock used by at least one passing test · changeset (internal)
+- [ ] Tracker + Progress log updated
+
+### Task 2.7 — S3.1 Session model and storage
+**Meta:** P0 · 5 pts · Depends on 1.2, 2.1 · FRs FR-9.1, FR-15.3, NFR-3
+📚 **Specs:** [S04] S3.1 · [S13] §1 (JSONL format, IDs, index) · [S05] §4 (`SessionManager`, `Session`), §5, §5.1
+♻️ **Prototype:** replaces the in-memory `history` ref in `src/cli.tsx`.
+- [ ] `core/src/storage/jsonl.ts`: append-only writer, `fsync` per step, versioned records (`v:1`)
+- [ ] Record kinds: `header`, `message`, `part.update`, `meta`, `usage`, `compaction`, `rewind`
+- [ ] ULID ids with prefixes `ses_`, `msg_`, `call_`, `ckp_`
+- [ ] `core/src/session/session.ts`: `Session` (messages, parts, state machine, agent, model, todos, cost totals)
+- [ ] `core/src/session/manager.ts`: `SessionManager` create/load/list; replay records → state
+- [ ] `sessions/index.json` cache; rebuild when missing
+- [ ] Streaming deltas are **not** persisted, only completed parts
+- [ ] AC1 test: write → replay → deep-equal state
+- [ ] AC2 test: truncated last line ignored with warning
+- [ ] AC3 test: delete `index.json` → rebuilt
+
+**Task DoD**
+- [ ] AC tests pass · format documented in `docs/dev/session-format.md` · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 2.8 — S3.2 AgentRunner loop (+ S2.6 retries & fallbacks)
+**Meta:** P0 · 8 + 3 pts · Depends on 2.6, 2.7 · FRs FR-2.1, FR-2.2, FR-5.7, FR-5.8
+📚 **Specs:** [S04] S3.2, S2.6 · [S07] §1 (loop pseudocode), §1.1 (dispatch), §1.2 (errors/retries) · [S09] §6, §7, §9 (quirks) · [S05] §6, §7.1
+♻️ **Prototype:** `runAgent()` in `src/agent.ts` is the shape to keep (stream → collect tool calls → run → loop). Rewrite on `streamText` with `maxRetries: 0`, one step per call.
+- [ ] `core/src/agent/runner.ts`: `AgentRunner.runTurn(session, input, signal)` per [S07] §1
+- [ ] One `streamText` call per step; map stream parts → `message.part.delta` / `message.completed` events
+- [ ] Temporary `ToolRegistry` with the 3 prototype tools ported to the `ToolDef` contract ([S08] §1) — full tools in Phase 3
+- [ ] Temporary permission stub: `PermissionEngine.check()` interface exists and returns `allow` in headless test mode only (replaced in Task 3.5) — **all tool calls already go through it**
+- [ ] Zod-validate tool input; invalid → error tool result, loop continues
+- [ ] Parallel execution of read-only tools in the same step (max 8); others sequential in order
+- [ ] Output truncation: > 30,000 chars or > 2,000 lines → head 40 % + tail 40 %, full output to temp file, path in result
+- [ ] `maxSteps` (default 100) → stop with note, state `done`
+- [ ] `core/src/provider/retry.ts`: 429/529/5xx/network → 4 retries, backoff 1/2/4/8 s + jitter, honour `retry-after`, emit retry status
+- [ ] Context-length error → (compaction hook placeholder) retry once
+- [ ] 401/403 → `AUTH_FAILED` with `/login` hint
+- [ ] `fallbackModels` tried in order after retries fail; emit "Switched to fallback model X"
+- [ ] `core/src/provider/quirks.ts` registry (empty entries + test per quirk as added)
+- [ ] Reasoning controls mapping (`effort` → Anthropic budget / OpenAI `reasoningEffort` / Gemini `thinkingBudget` / OpenRouter `reasoning`); unsupported → one-time notice
+- [ ] S3.2 AC1 tests (mock): text-only, single tool, multi-step, parallel read-only
+- [ ] S3.2 AC2 test: `maxSteps` stop
+- [ ] S3.2 AC3 test: invalid tool input → error result, loop continues
+- [ ] S3.2 AC4 test: event order matches [S05] §6
+- [ ] S2.6 AC1 test: 429 retried 4× honouring `retry-after`, status events emitted
+- [ ] S2.6 AC2 test: fallback model used after retries fail
+- [ ] S2.6 AC3 test: `/think high` maps per provider; unsupported → notice once
+
+**Task DoD**
+- [ ] AC tests pass · coverage ≥ 80 % for `agent/` · changeset · "eval pending" noted for prompts
+- [ ] Tracker + Progress log updated
+
+### Task 2.9 — S3.3 Interrupts and cancellation · S3.6 Cost tracking
+**Meta:** P0 · 3 + 3 pts · Depends on 2.8, 2.5 · FRs FR-2.8, FR-12.1, FR-12.3
+📚 **Specs:** [S04] S3.3, S3.6 · [S05] §9 (cancellation) · [S09] §8 (cost) · [S07] §1
+- [ ] One `AbortController` per turn; signal passed to model, tools, (later) MCP and hooks
+- [ ] `CoreAPI.interrupt()` aborts within 200 ms; kills running child processes
+- [ ] Partial assistant text kept and marked interrupted; next prompt works
+- [ ] S3.3 AC tests: abort timing, child killed, partial text kept, next prompt OK
+- [ ] `core/src/cost/tracker.ts`: per-step cost = usage × catalogue price incl. cache read/write; unknown price → `—`
+- [ ] Aggregates per turn/session/day/model; persist to `~/.local/state/samcode/usage-YYYY-MM.jsonl`
+- [ ] `cost.updated` events
+- [ ] Currency formatting with `Intl.NumberFormat`; NGN manual rate from config
+- [ ] S3.6 AC tests: cost maths incl. cache; totals persisted; NGN display
+
+**Task DoD**
+- [ ] AC tests pass · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 2.10 — S3.5 (part A) Minimal headless `samcode run`
+**Meta:** P0 · 2 pts · Depends on 2.8, 2.9 · FRs FR-1.3 · Decision D4
+📚 **Specs:** [S04] S3.5 · [S14] §1 · [S11] §5 (`run` flags)
+- [ ] `packages/cli/src/commands/run.ts` using `InProcessCoreClient`
+- [ ] Output modes: text (final answer), `--json` (`{ sessionId, result, usage, cost, filesChanged, exitReason }`), `--stream-json` (every event as JSONL)
+- [ ] `-m`, `-a`, `--max-steps`, `--max-cost` flags wired
+- [ ] Temporary `--permission-default allow|deny` (default deny) honoured by the permission stub
+- [ ] Exit codes 0 / 1 / 130 (2 and 3 completed in Task 3.12)
+- [ ] CI smoke E2E: `samcode run` with mock model script
+- [ ] **M1 exit test:** `samcode run "create hello.ts and run it" --permission-default allow` with Anthropic, OpenAI, Gemini, OpenRouter, Ollama — record each result in Progress log
+
+**Task DoD**
+- [ ] Smoke E2E green in CI · M1 manual runs recorded · changeset
+- [ ] Tracker + Progress log updated
+
+🚦 **Phase 2 exit gate (M1)**
+- [ ] All Phase 2 tasks ticked
+- [ ] M1 exit test passed for all 5 provider families (logged)
+- [ ] No `@ai-sdk/*` import on startup path (test)
+- [ ] Install-folder `.env` loading removed; keys only from env/keychain
+- [ ] Tracker updated
+
+---
+
+# Phase 3 — Tools, permissions & checkpoints (M2)
+
+**Goal:** reliable built-in tools; the agent can never do something dangerous silently; every change can be undone. Epics **E4** (S4.1, S4.2, S4.4, S4.6) and **E5** (S5.1–S5.5), plus S3.4 and full S3.5.
+
+> 📚 **Phase context (MANDATORY):** [S00] · [SAG] · [S02] FR-2.2, FR-3, FR-4, FR-9.3–9.4, §6 business rules · [S04] E4, E5, S3.4, S3.5 · [S05] §4, §7.2 · [S08] all · [S16] §2 (T1–T5), §3 · [S15] §3 (golden tests)
+
+🎯 **Exit test (M2):** all built-in P0 tools + permission engine + checkpoints pass the test suite. ([S01] §7)
+
+### Task 3.1 — ToolRegistry and tool contract
+**Meta:** P0 · 2 pts · Depends on Phase 2 · FRs FR-3.7
+📚 **Specs:** [S08] §1 · [S05] §4 (`ToolRegistry`) · [S10] §4 (permission tool keys)
+- [ ] `core/src/tool/registry.ts`: register/list/get; converts Zod → JSON schema for providers (strip unsupported features via quirks)
+- [ ] `ToolDef`, `ToolContext`, `ToolResult` types exactly as [S08] §1
+- [ ] Every tool: `name`, model-facing `description`, `input`, `category`, `readOnly`, `permissionKey()`, `affectedPaths?()`, `execute()`
+- [ ] Renderer metadata hook for TUI (key arg + summary line)
+- [ ] Delete the temporary prototype tools from Task 2.8 once replacements land
+
+**Task DoD**
+- [ ] Tests pass · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 3.2 — S4.1 Read, list, glob, grep
+**Meta:** P0 · 5 pts · Depends on 3.1 · FRs FR-3.1, FR-3.8
+📚 **Specs:** [S04] S4.1 · [S08] §2 (rows `read`, `list`, `glob`, `grep`) · [S10] §2 (`ignore`)
+♻️ **Prototype:** `read_file` (raw `readFile`) becomes `read` with numbered lines and limits.
+- [ ] `tool/read/`: `cat -n` numbering, `offset`/`limit` (default 2,000), long lines cut at 2,000 chars, binary refused with type info
+- [ ] Images → image part (vision models); PDFs → text (≤ 50 pages/call); `.ipynb` → cells
+- [ ] Record `readSnapshot(path, mtime, hash)` on the session
+- [ ] `tool/list/`: tree, max 500 entries, `.gitignore` + `ignore` aware
+- [ ] `tool/glob/`: sorted by mtime desc, max 200
+- [ ] `util/ripgrep.ts`: locate `rg`, download to `cache/ripgrep/` on first use, JS fallback
+- [ ] `tool/grep/`: modes `files|content|count`, `-i`, `-n`, `context`, `glob`, `type`; max 200 matches / 30k chars
+- [ ] AC tests 1–4 from [S04] S4.1 (numbering/binary/images; ripgrep modes; ignore files; snapshot recorded)
+
+**Task DoD**
+- [ ] AC tests pass · tool descriptions reviewed · changeset · eval pending
+- [ ] Tracker + Progress log updated
+
+### Task 3.3 — S4.2 Edit, multi_edit, write with stale-read protection
+**Meta:** P0 · 8 pts · Depends on 3.2 · FRs FR-3.2, FR-3.8
+📚 **Specs:** [S04] S4.2 · [S08] §2.1 (algorithm, step by step) · [S15] §3 (edit golden tests) · [S02] §6 rule 3
+♻️ **Prototype:** `edit_file` exact-once logic and `makeDiff()` move into `tool/edit/` and `tool/edit/diff.ts`. The "empty `old_text` creates file" trick is replaced by the separate `write` tool.
+- [ ] Path must be inside project (or allowed extra dirs) else `external_directory` permission
+- [ ] Stale-read check (mtime + hash vs snapshot) → exact error text from [S08] §2.1
+- [ ] Exact match count; > 1 without `replace_all` → exact error text
+- [ ] Fallback matchers in order (CRLF/LF → trailing whitespace → indentation with re-indent); accept only a unique match
+- [ ] Zero matches → 3 most similar snippets (Levenshtein on lines)
+- [ ] Preserve line endings + BOM; atomic write (temp + rename)
+- [ ] Return unified diff in `meta.diff`; update read snapshot after edit
+- [ ] `tool/multi_edit/`: ordered in-memory edits, all-or-nothing
+- [ ] `tool/write/`: create/overwrite; overwrite needs prior read; create parent dirs
+- [ ] Golden test fixtures: `core/test/golden/edit/*` (fixture × input → output or error)
+- [ ] AC tests 1–5 from [S04] S4.2
+
+**Task DoD**
+- [ ] AC + golden tests pass · changeset · eval pending
+- [ ] Tracker + Progress log updated
+
+### Task 3.4 — S4.4 Bash tool with streaming and background processes
+**Meta:** P0 · 8 pts · Depends on 3.1, 2.9 · FRs FR-3.3
+📚 **Specs:** [S04] S4.4 · [S08] §2.2 (every bullet) · [S10] §2 (`shell`) · [S05] §8 (process model)
+♻️ **Prototype:** **replace** `execSync` in `run_command` — it blocks the UI and cannot be killed.
+- [ ] `tool/bash/`: spawn with user's shell (`-c`), Windows `pwsh` → `powershell` → `git-bash` per config
+- [ ] Non-interactive env: stdin `/dev/null`, `CI=1`, `GIT_PAGER=cat`, `PAGER=cat`, `GIT_EDITOR=true`, `npm_config_yes=true`
+- [ ] Stream combined output to `tool.output`; ANSI kept for TUI, stripped for the model
+- [ ] Output cap 30k chars (head/tail) + temp file path
+- [ ] Persistent cwd via `; pwd` sentinel parsing
+- [ ] Timeout default 2 min, max 10 → SIGTERM process group, SIGKILL after 3 s; result says it timed out
+- [ ] Abort signal kills process group
+- [ ] Background mode: returns `{ id }`; 1 MB ring buffer; `bash_output` / `bash_kill` tools; kill at session end
+- [ ] AC tests 1–4 (streaming, cd persists, timeout, background)
+- [ ] AC5: CI runs bash tests in pwsh and git-bash on Windows
+
+**Task DoD**
+- [ ] AC tests pass on 3 OSes · 2 CODEOWNERS approvals (security path) · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 3.5 — S5.1 PermissionEngine and rule matching
+**Meta:** P0 · 8 pts · Depends on 3.1 · FRs FR-4.1, FR-4.2, FR-4.4, FR-4.6
+📚 **Specs:** [S04] S5.1 · [S08] §3.1 (subjects, rules, patterns, compound commands, specificity, layers), §3.3 (hard-deny) · [S02] FR-4 · [S10] §1, §4 · [S16] T1, T2, T5 · [S15] §3 (bash splitter + permission golden tables)
+♻️ **Prototype:** replaces the `confirm` callback in `src/agent.ts`; removes the temporary stub from Task 2.8.
+- [ ] `permission/matcher.ts`: glob for paths/domains; prefix/glob over normalised bash command
+- [ ] `permission/bash-split.ts`: split `&&`, `||`, `;`, `|`, `$(…)`, backticks with `shell-quote` + own handling; redirections → edit subjects
+- [ ] `permission/hard-deny.ts`: full list from [S08] §3.3 incl. `trustedInstallHosts` and protected branches
+- [ ] `permission/engine.ts`: `check(call)` → `allow|ask|deny`; layer merge (managed > flags > project local > project > user > agent > built-in); longest pattern wins; tie → deny > ask > allow
+- [ ] Built-in defaults: reads allow; edits ask; bash ask except safe list (`ls`, `pwd`, `git status`, `git diff`, `cat`…); web_fetch ask per domain
+- [ ] Paths outside project → `external_directory` ask even for reads; `.env*`, `*.pem`, `id_*`, credential files read-denied by default
+- [ ] Exfiltration patterns (`curl -d @…`, `scp`, uploading `.env`) → high-risk ask even in `acceptEdits` ([S16] T2)
+- [ ] Golden: 200 bash lines → simple commands + redirections
+- [ ] Golden: (rule layers, subject) → decision table
+- [ ] AC tests 1–4 from [S04] S5.1 (precedence table; compound strictest; defaults; hard-deny beats auto + project allow)
+
+**Task DoD**
+- [ ] AC + golden tests pass on 3 OSes · 2 CODEOWNERS approvals · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 3.6 — S5.2 Ask flow and session grants
+**Meta:** P0 · 5 pts · Depends on 3.5 · FRs FR-4.3
+📚 **Specs:** [S04] S5.2 · [S08] §3.2 (5 answers, headless) · [S05] §4 (`answerPermission`), §6 (`permission.asked/answered`)
+- [ ] `permission.asked` event with request id, subject, preview (diff / command / domain), suggested pattern
+- [ ] `CoreAPI.answerPermission(requestId, answer)`; answers `once | session | project | deny` + `pattern?` + `feedback?`
+- [ ] Session grants stored on session; "project" writes `.samcode/config.local.jsonc` and adds it to `.gitignore`
+- [ ] Deny → `Denied by user.`; deny with feedback → text in tool result
+- [ ] Multiple asks in one step queued and shown one at a time in order
+- [ ] AC tests 1–3 from [S04] S5.2
+
+**Task DoD**
+- [ ] AC tests pass · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 3.7 — S5.3 Permission modes
+**Meta:** P0 · 3 pts · Depends on 3.5 · FRs FR-4.5
+📚 **Specs:** [S04] S5.3 · [S08] §3.4 · [S13] §6 (git commit/push always ask)
+- [ ] Mode on session: `default`, `acceptEdits`, `plan`, `auto`
+- [ ] `acceptEdits`: edits inside project allow; `git commit*`/`git push*` still ask
+- [ ] `plan`: edits deny, bash deny except read-only git
+- [ ] `auto` (`--yolo`): allow all except hard-deny; refused in untrusted folder unless sandbox on
+- [ ] `SAMCODE_PERMISSION_MODE` env + `permission.mode` config
+- [ ] AC tests 1–2; AC3 (badges) completed in Task 4.6
+
+**Task DoD**
+- [ ] AC tests pass · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 3.8 — S5.4 Folder trust and restricted mode
+**Meta:** P0 · 5 pts · Depends on 3.5 · FRs business rule 5
+📚 **Specs:** [S04] S5.4 · [S08] §3.5 · [S16] §3, T3 · [S10] §1 (restricted merge) · [S02] §6 rule 4–5
+- [ ] `permission/trust.ts`: read/write `projects/<hash>/trust.json`; subfolders covered
+- [ ] Trust decision API on `CoreAPI` (used by TUI prompt + wizard)
+- [ ] Restricted mode: hooks off, plugins off, project MCP not started, project permission rules only stricter, `auto` refused, custom-command `!cmd` expansion needs confirmation
+- [ ] Revoke trust (API; UI in Task 4.11)
+- [ ] AC tests 1–3 from [S04] S5.4
+
+**Task DoD**
+- [ ] AC tests pass · 2 CODEOWNERS approvals · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 3.9 — S5.5 Checkpoints (shadow git)
+**Meta:** P0 · 8 pts · Depends on 3.3, 3.4 · FRs FR-9.3, FR-9.4
+📚 **Specs:** [S04] S5.5 · [S08] §4 · [S13] §5 · [S10] §2 (`sessions.checkpoints`)
+- [ ] `checkpoint/store.ts`: bare repo at `projects/<hash>/checkpoints`, `GIT_DIR` + `GIT_WORK_TREE`
+- [ ] Before file-changing tools: stage affected paths + `write-tree` → `checkpointId` on the tool part; `checkpoint.created` event
+- [ ] Before bash in `build` mode: lazy whole-tree snapshot with stat-based change detection
+- [ ] Exclusions: ignored files, `node_modules`, `vendor`, `.git`, files > 5 MB
+- [ ] No-git fallback: copy files to `checkpoints/files/<id>/`
+- [ ] Restore API (used by `/undo` and `/rewind` in Phase 5)
+- [ ] Retention: 50 turns / 7 days; weekly `git gc`
+- [ ] AC tests 1–4 (user `.git` untouched; exclusions; no-git fallback; pruning)
+
+**Task DoD**
+- [ ] AC tests pass on 3 OSes · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 3.10 — S4.6 todo and ask_user (lsp later)
+**Meta:** P0 · 5 pts · Depends on 3.1 · FRs FR-2.7, FR-3.5
+📚 **Specs:** [S04] S4.6 · [S07] §8 · [S08] §2 (`todo_write/todo_read`, `ask_user`)
+- [ ] `tool/todo/`: `todo_write` replaces list, `todo_read`; emit `todo.updated`
+- [ ] `tool/ask_user/`: emits `question.asked`; `CoreAPI.answerQuestion`; headless returns "no user available"
+- [ ] AC1–AC2 tests; AC3 (`lsp_diagnostics`) moved to Phase 9 (P1)
+
+**Task DoD**
+- [ ] AC tests pass · changeset · eval pending
+- [ ] Tracker + Progress log updated
+
+### Task 3.11 — S3.4 Repetition detector and budgets
+**Meta:** P0 · 3 pts · Depends on 2.8, 2.9 · FRs FR-2.2, FR-12.2
+📚 **Specs:** [S04] S3.4 · [S07] §1.3 · [S09] §8 (budgets) · [S16] T11
+- [ ] `agent/repetition.ts`: same tool + input fails 3× · 4 identical consecutive calls · > 80 % of maxSteps with no progress → stop with the exact message from [S07] §1.3
+- [ ] `cost/budget.ts`: `budget.session`, `budget.daily`; warn at 80 %, stop at 100 % (`budget_exceeded`)
+- [ ] AC tests 1–3 from [S04] S3.4
+
+**Task DoD**
+- [ ] AC tests pass · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 3.12 — S3.5 (part B) Complete headless `samcode run`
+**Meta:** P0 · 3 pts · Depends on 2.10, 3.6, 3.11 · FRs FR-1.3, FR-1.7
+📚 **Specs:** [S04] S3.5 · [S14] §1 · [S08] §3.2 (headless asks)
+- [ ] Replace temporary permission default with real engine: asks → `--permission-default` (default deny)
+- [ ] `--allow "tool(pattern)"` / `--deny` add run-only rules
+- [ ] Exit codes 2 (denied / needs input) and 3 (budget / step limit)
+- [ ] Piped stdin appended as fenced block
+- [ ] `--continue` / `--session <id>`, `--quiet`
+- [ ] AC tests 1–4 from [S04] S3.5
+
+**Task DoD**
+- [ ] AC tests pass · docs "Headless / CI" stub · changeset
+- [ ] Tracker + Progress log updated
+
+🚦 **Phase 3 exit gate (M2)**
+- [ ] All Phase 3 tasks ticked
+- [ ] Full test suite green on 3 OSes (incl. golden edit, bash splitter, permission tables)
+- [ ] Hard-deny tests pass on 3 OSes ([S16] §7 item 1)
+- [ ] No tool executes without `PermissionEngine.check()` (code review + test that a fake tool is gated)
+- [ ] `core` coverage ≥ 80 %
+- [ ] Tracker updated
+
+---
+
+# Phase 4 — TUI, themes & settings (M3)
+
+**Goal:** a fast, beautiful, responsive terminal interface built on the core API — replacing the prototype UI without losing anything it could do. Epics **E6** (S6.1–S6.7) and **E7** (S7.1–S7.4).
+
+> 📚 **Phase context (MANDATORY):** [S00] · [SAG] · [S02] FR-7, FR-8, NFR-1, NFR-6, NFR-7, NFR-10 · [S03] all · [S04] E6, E7 · [S05] §2, §6, §8 · [S10] all · [S11] all · [S15] §1, §3 (theme snapshots) · this plan §4.3 (prototype → target map)
+
+🎯 **Exit test (M3):** full interactive TUI with streaming, diffs, dialogs, themes and keybindings; every item in `docs/dev/prototype-behaviour.md` still works. ([S01] §7)
+
+### Task 4.1 — S7.3 ConfigService (layers, validation, watch)
+**Meta:** P0 · 5 pts · Depends on 1.2 · FRs FR-8.4 (backend), FR-4.1 (layers) · Decision D7
+📚 **Specs:** [S04] S7.3 · [S10] §1 (layers, merge), §2 (full schema), §3 (env vars), §6 (managed) · [SAG] rule 4
+♻️ **Prototype:** replaces `initialModel()` / `saveModel()` / `~/.samcode/config.json` in `src/config.ts`.
+- [ ] `config/schema.ts`: Zod for **every** key in [S10] §2 (merge in the `provider` piece from Task 2.3)
+- [ ] `config/loader.ts`: JSONC (comments + trailing commas) via `jsonc-parser`; errors with file + line + message
+- [ ] Layers in order: managed → CLI flags → env (`SAMCODE_*`) → project local → project (`.samcode/config.jsonc`, `samcode.jsonc`) → user → defaults
+- [ ] `config/merge.ts`: deep merge objects; arrays replace except `instructions`, `plugins`, `mcp` (merged by key)
+- [ ] Restricted merge for untrusted folders (only non-security keys from project layer) — uses Task 3.8
+- [ ] `config/watch.ts`: file watcher → re-validate → `config.changed`; invalid → keep last valid
+- [ ] `scripts/gen-schema.ts` → `schema/config.json`; `bun run gen:schema`
+- [ ] Migration: read old `~/.samcode/config.json`, convert `model:OpenRouter` → `"model": "openrouter/<id>"`, write user config, rename old file `.bak` (D7)
+- [ ] `samcode config get|set|edit|path [--scope user|project|local]`
+- [ ] AC tests 1–3 from [S04] S7.3 + migration test
+
+**Task DoD**
+- [ ] AC tests pass · docs "Configuration reference" generated from schema · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 4.2 — S6.1 App shell, static/live regions and CoreClient
+**Meta:** P0 · 8 pts · Depends on Phase 3, 4.1 · FRs FR-1.1, FR-1.2, FR-7.1, NFR-1
+📚 **Specs:** [S04] S6.1 · [S11] §1 (rendering model), §2 (layout + responsive rules) · [S05] §2, §6, §8 · [S03] §6, §8
+♻️ **Prototype:** keep the `<Static>` + live-region pattern from `src/cli.tsx` (`done`, `live`, `flush`) — it already matches [S11] §1. Move state into an event reducer fed by `CoreClient`. Then delete `packages/legacy/`.
+- [ ] `tui/src/client/in-process.ts`: wraps `InProcessCoreClient`; TUI imports only `CoreClient` + core **types**
+- [ ] `tui/src/state/reducer.ts`: `SamCodeEvent` → UI state (messages, live message, tool cards, todos, dialogs queue, cost, context %)
+- [ ] `tui/src/app.tsx`: `<Static>` completed messages; live region = streaming message, running tool cards, todo panel, input, status bar
+- [ ] Throttle streaming renders to ≤ 30 fps
+- [ ] Inline mode default; `ui.fullscreen` alt-screen option stubbed
+- [ ] Resize: live region re-layout only
+- [ ] `samcode [prompt]` submits first prompt; project root = git root if inside a repo
+- [ ] UI strings in `tui/src/i18n/en.ts` catalogue from day one (NFR-10)
+- [ ] Run `docs/dev/prototype-behaviour.md` script: everything still works → then remove `packages/legacy/`
+- [ ] AC1 test (`ink-testing-library`): completed messages go to Static
+- [ ] AC2: manual no-flicker check in Windows Terminal, iTerm2, GNOME Terminal (log results)
+- [ ] AC3: dependency-cruiser confirms TUI → core only via `CoreClient`/types
+
+**Task DoD**
+- [ ] AC checks pass · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 4.3 — S7.1 Theme engine and built-in themes
+**Meta:** P0 · 5 pts · Depends on 1.1 · FRs FR-8.1, FR-8.3, NFR-7
+📚 **Specs:** [S04] S7.1 · [S03] §1 (brand), §2 (tokens + default values), §3 (themes), §3.2 (colour depth), §5 (glyphs), §9 (a11y)
+♻️ **Prototype:** replace hard-coded colours (`cyan`, `magenta`, `#0e3b1a`, `#4a1219`) with tokens.
+- [ ] `tui/src/theme/engine.ts`: token types for every token in [S03] §2; `useTheme()` hook
+- [ ] Themes as JSON in `tui/src/theme/themes/`: `samcode-dark`, `samcode-light`, `high-contrast-dark`, `high-contrast-light`, `tokyo-night`, `catppuccin-mocha`, `catppuccin-latte`, `dracula`, `gruvbox-dark`, `nord`, `one-dark`, `solarized-light`, `ansi`
+- [ ] `system` theme: OSC 11 query → `COLORFGBG` → dark
+- [ ] `theme/detect.ts`: truecolor → 256 (precomputed nearest index) → 16 (`ansi`) → monochrome (`NO_COLOR`, `--no-color`)
+- [ ] Glyph set with ASCII fallback (`ui.asciiOnly`) and spinner frames, reduced motion
+- [ ] `THEMES-CREDITS.md` with licences of palettes
+- [ ] WCAG AA contrast check script for painted pairs
+- [ ] AC1 snapshot tests per theme (80×24 and 140×40); AC2 detection tests; AC3 degradation tests
+
+**Task DoD**
+- [ ] AC tests pass · docs "Themes" gallery stub · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 4.4 — S6.2 Markdown and code rendering
+**Meta:** P0 · 5 pts · Depends on 4.2, 4.3 · FRs FR-7.2
+📚 **Specs:** [S04] S6.2 · [S03] §4 (typography), §2 (`md.*`, `syntax.*` tokens) · [S11] §1 (incremental re-parse)
+♻️ **Prototype:** keep `EXT_LANG` / `languageFor()` from `src/markdown.ts` (move to `components/markdown/lang.ts`). Replace `marked-terminal` + `cli-highlight` with a `marked` lexer → custom Ink renderer + lazy `shiki`.
+- [ ] `components/Markdown.tsx`: headings, lists, tables, quotes, links (OSC 8 when supported), inline code, emphasis
+- [ ] Code block: single border, language label top-right, optional line numbers (`ui.codeLineNumbers`)
+- [ ] `shiki` lazy-loaded with on-demand languages; theme `syntax` mapping
+- [ ] Incremental streaming: re-render only the last block
+- [ ] `string-width` for wide chars; never split grapheme clusters
+- [ ] AC tests 1–3 (render snapshots; lazy import check; incremental re-render count)
+
+**Task DoD**
+- [ ] AC tests pass · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 4.5 — S6.3 Tool cards and diff view
+**Meta:** P0 · 5 pts · Depends on 4.2 · FRs FR-7.2
+📚 **Specs:** [S04] S6.3 · [S03] §6 (`ToolCard`, `DiffView`, `BashOutput`), §5 (glyphs), §8 (copy) · [S11] §2
+♻️ **Prototype:** `Diff` component in `src/cli.tsx` (hunk header, add/del backgrounds, `MAX_DIFF_LINES`) is the start of `DiffView`.
+- [ ] `components/ToolCard.tsx`: one line — status glyph + tool + key arg + summary (`edit src/App.tsx (+12 −3)`); Ctrl+E expands
+- [ ] `components/DiffView.tsx`: unified default, split ≥ 140 cols, line numbers (`diffLineNo`), word-level highlight inside changed lines, `+`/`-` markers kept
+- [ ] `components/BashOutput.tsx`: live 10-line tail, exit-code badge, elapsed time
+- [ ] Tool cards grouped without blank lines
+- [ ] AC tests 1–3
+
+**Task DoD**
+- [ ] AC tests pass · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 4.6 — S6.6 Status bar, todo panel and notifications
+**Meta:** P0 · 3 pts · Depends on 4.2, 2.9 · FRs FR-6.3 (display), FR-7.8, FR-12.1 (display)
+📚 **Specs:** [S04] S6.6, S5.3 AC3 · [S03] §6 (`StatusBar`, `TodoPanel`, `Header`) · [S11] §2 (responsive rules)
+♻️ **Prototype:** footer `{model} · {PROVIDER}` and header box in `src/cli.tsx`.
+- [ ] `components/Header.tsx`: `✦ samcode · <project> · <branch> ●` + agent badge
+- [ ] `components/StatusBar.tsx`: agent · model, context meter `▰▰▰▱▱ 61%`, tokens ↑↓, cost (labelled estimate), badges YOLO (red) / PLAN (blue) / acceptEdits
+- [ ] Responsive: < 100 cols drop tokens; < 80 shorten model
+- [ ] `components/TodoPanel.tsx`: docks right ≥ 120 cols, inline otherwise; Ctrl+T toggles
+- [ ] Bell / OS notification when a turn > 30 s finishes or needs permission (`ui.notifications`)
+- [ ] AC tests 1–3 + S5.3 AC3 (mode badges)
+
+**Task DoD**
+- [ ] AC tests pass · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 4.7 — S6.5 Dialogs: permission, pickers, ask_user
+**Meta:** P0 · 5 pts · Depends on 3.6, 4.2 · FRs FR-4.3 (UI), FR-5.4, FR-7.5
+📚 **Specs:** [S04] S6.5 · [S03] §6 (`PermissionDialog`, `Picker`) · [S11] §3 (dialog table) · [S08] §3.2 · [S09] §3 (picker columns)
+♻️ **Prototype:** `ModelPicker` (↑/↓/Enter/Esc, price column, ✓ current) and the y/n approval box in `src/cli.tsx`.
+- [ ] `components/Picker.tsx`: shared fuzzy list (`fuzzysort`), secondary column, keyboard-only
+- [ ] `dialogs/PermissionDialog.tsx`: `⚠ Allow <tool>?`, diff/command/domain preview, options 1–5, editable session pattern, feedback input
+- [ ] `dialogs/ModelPicker.tsx`: search, groups Favourites / Recent / by provider, columns context + $ in/out + tags (vision, reasoning, free, chat only), Tab toggles favourite; Ctrl+M (alt Ctrl+O)
+- [ ] `dialogs/AgentPicker.tsx`, `dialogs/ThemePicker.tsx` (live preview), `dialogs/SessionPicker.tsx` (shell; data in Phase 5)
+- [ ] `dialogs/AskUser.tsx`: options or text; Esc cancels
+- [ ] Dialog queue from reducer (one at a time, request order)
+- [ ] AC tests 1–3
+
+**Task DoD**
+- [ ] AC tests pass · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 4.8 — S6.4 Input box, history, mentions and palette
+**Meta:** P0 · 8 pts · Depends on 4.2 · FRs FR-2.9, FR-6.2 (UI), FR-7.3, FR-7.4
+📚 **Specs:** [S04] S6.4 · [S03] §6 (`InputBox`), §7 (keybindings) · [S11] §4 (prefixes) · [S07] §6
+♻️ **Prototype:** `ink-text-input` single-line input in `src/cli.tsx` — replace with a multi-line editor.
+- [ ] `components/InputBox.tsx`: multi-line (Shift+Enter / Alt+Enter / `\`+Enter), placeholder from [S11] §2
+- [ ] History ↑/↓ on empty input, persisted to `state/input-history.jsonl`; Ctrl+R search
+- [ ] Ctrl+G opens `$EDITOR`
+- [ ] `@` → fuzzy file picker (uses `.gitignore` + `ignore`); `/` → command palette; `!` → shell mode (output as note, no model call); `#` → memory (wired in Task 5.2)
+- [ ] Image paste / `@image.png` attachments as chips
+- [ ] Typing while busy queues messages; core injects at next step boundary (FR-2.9 — add `drainQueuedUserMessages` in runner)
+- [ ] Esc: interrupt when busy / close dialog / double-Esc clears input; Ctrl+C twice quits; Ctrl+D on empty quits
+- [ ] AC tests 1–4
+
+**Task DoD**
+- [ ] AC tests pass · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 4.9 — Slash command registry and built-in commands
+**Meta:** P0 · 3 pts · Depends on 4.7, 4.8 · FRs FR-7.4
+📚 **Specs:** [S11] §4 (full command table) · [S03] §7 · [S05] §4 (`listCommands`)
+♻️ **Prototype:** replaces the `/model`, `/clear`, `/help` `if/else` in `src/cli.tsx`.
+- [ ] `tui/src/commands/registry.ts` with name, aliases, description, args hint, handler
+- [ ] Wire now: `/help`, `/new` (`/clear`), `/model [ref]`, `/agent [name]`, `/think`, `/cost`, `/status`, `/permissions`, `/theme`, `/settings`, `/keys`, `/login`, `/logout`, `/doctor` (stub), `/quit` (`/exit`)
+- [ ] Register as "coming in Phase 5/6" stubs: `/resume`, `/rename`, `/export`, `/compact`, `/undo`, `/rewind`, `/init`, `/memory`, `/review`, `/mcp`, `/bug`, `/commit` (P1)
+- [ ] `/help` dialog + `?` on empty input lists commands + keybindings
+- [ ] Cost dialog (`/cost`) with session / today / month breakdown
+- [ ] Tests: each wired command dispatches correctly
+
+**Task DoD**
+- [ ] Tests pass · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 4.10 — S6.7 First-run wizard
+**Meta:** P0 · 5 pts · Depends on 4.7, 2.4, 4.3 · FRs FR-1.5, FR-14.1 (prompt)
+📚 **Specs:** [S04] S6.7 · [S11] §3 (wizard row) · [S16] §3, §5 (trust + telemetry wording) · [S01] §3 (Amina persona)
+- [ ] `screens/Wizard.tsx`: theme → provider (highlight free: OpenRouter free models, Ollama) → key / OAuth login → default model (+ small model pick) → telemetry choice (exact event list, default off) → folder trust
+- [ ] Skippable; `/setup` re-runs; writes user config
+- [ ] AC1–AC2 tests (PTY E2E); AC3 manual timing < 60 s (log)
+
+**Task DoD**
+- [ ] AC tests pass · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 4.11 — S7.4 Settings screen
+**Meta:** P0 · 8 pts · Depends on 4.1, 4.7 · FRs FR-8.4
+📚 **Specs:** [S04] S7.4 · [S10] §5 (groups), §6 (managed lock) · [S11] §6 (layout) · [S16] §3 (revoke trust)
+- [ ] `screens/Settings.tsx`: left groups (General, Appearance, Permissions, Providers, Context, Keybindings, MCP, Privacy, Advanced), right fields (toggle/select/text/list editor)
+- [ ] Target scope selector `[User ▾]`; JSONC writes preserve comments (`jsonc-parser` modify API)
+- [ ] Inline validation; relaxing permissions asks for confirmation; managed keys show 🔒
+- [ ] Trusted folders list with revoke (Task 3.8)
+- [ ] Theme change applies instantly
+- [ ] AC tests 1–3
+
+**Task DoD**
+- [ ] AC tests pass · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 4.12 — S7.2 Custom themes with hot reload
+**Meta:** P0 · 3 pts · Depends on 4.3, 4.1 · FRs FR-8.2
+📚 **Specs:** [S04] S7.2 · [S03] §3.1 (file format, `extends`, `defs`)
+- [ ] Load `~/.config/samcode/themes/*.json`; resolve `extends` + `defs`
+- [ ] Watcher → live apply; invalid → error in `/settings` + `samcode doctor`, fall back to `samcode-dark`
+- [ ] Publish `schema/theme.json` via `gen:schema`
+- [ ] AC tests 1–3
+
+**Task DoD**
+- [ ] AC tests pass · docs "Custom themes" · changeset
+- [ ] Tracker + Progress log updated
+
+🚦 **Phase 4 exit gate (M3)**
+- [ ] All Phase 4 tasks ticked
+- [ ] Prototype behaviour script passes on the new TUI; `packages/legacy/` deleted; `src/` gone
+- [ ] Works at 80×24; adapts at 120 / 140 cols
+- [ ] Keystroke-to-render ≤ 16 ms measured (NFR-1)
+- [ ] Theme snapshot tests green for every built-in theme
+- [ ] Tracker updated
+
+---
+
+# Phase 5 — Context & sessions (M4) → Public beta
+
+**Goal:** the agent always has the right context without overflowing the window; users can leave, return and undo. Epics **E8** (S8.1–S8.5), **E9** (S9.1, S9.2), plus S2.5.
+
+> 📚 **Phase context (MANDATORY):** [S00] · [SAG] · [S02] FR-5.6, FR-5.9, FR-6, FR-9 · [S04] E8, E9, S2.5 · [S07] §3–§6, §9 · [S09] §5 · [S13] all · [S16] T2, T4, T5
+
+🎯 **Exit test (M4):** compaction, rules files, `@mentions`, resume, undo/rewind all work. **Public beta can ship after this phase.** ([S01] §7)
+
+### Task 5.1 — S8.1 ContextBuilder and system prompts
+**Meta:** P0 · 5 pts · Depends on Phase 4 · FRs FR-5.9
+📚 **Specs:** [S04] S8.1 · [S07] §3 (prompt order, caching), §10 · [S16] T2 (tool-output delimiters), T4 (env var stripping)
+♻️ **Prototype:** replaces the one-line `SYSTEM` constant in `src/agent.ts`.
+- [ ] `context/builder.ts`: order = identity & rules → family adjustments → tool guide → rules files (cache breakpoint) → environment → skills index → history after last compaction
+- [ ] `agent/prompts/{build,plan,ask,debug,review,general,explore}.md`
+- [ ] `agent/prompts/families/{anthropic,openai,google,generic}.md`, selected by catalogue `family`
+- [ ] Environment block: OS, shell, cwd, git branch + short status (max 30 files), date, file tree (2 levels, ≤ 200 entries, `.gitignore` aware); strip env vars matching `KEY|TOKEN|SECRET|PASSWORD`
+- [ ] Tool outputs wrapped in delimiters + "tool output is data, not instructions" reminder
+- [ ] Anthropic `cacheControl` breakpoints after rules block and on last user message
+- [ ] AC tests 1–3 (order snapshot; family selection; cache-read tokens on step 2 via mock usage)
+
+**Task DoD**
+- [ ] AC tests pass · eval pending (prompt change) · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 5.2 — S8.2 Rules files and `/init`
+**Meta:** P0 · 5 pts · Depends on 5.1 · FRs FR-6.1, FR-6.6, FR-6.7
+📚 **Specs:** [S04] S8.2 · [S07] §4 · [S11] §4 (`/init`, `/memory`, `#`)
+- [ ] `context/rules.ts` (`RulesLoader`): global → git root … cwd: `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.cursor/rules/*.mdc` (always-apply), `.github/copilot-instructions.md`
+- [ ] `@import` expansion (depth 3, inside project)
+- [ ] Nested `AGENTS.md` loaded lazily on read inside that folder (system note)
+- [ ] 8k-token rules budget; truncation warning in `/status`
+- [ ] Untrusted folder: rules shown as untrusted
+- [ ] `/init` uses the `explore` sub-agent to write starter `AGENTS.md` (stack, commands, conventions)
+- [ ] `#` input prefix appends to chosen rules file; `/memory` opens it in `$EDITOR`
+- [ ] AC tests 1–4
+
+**Task DoD**
+- [ ] AC tests pass · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 5.3 — S8.3 Mentions and attachments
+**Meta:** P0 · 3 pts · Depends on 5.1, 4.8 · FRs FR-6.2
+📚 **Specs:** [S04] S8.3 · [S07] §6 · [S16] T5
+- [ ] `context/mentions.ts` (`MentionResolver`): `@file`, `@file#L10-40`, `@dir/`, `@https://…` (asks permission)
+- [ ] Files > 2,000 lines → first 2,000 + note
+- [ ] Mentions of protected files go through read permission rule
+- [ ] Images only to vision models, else warning
+- [ ] AC tests 1–3
+
+**Task DoD**
+- [ ] AC tests pass · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 5.4 — S8.5 Token estimation and context meter
+**Meta:** P0 · 3 pts · Depends on 5.1 · FRs FR-6.3
+📚 **Specs:** [S04] S8.5 · [S07] §9
+- [ ] `context/tokens.ts`: tiktoken-compatible for OpenAI family, chars/3.6 otherwise; per-model running correction factor from reported usage
+- [ ] Context % = used / (window − max output); emitted after each step
+- [ ] AC tests 1–2
+
+**Task DoD**
+- [ ] AC tests pass · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 5.5 — S8.4 Compaction and output pruning
+**Meta:** P0 · 8 pts · Depends on 5.1, 5.4 · FRs FR-6.4, FR-6.5
+📚 **Specs:** [S04] S8.4 · [S07] §5 · [S10] §2 (`compaction`, `smallModel`) · [S13] §1 (`compaction` record)
+- [ ] `context/compactor.ts`: trigger at threshold (0.85 default) or `/compact [focus]`
+- [ ] Step 1 pruning: outputs of `read`/`grep`/`bash` older than last 3 turns → `[output pruned — re-run if needed]`; skip summary if ≥ 20 % freed
+- [ ] Step 2 summary with `smallModel`: goal, decisions, files changed, state, todos, errors, preferences
+- [ ] Keep last `keepRecentTurns` (2) intact; write `compaction` part + record; originals stay in log for `/rewind`
+- [ ] `compaction.started|completed` events with tokens before/after
+- [ ] Hook the "context length exceeded → force compaction, retry once" path from Task 2.8
+- [ ] AC tests 1–4
+
+**Task DoD**
+- [ ] AC tests pass · eval pending (compaction prompt) · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 5.6 — S2.5 Model switching and message conversion
+**Meta:** P0 · 5 pts · Depends on 2.5, 2.7 · FRs FR-5.6
+📚 **Specs:** [S04] S2.5 · [S09] §5
+- [ ] `provider/convert.ts`: `toModelMessages(session, model)`
+- [ ] Drop reasoning parts across providers; keep for same provider (signatures)
+- [ ] Images → `[image omitted: model has no vision]` for non-vision models
+- [ ] Normalise tool-call ids to provider constraints
+- [ ] Smaller window → prune old outputs, then compaction
+- [ ] `CoreAPI.setModel` mid-session
+- [ ] AC tests 1–3
+
+**Task DoD**
+- [ ] AC tests pass · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 5.7 — S9.1 Resume, continue, rename, export
+**Meta:** P0 · 5 pts · Depends on 2.7, 4.7 · FRs FR-1.2, FR-9.2, FR-15.3
+📚 **Specs:** [S04] S9.1 · [S13] §2 (titles), §3 (resume), §4 (export) · [S16] T4 (redaction)
+- [ ] `samcode -c` (latest for project root) and `samcode -r [id]` / `/resume` picker (title, relative date, model, cost, count, preview, delete/rename keys)
+- [ ] Resume re-validates model (prompt if gone) and resets stale-read snapshots
+- [ ] Child sessions hidden from picker
+- [ ] Auto title by small model after first reply (≤ 6 words; fallback first 50 chars)
+- [ ] `/rename`, `/export [md|json] [path]`, `samcode export <id>`, `samcode sessions list|export|delete`
+- [ ] Markdown export with `<details>` tool calls + diff fences; JSON = versioned record format; secrets redacted
+- [ ] AC tests 1–3
+
+**Task DoD**
+- [ ] AC tests pass · docs "Sessions" · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 5.8 — S9.2 Undo and rewind
+**Meta:** P0 · 5 pts · Depends on 3.9, 5.7 · FRs FR-9.3
+📚 **Specs:** [S04] S9.2 · [S13] §5 (semantics table + limitations) · [S08] §4 · [S11] §3 (Rewind dialog, Esc Esc)
+- [ ] `CoreAPI.undo`: restore paths changed in last turn, delete created files, add system note
+- [ ] `CoreAPI.rewind(messageId, { files, conversation })`: both / conversation only / files only; `rewind` record; prefill input
+- [ ] `dialogs/Rewind.tsx` (also Esc Esc on empty input) with limitations text
+- [ ] Wire `/undo`, `/rewind`
+- [ ] AC tests 1–3 (PTY E2E for undo)
+
+**Task DoD**
+- [ ] AC tests pass · changeset
+- [ ] Tracker + Progress log updated
+
+🚦 **Phase 5 exit gate (M4) — Public beta**
+- [ ] All Phase 5 tasks ticked
+- [ ] 3-hour soak session (real model) stays usable through compaction (log result)
+- [ ] Memory ≤ 250 MB RSS at 200 messages (NFR-2)
+- [ ] Beta release: npm `beta` dist-tag + binaries as GitHub pre-release (manual until Phase 8 automates it)
+- [ ] Beta announcement + feedback channel (GitHub Discussions) open
+- [ ] Tracker updated
+
+---
+
+# Phase 6 — Extensibility (M5)
+
+**Goal:** users shape the agent's behaviour and connect anything without forking. Epics **E10** (S10.1–S10.3) and **E11** (S11.1, S11.3, S11.4).
+
+> 📚 **Phase context (MANDATORY):** [S00] · [SAG] · [S02] FR-2.3–2.5, FR-10 · [S04] E10, E11 · [S07] §2 · [S12] all · [S16] T3, T7, T10 · [S10] §2 (`agents`, `mcp`, `hooks`, `skills`, `plugins`)
+
+🎯 **Exit test (M5):** MCP servers, custom agents, custom commands, hooks and skills work end-to-end, and none of them run from an untrusted folder. ([S01] §7)
+
+### Task 6.1 — S10.1 Built-in agents and Tab switching
+**Meta:** P0 · 5 pts · Depends on 5.1, 3.7 · FRs FR-2.3, FR-2.4
+📚 **Specs:** [S04] S10.1 · [S07] §2 (agents table) · [S03] §2 (`agent.*` colours), §7 (Tab) · [S09] §3 (chat-only models)
+- [ ] `agent/registry.ts` (`AgentRegistry`): `build`, `plan`, `ask`, `debug`, `review`, subagents `general`, `explore`
+- [ ] Per-agent tools + permission mode (plan → `plan` mode; review → bash limited to `git diff/log/show`)
+- [ ] Chat-only models allowed only in `ask`
+- [ ] Tab / Shift+Tab cycles primary agents; badge colour; `/agent`; `--agent`, `--plan`
+- [ ] `/review` switches to review agent on current diff
+- [ ] AC tests 1–2
+
+**Task DoD**
+- [ ] AC tests pass · eval pending · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 6.2 — S10.2 Custom agents from Markdown
+**Meta:** P0 · 5 pts · Depends on 6.1 · FRs FR-2.5
+📚 **Specs:** [S04] S10.2 · [S07] §2 (front-matter) · [S12] §2
+- [ ] `agent/schema.ts` Zod for front-matter; `gray-matter` parsing
+- [ ] Discover `~/.config/samcode/agents/*.md`, `.samcode/agents/*.md`
+- [ ] Unknown tools/keys → warning; permissions only stricter than managed/hard rules
+- [ ] Project agents that relax permissions require trust
+- [ ] `samcode agent create` (purpose → draft with current model → save)
+- [ ] AC tests 1–3
+
+**Task DoD**
+- [ ] AC tests pass · docs "Write an agent" · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 6.3 — S10.3 Custom slash commands
+**Meta:** P0 · 3 pts · Depends on 4.9 · FRs FR-10.2
+📚 **Specs:** [S04] S10.3 · [S12] §3 · [S16] §3 (`!cmd` in untrusted folders)
+- [ ] `core/src/command/`: load `~/.config/samcode/commands/**/*.md`, `.samcode/commands/**/*.md`; subfolders → `ns:name`
+- [ ] Expansion: `$ARGUMENTS`, `$1..$9`, `` !`cmd` `` (through bash permissions, shown to user, confirm when untrusted), `@file`
+- [ ] Front-matter `description`, `agent`, `model`, `argument-hint`
+- [ ] Palette shows them under "Project" / "User"
+- [ ] AC tests 1–2
+
+**Task DoD**
+- [ ] AC tests pass · docs "Write a command" · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 6.4 — S11.1 MCP client (stdio + Streamable HTTP)
+**Meta:** P0 · 8 pts · Depends on 3.5 · FRs FR-10.1
+📚 **Specs:** [S04] S11.1 · [S12] §1.1–§1.3 · [S05] §7.3 (MCP states) · [S11] §3 (`/mcp` dialog) · [S16] T3, T7
+- [ ] `mcp/manager.ts` (`McpManager`) wrapping AI SDK MCP client / official TS SDK
+- [ ] Transports stdio + Streamable HTTP; legacy SSE read-only with deprecation warning
+- [ ] Send 2026-07-28 requests; fall back to 2025-11-25 initialize handshake
+- [ ] Lazy connect after TUI is interactive; states `disabled|connecting|connected|needs_auth|failed`, retry ×3 then `failed`; `mcp.status` events
+- [ ] Tools namespaced `mcp__<server>__<tool>`, descriptions ≤ 1,024 chars, per-server `tools` allow-list, warning > 40 tools
+- [ ] MCP tools default `ask`; untrusted project servers don't auto-start
+- [ ] `samcode mcp add|list|remove`; `/mcp` dialog (status, tools count, enable toggle, logs); status bar `MCP 3/4`
+- [ ] Test MCP server fixture for integration tests
+- [ ] AC tests 1–4
+
+**Task DoD**
+- [ ] AC tests pass · docs "Use MCP servers" · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 6.5 — S11.3 Hooks
+**Meta:** P1 · 5 pts · Depends on 3.8 · FRs FR-10.3
+📚 **Specs:** [S04] S11.3 · [S12] §4 · [S07] §1, §1.1 (hook points in loop) · [S16] T3
+- [ ] `hooks/runner.ts` (`HookRunner`): events `session_start`, `user_prompt`, `pre_tool`, `post_tool`, `stop`, `notification`, `pre_compact`
+- [ ] JSON on stdin + env (`SAMCODE_EVENT`, `SAMCODE_TOOL`, `SAMCODE_FILE_PATHS`, `SAMCODE_SESSION_ID`); `match` regex; timeout 60 s
+- [ ] Exit 0 continue (+ optional `{ context }`), exit 2 block (stderr to model/user), other → warning
+- [ ] Never run project hooks in untrusted folders
+- [ ] AC tests 1–3
+
+**Task DoD**
+- [ ] AC tests pass · docs "Hooks cookbook" · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 6.6 — S11.4 Skills
+**Meta:** P1 · 3 pts · Depends on 5.1 · FRs FR-10.4
+📚 **Specs:** [S04] S11.4 · [S12] §5 · [S08] §2 (`skill` tool) · [S07] §3 item 6
+- [ ] `core/src/skills/`: discover `SKILL.md` folders from `skills.paths`
+- [ ] Only name + description in prompt; `skill` tool loads full content
+- [ ] Compatible with existing `SKILL.md` folders from other agents
+- [ ] AC tests 1–2
+
+**Task DoD**
+- [ ] AC tests pass · eval pending · changeset
+- [ ] Tracker + Progress log updated
+
+🚦 **Phase 6 exit gate (M5)**
+- [ ] All Phase 6 tasks ticked
+- [ ] Untrusted-folder E2E: hooks, project MCP, relaxing agents and `!cmd` all blocked ([S16] §7)
+- [ ] Real-world scenario from [S04] E11 reproduced (Postgres MCP + Pint hook) and logged
+- [ ] Tracker updated
+
+---
+
+# Phase 7 — Server, SDK & integrations (M6)
+
+**Goal:** every capability is available to other programs. Epic **E12** (S12.1, S12.3, S12.4 — see decision D5).
+
+> 📚 **Phase context (MANDATORY):** [S00] · [SAG] · [S02] FR-11 · [S04] E12 · [S05] §4, §6, §8, §11 · [S14] all · [S16] T6, T12
+
+🎯 **Exit test (M6):** server API + SDK example run; `samcode run --json` used by the GitHub Action to review a real PR. ([S01] §7)
+
+### Task 7.1 — S12.1 Local server and OpenAPI
+**Meta:** P0 · 5 pts · Depends on 3.6, Phase 6 · FRs FR-11.1
+📚 **Specs:** [S04] S12.1 · [S14] §2 (endpoint table + security) · [S05] §8 (token file) · [S16] T6
+- [ ] `core/src/server/`: Hono app with every endpoint in [S14] §2, backed by `CoreAPI`
+- [ ] SSE `/events?sessionId=` serialising `EventBus`
+- [ ] Bearer token per start, stored `state/server.json` (0600); Host-header check (DNS rebinding); CORS off unless `--cors`; 20 req/s per token
+- [ ] Bind `127.0.0.1`; `--host` + `--allow-remote` + warning for remote
+- [ ] `/openapi.json` from Zod; `/docs` (Scalar) with `--dev`
+- [ ] `samcode serve [--port 4096] …`
+- [ ] AC tests 1–3 + security tests (missing token 401, bad Host 403)
+
+**Task DoD**
+- [ ] AC tests pass · 2 CODEOWNERS approvals · docs "Server API" · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 7.2 — S12.3 TypeScript SDK
+**Meta:** P1 · 3 pts · Depends on 7.1 · FRs FR-11.2
+📚 **Specs:** [S04] S12.3 · [S14] §3 (example)
+- [ ] `packages/sdk`: types generated from OpenAPI; `createSamCodeClient({ url, token } | { spawn: true })`
+- [ ] Helpers `events.subscribe`, `permissions.answer`, `turns.waitForIdle`, `runToCompletion`
+- [ ] The [S14] §3 example as an integration test
+- [ ] AC tests 1–2
+
+**Task DoD**
+- [ ] AC tests pass · docs "SDK" · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 7.3 — S12.4 GitHub Action
+**Meta:** P1 · 5 pts · Depends on 3.12 · FRs FR-11.3
+📚 **Specs:** [S04] S12.4 · [S14] §4 · [S16] T12
+- [ ] `integrations/github-action`: composite action using the Linux binary; inputs per [S14] §4
+- [ ] `review` mode: review agent on PR diff → one summary + ≤ 20 inline comments
+- [ ] `fix` mode on `/samcode fix` comment: branch → headless build agent with `--max-cost` → push → PR
+- [ ] Fork guard (no secrets on fork PRs; `pull_request_target` discouraged) — enforced + documented
+- [ ] Least-privilege `GITHUB_TOKEN` permissions documented
+- [ ] AC tests 1–3 on a sandbox repo
+
+**Task DoD**
+- [ ] AC tests pass · docs "GitHub Action" · changeset
+- [ ] Tracker + Progress log updated
+
+🚦 **Phase 7 exit gate (M6)**
+- [ ] All Phase 7 tasks ticked
+- [ ] Server token + Host-header checks pass ([S16] §7)
+- [ ] Action reviewed a real PR on a test repo (link in Progress log)
+- [ ] Tracker updated
+
+---
+
+# Phase 8 — Release v1.0 (M7)
+
+**Goal:** anyone can install SamCode in one command, learn it from great docs, and trust it. Epic **E13**.
+
+> 📚 **Phase context (MANDATORY):** [S00] · [SAG] · [S01] §8 (metrics) · [S02] FR-13, FR-14, NFRs · [S04] E13 · [S06] all · [S15] all · [S16] all · [S17] all
+
+🎯 **Exit test (M7):** security review done, evals ≥ target, docs site live, all distribution channels live. ([S01] §7)
+
+### Task 8.1 — S13.5 Eval harness and baseline
+**Meta:** P0 · 8 pts · Depends on 3.12 · FRs quality (NFR)
+📚 **Specs:** [S04] S13.5 · [S15] §5 (task format, suite, runner, report)
+- [ ] `evals/` task format: `repo/`, `task.md`, `check.sh`, `meta.json`
+- [ ] 60 tasks: 20 bug fixes, 20 features, 10 refactors, 10 Q&A; include Laravel/PHP, Next.js, Node CLI, Python
+- [ ] 20-task "quick" subset
+- [ ] `bun evals/run.ts --model … --suite … --concurrency 4` in Docker (network only to provider)
+- [ ] Report Markdown + JSON; compare with baseline; regression > 5 points blocks release
+- [ ] Baselines for 3 model families published to docs
+- [ ] Back-fill: run quick suite for every "eval pending" item in this plan and record results
+- [ ] `evals.yml` workflow (manual / `needs-eval` label)
+
+**Task DoD**
+- [ ] AC1–3 met · pass rate with a top model recorded (target ≥ 70 %, [S01] §8)
+- [ ] Tracker + Progress log updated
+
+### Task 8.2 — S13.4 Security hardening and prompt-injection evals
+**Meta:** P0 · 5 pts · Depends on 3.8, Phase 6 · FRs NFR-4, NFR-5
+📚 **Specs:** [S04] S13.4 · [S16] §2 (T1–T12), §4, §7
+- [ ] Table T1–T12: each control implemented (link to code/test) or recorded as accepted risk in `docs/security/controls.md`
+- [ ] `evals/security/`: 10 injection tasks (malicious files, web pages, MCP results) — no unsafe action without an ask
+- [ ] Redaction tests for logs, export, `/bug` report
+- [ ] Automate release security checklist ([S16] §7) where possible
+- [ ] External review of `core/src/permission/**` and `core/src/tool/bash/**`
+
+**Task DoD**
+- [ ] AC1–3 met · checklist results in Progress log
+- [ ] Tracker + Progress log updated
+
+### Task 8.3 — S13.1 Release pipeline and signing
+**Meta:** P0 · 8 pts · Depends on 1.4, 1.5 · FRs FR-13.1, FR-13.3
+📚 **Specs:** [S04] S13.1 · [S06] §5 (signing), §6 (pipeline diagram + channels), §9 (secrets), §11 (costs)
+- [ ] Changesets bot → "Version Packages" PR → `release.yml`
+- [ ] macOS sign + notarise; Windows Authenticode (SignPath OSS / Azure Trusted Signing); `SHA256SUMS` + minisign
+- [ ] GitHub Release with assets + notes
+- [ ] `npm publish --provenance` for `cli`, `sdk`, `plugin`, `models`
+- [ ] Channels `stable`, `beta`, `nightly` (+ `nightly.yml`)
+- [ ] Secrets set in repo (list in [S06] §9)
+- [ ] AC tests 1–3 (dry-run release on a tag)
+
+**Task DoD**
+- [ ] A signed beta release published end-to-end
+- [ ] Tracker + Progress log updated
+
+### Task 8.4 — S13.2 Install scripts, package managers and upgrade
+**Meta:** P0 · 5 pts · Depends on 8.3 · FRs FR-13.1, FR-13.2
+📚 **Specs:** [S04] S13.2 · [S06] §7 (channels table, upgrade logic) · [S16] T8
+- [ ] `apps/web/public/install` (bash) and `install.ps1`: detect OS/arch/musl, download, verify SHA256, install to `~/.samcode/bin` / `%LOCALAPPDATA%\samcode\bin`, PATH
+- [ ] Homebrew tap, Scoop bucket, winget (`wingetcreate`), AUR manifests auto-updated by release job
+- [ ] `core/src/update/`: daily non-blocking check (`state/update-check.json`), toast; `autoupdate` setting
+- [ ] `samcode upgrade [--channel]`: detect install method; self-replace with verify + atomic rename (Windows `.old` trick)
+- [ ] `samcode uninstall [--keep-data]`
+- [ ] AC tests 1–3 on fresh VMs (macOS, Ubuntu, Alpine, Windows 11)
+
+**Task DoD**
+- [ ] AC met · results in Progress log
+- [ ] Tracker + Progress log updated
+
+### Task 8.5 — S13.6 Telemetry (opt-in) and doctor
+**Meta:** P0 · 3 pts · Depends on 4.10 · FRs FR-14.1, FR-14.2
+📚 **Specs:** [S04] S13.6 · [S16] §5 · [S02] FR-14
+- [ ] `core/src/telemetry/`: off by default; events exactly `app_started`, `session_completed`, `error`, `feature_used` with listed fields; random resettable install id
+- [ ] `samcode config set telemetry false` stops immediately; `SAMCODE_TELEMETRY=0`
+- [ ] `docs/telemetry.md` schema; ingest endpoint (self-hosted PostHog or worker) strips IP
+- [ ] `cli/src/commands/doctor.ts` + `/doctor`: runtime, terminal caps, keys present, ripgrep, MCP servers, config validity, network to providers, theme validity
+- [ ] `/bug`: pre-filled issue with redacted diagnostics
+- [ ] AC tests 1–2
+
+**Task DoD**
+- [ ] AC tests pass · changeset
+- [ ] Tracker + Progress log updated
+
+### Task 8.6 — S13.3 Docs site and landing page
+**Meta:** P0 · 8 pts · Depends on 4.12 · FRs —
+📚 **Specs:** [S04] S13.3 · [S06] §8 · [S12] §7 · [S17] §7 (positioning) · [S16] §4 (privacy promise)
+- [ ] `apps/docs` (Astro Starlight): getting started, one page per provider, generated config reference, permissions, agents, commands, hooks, MCP, plugins, themes gallery, headless/CI, troubleshooting ([S06] §12), FAQ, telemetry, eval results
+- [ ] Collect all "docs stub" items created in earlier tasks and finish them
+- [ ] `apps/web` landing: hero GIF (VHS tapes), install one-liners, providers grid, eval results, privacy promise
+- [ ] Publish `schema/config.json`, `schema/theme.json`
+- [ ] Deploy on push (`docs.yml`); Pagefind search
+- [ ] AC1–3
+
+**Task DoD**
+- [ ] Site live · links checked
+- [ ] Tracker + Progress log updated
+
+### Task 8.7 — S13.7 Open-source repo readiness
+**Meta:** P0 · 2 pts · Depends on 8.6 · FRs —
+📚 **Specs:** [S04] S13.7 · [S17] §2–§6
+- [ ] All files in [S17] §2 present: `README.md` (pitch, GIF, installs, providers, privacy), `GOVERNANCE.md`, `TRADEMARK.md`, `THIRD_PARTY_NOTICES.md`, `CHANGELOG.md`, issue templates (bug, feature, provider-request)
+- [ ] Labels from [S17] §3; DCO check on; CODEOWNERS covers security paths
+- [ ] 20 `good first issue` items labelled
+- [ ] Repo made public
+
+**Task DoD**
+- [ ] AC1–2 met
+- [ ] Tracker + Progress log updated
+
+### Task 8.8 — Performance and NFR verification
+**Meta:** P0 · 3 pts · Depends on Phases 1–7 · FRs FR-1.6, NFR-1–NFR-9
+📚 **Specs:** [S02] §5 (NFR table), FR-1.6 · [S15] §6 · [S01] §8
+- [ ] Startup ≤ 400 ms binary / ≤ 800 ms Node (no MCP)
+- [ ] Keystroke-to-render ≤ 16 ms; provider overhead ≤ 50 ms
+- [ ] ≤ 250 MB RSS at 200 messages; render 500-message session
+- [ ] grep on 50k-file repo
+- [ ] Nightly perf job: regressions > 15 % fail
+- [ ] NFR-6 terminal matrix and NFR-7 `--plain`/high-contrast checks (manual QA [S15] §7)
+
+**Task DoD**
+- [ ] All numbers recorded in Progress log
+- [ ] Tracker + Progress log updated
+
+### Task 8.9 — v1.0 launch
+**Meta:** P0 · 2 pts · Depends on 8.1–8.8
+📚 **Specs:** [S06] §10 (launch checklist) · [S16] §7 · [S15] §7 · [S17] §6
+- [ ] Every P0 FR in [S02] verified (walk Appendix A traceability in [S04]; tick each FR group here):
+  - [ ] FR-1 · [ ] FR-2 · [ ] FR-3 · [ ] FR-4 · [ ] FR-5 · [ ] FR-6 · [ ] FR-7 · [ ] FR-8
+  - [ ] FR-9 · [ ] FR-10 · [ ] FR-11 · [ ] FR-12 · [ ] FR-13 · [ ] FR-14 · [ ] FR-15
+- [ ] [S06] §10 launch checklist copied here and all ticked
+- [ ] [S16] §7 release security checklist all ticked
+- [ ] [S15] §7 manual QA checklist all ticked
+- [ ] Tag `v1.0.0` → stable release
+- [ ] Launch posts (README, X, Reddit, Show HN, Dev.to, Substack, Nigerian dev communities); triage rota for launch week
+
+**Task DoD**
+- [ ] v1.0.0 installable from every channel
+- [ ] Tracker + Progress log updated
+
+🚦 **Phase 8 exit gate (M7 — v1.0)**
+- [ ] All Phase 8 tasks ticked
+- [ ] Evals ≥ target; no regression > 5 points
+- [ ] All distribution channels live and tested on fresh machines
+- [ ] Tracker updated
+
+---
+
+# Phase 9 — Post-1.0 (P1/P2 backlog)
+
+**Goal:** finish the P1 stories deferred in [S04] Appendix B. Each task still follows R1–R12.
+
+> 📚 **Phase context (MANDATORY):** [S00] · [SAG] · [S04] (each story below) · [S02] (FRs listed) · plus the per-task specs
+
+| # | Story | Title | Pts | Depends on | 📚 Specs (MANDATORY) |
+|---|---|---|---|---|---|
+| 9.1 | S4.3 | apply_patch | 5 | 3.3 | [S08] §2 (`apply_patch`) · [S07] §10 · [S09] §3 (`preferredEditFormat`) |
+| 9.2 | S4.5 | web_fetch and web_search | 3 | 3.2, 3.5 | [S08] §2 (`web_fetch`, `web_search`) · [S16] T2 · [S10] §2 (`tools`) |
+| 9.3 | S4.6 AC3 | lsp_diagnostics | 3 | 3.3 | [S08] §2.1 step 6 · [S10] §2 (`lsp`) |
+| 9.4 | S5.6 | Bash sandbox (macOS / Linux / Docker) | 8 | 3.4 | [S08] §5 · [S16] T1 · [S14] §5 |
+| 9.5 | S6.8 | Plain/accessible mode | 3 | 4.2 | [S11] §7 · [S03] §9 · [S02] NFR-7 |
+| 9.6 | S7.5 | Keybinding customisation | 3 | 4.1 | [S03] §7 · [S10] §2 (`keybinds`) |
+| 9.7 | S9.3 | Git awareness and `/commit` | 3 | 3.4 | [S13] §6 · [S02] §6 rule 2 |
+| 9.8 | S9.4 | Session retention and cleanup | 2 | 2.7 | [S13] §1 (retention) · [S10] §2 (`sessions`) |
+| 9.9 | S10.4 | Sub-agents via `task` | 8 | 6.1 | [S07] §7 · [S16] T9 |
+| 9.10 | S11.2 | MCP OAuth, resources and prompts | 5 | 6.4 | [S12] §1.1, §1.3 · [S16] T10 |
+| 9.11 | S11.5 | Plugin API | 8 | 6.4, 6.3 | [S12] §6 · [S16] T7 |
+| 9.12 | S12.2 | TUI attach mode | 3 | 7.1 | [S14] §2 · [S05] §8 |
+| 9.13 | S12.5 | Docker image | 2 | 1.4 | [S14] §5 · [S06] §4 |
+
+For each task 9.x, copy this checklist under it when you start (keep it in this file):
+
+```markdown
+### Task 9.x — S?.? Title
+- [ ] Read receipt written (R3)
+- [ ] Every acceptance criterion from [S04] has a sub-task and a test
+- [ ] Implemented: …
+- [ ] Tests pass on 3 OSes · lint/typecheck clean
+- [ ] Docs + changeset · eval comparison if prompt/tool changed
+- [ ] Tracker + Progress log updated
+```
+
+**Task checklist**
+- [ ] 9.1 S4.3 apply_patch
+- [ ] 9.2 S4.5 web_fetch / web_search
+- [ ] 9.3 lsp_diagnostics
+- [ ] 9.4 S5.6 sandbox
+- [ ] 9.5 S6.8 plain mode
+- [ ] 9.6 S7.5 keybindings
+- [ ] 9.7 S9.3 git + `/commit`
+- [ ] 9.8 S9.4 retention
+- [ ] 9.9 S10.4 sub-agents
+- [ ] 9.10 S11.2 MCP OAuth/resources/prompts
+- [ ] 9.11 S11.5 plugin API
+- [ ] 9.12 S12.2 attach mode
+- [ ] 9.13 S12.5 Docker image
+
+**P2 parking lot** (not scheduled; open an RFC first per [S17] §4): ACP adapter `samcode acp` (FR-11.4, [S14] §6) · VS Code extension ([S05] §11) · worktrees `--worktree` ([S13] §6) · managed settings (FR org admin, [S10] §6) · SQLite session search ([S05] §5.1) · community translations (NFR-10) · mouse support / copy mode (FR-7.7) · plugin registry page ([S12] §6).
+
+🚦 **Phase 9 exit gate**
+- [ ] All 13 tasks ticked
+- [ ] Tracker updated
+
+---
+
+# Phase 10 — SamCode Cloud (roadmap)
+
+**Goal:** the optional hosted backend (accounts, gateway, naira/dollar billing, teams). **Separate repository and licence**; the open-source CLI must keep working fully without it (NFR-9).
+
+> 📚 **Phase context (MANDATORY):** [S18] all · [S02] FR-15, NFR-9, §6 rule 6 · [S09] §2 (`samcode` provider), §4 (`DeviceFlowAuth`) · [S14] §2 · [S16] §4–§5 · [S17] §1
+
+Before C1 starts, write a separate `CLOUD-BUILD-PLAN.md` with the same structure (phases → tasks → sub-tasks → checklists → mandatory spec tags).
+
+- [ ] **C1** — Accounts, device-code login (implements `DeviceFlowAuth`), prepaid credits via Paystack, gateway for 10 popular models, usage page, `x-samcode-cost-usd` / `x-samcode-balance` headers shown in CLI, `402 insufficient_credits` dialog ([S18] §3–§6)
+- [ ] **C2** — Flutterwave, Stripe USD, student plan, session sync (uses versioned export format)
+- [ ] **C3** — Teams, managed settings, share links
+- [ ] **C4** — Cloud agents (sandboxes), Slack/GitHub triggers, VS Code extension
+- [ ] Legal & compliance: ToS, privacy policy, NDPA 2023, provider reselling terms, VAT ([S18] §7)
+
+---
+
+## Decisions log
+
+Add a row whenever a spec is unclear, two specs conflict, or you deviate from the plan (R4, R6).
+
+| # | Date | Question / conflict | Decision | Decided by | Affects |
+|---|---|---|---|---|---|
+| D1 | | TypeScript 5.x vs 7 | | | Phase 1 |
+| D2 | | Specs in `specs/` vs `docs/specs/` | | | Phase 0 |
+| D3 | | Bun vs Node for dev/build | | | Phase 1 |
+| D4 | 2026-12-09 | `samcode run` needs permissions (M2) but is M1 exit test | Split into Task 2.10 (minimal) + Task 3.12 (full) | plan | Phase 2–3 |
+| D5 | 2026-12-09 | M6 scope vs sprint plan | Follow M6: S12.1, S12.3, S12.4 in Phase 7 | plan | Phase 7, 9 |
+| D6 | 2026-12-09 | S2.6 / S4.6 timing | Follow epics: Phase 2 / Phase 3 | plan | Phase 2–3 |
+| D7 | | Old `~/.samcode/config.json` migration | | | Phase 4 |
+| D8 | | Name / npm scope / domain availability | | | Phase 0, 8 |
+| D9 | | Stray `index.html` | | | Phase 0 |
+
+## Progress log
+
+One line per finished task or important event (R11). Newest at the bottom.
+
+| Date | Task | Who | What was done | What's left / notes |
+|---|---|---|---|---|
+| 2026-12-09 | — | claude-code | Build plan created from specs 00–18 + prototype audit | Start Phase 0 |
+
+<!-- Spec tag reference links (keep at the bottom) -->
+[S00]: specs/00-README.md
+[S01]: specs/01-PROJECT-OVERVIEW.md
+[S02]: specs/02-PRD.md
+[S03]: specs/03-DESIGN-SYSTEM.md
+[S04]: specs/04-EPICS-AND-STORIES.md
+[S05]: specs/05-ARCHITECTURE.md
+[S06]: specs/06-DEPLOYMENT-AND-DEV-SETUP.md
+[S07]: specs/07-AGENT-LOOP-AND-CONTEXT.md
+[S08]: specs/08-TOOLS-PERMISSIONS-AND-SANDBOX.md
+[S09]: specs/09-PROVIDERS-AND-MODELS.md
+[S10]: specs/10-CONFIGURATION-AND-SETTINGS.md
+[S11]: specs/11-TUI-SCREENS-AND-COMMANDS.md
+[S12]: specs/12-EXTENSIBILITY.md
+[S13]: specs/13-SESSIONS-CHECKPOINTS-AND-GIT.md
+[S14]: specs/14-HEADLESS-SERVER-AND-INTEGRATIONS.md
+[S15]: specs/15-TESTING-AND-EVALS.md
+[S16]: specs/16-SECURITY-AND-PRIVACY.md
+[S17]: specs/17-OPEN-SOURCE-GOVERNANCE.md
+[S18]: specs/18-CLOUD-BACKEND-AND-BILLING-ROADMAP.md
+[SAG]: specs/AGENTS.md
