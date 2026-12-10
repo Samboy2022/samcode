@@ -1,0 +1,27 @@
+# Error codes
+
+Every user-facing error is a `SamCodeError` with a stable **code**, a **message** and a **hint** ([S05] §9).
+The catalogue lives in `packages/core/src/util/errors.ts`; this page documents it. A test (`packages/core/test/util/errors.test.ts`) fails if a code is missing here.
+
+```ts
+import { SamCodeError } from '@samcode-code/core';
+throw new SamCodeError('AUTH_FAILED', 'OpenRouter rejected the key', { hint: 'Run `samcode auth login openrouter`.', cause: err });
+```
+
+The message and hint are optional; if you leave them out, the catalogue's summary and default hint are used.
+
+| Code | When it happens | Default hint |
+|---|---|---|
+| `PROVIDER_UNKNOWN` | The model ref names a provider SamCode does not know. | Check the provider prefix in `provider/model-id`, or add a custom provider in your config. |
+| `AUTH_FAILED` | The provider rejected the credentials (missing, invalid or expired key/token). | Run `samcode auth login <provider>` or set the provider API key environment variable. |
+| `CONFIG_INVALID` | A config file failed validation; the last valid config is used. | Fix the reported file and line, or run `samcode config edit`. |
+| `TOOL_INPUT_INVALID` | A tool was called with input that does not match its schema. | The model will be told what was wrong and can retry with corrected input. |
+| `FILE_STALE` | A file changed on disk after it was last read, so editing it could lose changes. | Read the file again, then retry the edit. |
+| `PERMISSION_DENIED` | A permission rule or the user denied this action. | Change the permission rules in settings, or approve the action when asked. |
+| `BUDGET_EXCEEDED` | A token, cost or step budget for the session or turn was reached. | Raise the limit in settings (`limits.*`) or start a new session. |
+
+## Adding a code
+
+1. Add it to `ERROR_CODES` in `errors.ts` with a `summary` and a `hint` written for users (plain words, say what to do).
+2. Add a row to the table above.
+3. Use `SCREAMING_SNAKE_CASE`, and never rename or reuse a code: scripts and the server API depend on them.

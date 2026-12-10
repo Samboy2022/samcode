@@ -1,0 +1,70 @@
+/**
+ * User-facing errors ([S05] §9). Every error shown to a user carries a stable `code`, a `message`
+ * and a `hint` that says what to do next. The catalogue below is the single source of truth;
+ * `docs/dev/error-codes.md` documents it (a test keeps the two in sync).
+ */
+
+export interface ErrorCodeInfo {
+  /** One-line description of when this error happens. */
+  readonly summary: string;
+  /** Default hint shown to the user when the thrower doesn't give a more specific one. */
+  readonly hint: string;
+}
+
+export const ERROR_CODES = {
+  PROVIDER_UNKNOWN: {
+    summary: 'The model ref names a provider SamCode does not know.',
+    hint: 'Check the provider prefix in `provider/model-id`, or add a custom provider in your config.',
+  },
+  AUTH_FAILED: {
+    summary: 'The provider rejected the credentials (missing, invalid or expired key/token).',
+    hint: 'Run `samcode auth login <provider>` or set the provider API key environment variable.',
+  },
+  CONFIG_INVALID: {
+    summary: 'A config file failed validation; the last valid config is used.',
+    hint: 'Fix the reported file and line, or run `samcode config edit`.',
+  },
+  TOOL_INPUT_INVALID: {
+    summary: 'A tool was called with input that does not match its schema.',
+    hint: 'The model will be told what was wrong and can retry with corrected input.',
+  },
+  FILE_STALE: {
+    summary: 'A file changed on disk after it was last read, so editing it could lose changes.',
+    hint: 'Read the file again, then retry the edit.',
+  },
+  PERMISSION_DENIED: {
+    summary: 'A permission rule or the user denied this action.',
+    hint: 'Change the permission rules in settings, or approve the action when asked.',
+  },
+  BUDGET_EXCEEDED: {
+    summary: 'A token, cost or step budget for the session or turn was reached.',
+    hint: 'Raise the limit in settings (`limits.*`) or start a new session.',
+  },
+} as const satisfies Record<string, ErrorCodeInfo>;
+
+export type ErrorCode = keyof typeof ERROR_CODES;
+
+export interface SamCodeErrorOptions {
+  hint?: string;
+  cause?: unknown;
+}
+
+export class SamCodeError extends Error {
+  override readonly name = 'SamCodeError';
+  readonly code: ErrorCode;
+  readonly hint: string;
+
+  constructor(code: ErrorCode, message?: string, options: SamCodeErrorOptions = {}) {
+    super(message ?? ERROR_CODES[code].summary, options.cause === undefined ? undefined : { cause: options.cause });
+    this.code = code;
+    this.hint = options.hint ?? ERROR_CODES[code].hint;
+  }
+
+  toJSON(): { name: string; code: ErrorCode; message: string; hint: string } {
+    return { name: this.name, code: this.code, message: this.message, hint: this.hint };
+  }
+}
+
+export function isSamCodeError(value: unknown): value is SamCodeError {
+  return value instanceof SamCodeError;
+}
