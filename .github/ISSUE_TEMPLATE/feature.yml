@@ -1,0 +1,15 @@
+name: Feature proposal
+description: Suggest a feature (features start as an issue with the `proposal` label)
+labels: [proposal]
+body:
+  - type: textarea
+    id: problem
+    attributes: { label: What problem does this solve? }
+    validations: { required: true }
+  - type: textarea
+    id: proposal
+    attributes: { label: Proposed solution }
+    validations: { required: true }
+  - type: textarea
+    id: alternatives
+    attributes: { label: Alternatives considered }

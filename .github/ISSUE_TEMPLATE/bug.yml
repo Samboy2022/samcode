@@ -1,0 +1,28 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened?, description: Include what you expected instead. }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: Steps to reproduce }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: samcode --version, placeholder: "0.1.0 (darwin-arm64, bun 1.4.2)" }
+    validations: { required: true }
+  - type: input
+    id: model
+    attributes: { label: Provider / model, placeholder: openrouter/deepseek/deepseek-v4-flash }
+  - type: input
+    id: terminal
+    attributes: { label: Terminal and shell, placeholder: "iTerm2 + zsh, Windows Terminal + pwsh, …" }
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant lines from `~/.local/share/samcode/logs/` (secrets are redacted, but please double-check).
+      render: text

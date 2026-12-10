@@ -1,0 +1,20 @@
+name: Provider request
+description: Ask for a model provider to be supported
+labels: [area:provider]
+body:
+  - type: input
+    id: provider
+    attributes: { label: Provider name and website }
+    validations: { required: true }
+  - type: dropdown
+    id: api
+    attributes:
+      label: API style
+      options: [OpenAI-compatible, Anthropic-compatible, Own API, Not sure]
+    validations: { required: true }
+  - type: input
+    id: sdk
+    attributes: { label: Vercel AI SDK provider package (if any), placeholder: "@ai-sdk/…" }
+  - type: textarea
+    id: why
+    attributes: { label: Why this provider? }

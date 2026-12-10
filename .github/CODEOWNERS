@@ -1,0 +1,8 @@
+# Code owners ([S17] §3). Default: the lead maintainer reviews everything.
+*                                        @Samboy2022
+
+# Security-sensitive paths need TWO approving reviews. CODEOWNERS can't count reviewers, so the second
+# approval is enforced by the branch ruleset once there are two maintainers; add them to these lines.
+/packages/core/src/permission/           @Samboy2022
+/packages/core/src/tool/bash/            @Samboy2022
+/packages/core/src/permission/hard-deny.ts @Samboy2022
