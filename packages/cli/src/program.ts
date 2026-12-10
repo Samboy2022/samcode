@@ -1,0 +1,213 @@
+/**
+ * The `samcode` command line ([S11] §5). Every command from the reference is registered now;
+ * the ones not built yet print which Build Plan task delivers them and exit 1.
+ */
+import { Command, CommanderError, Option } from 'commander';
+import { versionString } from './version.js';
+
+export interface CliIO {
+  /** Normal output (help, version). */
+  out: (text: string) => void;
+  /** Errors and "not implemented" notices. */
+  err: (text: string) => void;
+}
+
+export interface ProgramHooks {
+  /** Launches the interactive UI. Until Phase 4 this is the frozen prototype (`packages/legacy`). */
+  launchTui: (opts: RootOptions) => Promise<void>;
+}
+
+export interface RootOptions {
+  prompt: string[];
+  continue?: boolean;
+  resume?: string | boolean;
+  model?: string;
+  agent?: string;
+  yolo?: boolean;
+  plan?: boolean;
+  config?: string;
+  attach?: string;
+  plain?: boolean;
+  debug?: boolean;
+}
+
+/** Thrown by stubs; `main()` turns it into exit code 1. */
+export class NotImplementedError extends Error {
+  constructor(
+    readonly feature: string,
+    readonly task: string,
+  ) {
+    super(`samcode ${feature}: not implemented yet (planned in BUILD-PLAN.md Task ${task}).`);
+  }
+}
+
+const stub = (feature: string, task: string) => (): never => {
+  throw new NotImplementedError(feature, task);
+};
+
+/** Root options the prototype UI cannot honour yet, with the task that adds them. */
+const ROOT_OPTION_TASKS: [Exclude<keyof RootOptions, 'prompt'>, string, string][] = [
+  ['continue', '--continue', '5.7'],
+  ['resume', '--resume', '5.7'],
+  ['agent', '--agent', '6.1'],
+  ['yolo', '--yolo', '3.7'],
+  ['plan', '--plan', '6.1'],
+  ['config', '--config', '4.1'],
+  ['attach', '--attach', '7.1'],
+  ['plain', '--plain', '4.2'],
+];
+
+export function buildProgram(io: CliIO, hooks: ProgramHooks): Command {
+  const program = new Command();
+
+  program
+    .name('samcode')
+    .description('The open-source coding agent that works with any model.')
+    .usage('[options] [prompt] | <command> [options]')
+    .configureOutput({ writeOut: io.out, writeErr: io.err })
+    .showHelpAfterError('(run `samcode --help` to see all commands and options)')
+    .showSuggestionAfterError(true)
+    .version(versionString(), '-v, --version', 'print the version and exit')
+    .helpOption('-h, --help', 'show help')
+    .argument('[prompt...]', 'start the TUI, optionally with a first prompt')
+    .option('-c, --continue', 'continue the last session in this project')
+    .option('-r, --resume [id]', 'resume a session (picker if no id)')
+    .option('-m, --model <provider/model>', 'model for this run')
+    .option('-a, --agent <name>', 'agent for this run')
+    .option('--yolo', 'permission mode auto (refused in untrusted folders)')
+    .option('--plan', 'start in the plan agent')
+    .option('--config <file>', 'extra config layer')
+    .option('--attach <url>', 'connect the TUI to a running samcode server')
+    .option('--plain', 'screen-reader friendly output')
+    .option('--debug', 'verbose logs')
+    .action(async (prompt: string[], opts: Omit<RootOptions, 'prompt'>) => {
+      if (prompt.length > 0) throw new NotImplementedError('[prompt]', '4.2');
+      for (const [key, flag, task] of ROOT_OPTION_TASKS) {
+        if (opts[key] !== undefined) throw new NotImplementedError(flag, task);
+      }
+      await hooks.launchTui({ prompt, ...opts });
+    });
+
+  program
+    .command('run')
+    .description('run one prompt headless and exit (CI, scripts)')
+    .argument('<prompt...>', 'the prompt')
+    .addOption(new Option('--json', 'print the final result as JSON').conflicts('streamJson'))
+    .option('--stream-json', 'stream events as JSON lines')
+    .option('-m, --model <provider/model>', 'model for this run')
+    .option('-a, --agent <name>', 'agent for this run')
+    .option('--max-steps <n>', 'stop after n steps')
+    .option('--max-cost <usd>', 'stop when the cost reaches this many US dollars')
+    .addOption(new Option('--permission-default <answer>', 'answer for permission asks').choices(['allow', 'deny']))
+    .option('--allow <rule>', 'allow rule, e.g. "bash(npm test*)" (repeatable)')
+    .option('--continue', 'continue the last session in this project')
+    .option('--session <id>', 'continue this session')
+    .option('--quiet', 'print only the final answer')
+    .action(stub('run', '2.10'));
+
+  program
+    .command('serve')
+    .description('start the core server (HTTP + SSE) without the TUI')
+    .option('--port <port>', 'port to listen on', '4096')
+    .option('--host <host>', 'host to bind', '127.0.0.1')
+    .option('--allow-remote', 'allow binding to a non-local host')
+    .option('--token <t>', 'bearer token (random if omitted)')
+    .action(stub('serve', '7.1'));
+
+  const auth = program.command('auth').description('manage provider credentials');
+  for (const sub of ['login', 'logout', 'list'] as const) {
+    auth
+      .command(sub)
+      .description(`${sub} provider credentials`)
+      .argument('[provider]', 'provider id, e.g. openrouter')
+      .action(stub(`auth ${sub}`, '2.4'));
+  }
+
+  program
+    .command('models')
+    .description('list models and prices')
+    .argument('[provider]', 'only this provider')
+    .option('--refresh', 'refresh the catalogue from the network')
+    .option('--json', 'print JSON')
+    .action(stub('models', '2.5'));
+
+  const mcp = program.command('mcp').description('manage MCP servers');
+  mcp
+    .command('add')
+    .description('add an MCP server: `add <name> -- <command…>` or `add <name> --url <url>`')
+    .argument('<name>', 'server name')
+    .argument('[command...]', 'command to start a stdio server (after --)')
+    .option('--url <url>', 'Streamable HTTP server URL')
+    .action(stub('mcp add', '6.4'));
+  mcp.command('list').description('list MCP servers').action(stub('mcp list', '6.4'));
+  mcp.command('remove').description('remove an MCP server').argument('<name>').action(stub('mcp remove', '6.4'));
+  mcp.command('auth').description('authenticate an MCP server').argument('<name>').action(stub('mcp auth', '6.4'));
+
+  const config = program.command('config').description('read and edit configuration');
+  const scope = () =>
+    new Option('--scope <scope>', 'config layer').choices(['user', 'project', 'local']).default('user');
+  config
+    .command('get')
+    .argument('[key]')
+    .description('print a config value')
+    .addOption(scope())
+    .action(stub('config get', '4.1'));
+  config
+    .command('set')
+    .argument('<key>')
+    .argument('<value>')
+    .description('set a config value')
+    .addOption(scope())
+    .action(stub('config set', '4.1'));
+  config
+    .command('edit')
+    .description('open the config file in $EDITOR')
+    .addOption(scope())
+    .action(stub('config edit', '4.1'));
+  config
+    .command('path')
+    .description('print the config file path')
+    .addOption(scope())
+    .action(stub('config path', '4.1'));
+
+  const sessions = program.command('sessions').description('manage saved sessions');
+  sessions.command('list').description('list sessions').action(stub('sessions list', '5.7'));
+  sessions.command('export').argument('<id>').description('export a session').action(stub('sessions export', '5.7'));
+  sessions.command('delete').argument('<id>').description('delete a session').action(stub('sessions delete', '5.7'));
+
+  program.command('doctor').description('check your setup and print a report').action(stub('doctor', '8.5'));
+  program
+    .command('upgrade')
+    .description('upgrade samcode')
+    .addOption(new Option('--channel <channel>', 'release channel').choices(['stable', 'beta', 'nightly']))
+    .action(stub('upgrade', '8.4'));
+  program
+    .command('uninstall')
+    .description('remove samcode')
+    .option('--keep-data', 'keep sessions and config')
+    .action(stub('uninstall', '8.4'));
+
+  return program;
+}
+
+/** Runs the CLI and returns the process exit code. */
+export async function main(argv: string[], io: CliIO, hooks: ProgramHooks): Promise<number> {
+  const program = buildProgram(io, hooks);
+  program.exitOverride();
+  for (const cmd of program.commands) {
+    cmd.exitOverride();
+    for (const sub of cmd.commands) sub.exitOverride();
+  }
+  try {
+    await program.parseAsync(argv, { from: 'user' });
+    return 0;
+  } catch (error) {
+    if (error instanceof NotImplementedError) {
+      io.err(`${error.message}\n`);
+      return 1;
+    }
+    // CommanderError: --help / --version end with exitCode 0, parse errors (unknown option…) with 1.
+    if (error instanceof CommanderError) return error.exitCode === 0 ? 0 : 1;
+    throw error;
+  }
+}
