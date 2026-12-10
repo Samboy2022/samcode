@@ -20,7 +20,7 @@ env:
   # Reserved: selects the MockLanguageModel script for loop/E2E tests ([S15] §2). Implemented in Task 2.6.
   SAMCODE_TEST_MODEL: ""
   # Never let tests touch a real install.
-  SAMCODE_DATA_DIR: ${{ github.workspace }}/.samcode-ci
+  SAMCODE_DATA_DIR: .samcode-ci # relative to the checkout
   FORCE_COLOR: "1"
 
 jobs:
@@ -99,7 +99,7 @@ jobs:
           bin=dist/bin/samcode-linux-x64
           "$bin" --version | tee version.txt
           grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+.* \(linux-x64, bun [0-9.]+\)$' version.txt
-          "$bin" --help | grep -q 'samcode run'
+          grep -q 'samcode run' <<< "$("$bin" --help)"
           if "$bin" --definitely-not-a-flag 2> err.txt; then echo "expected exit 1"; exit 1; fi
           grep -q "unknown option" err.txt
 
@@ -186,7 +186,7 @@ jobs:
           out="$(node dist/npm/bin/samcode.js --version)"
           echo "$out"
           [[ "$out" =~ \(linux-x64,\ node\ ${{ matrix.node }}\.[0-9.]+\)$ ]] || { echo "unexpected runtime"; exit 1; }
-          node dist/npm/bin/samcode.js --help | grep -q 'samcode run'
+          grep -q 'samcode run' <<< "$(node dist/npm/bin/samcode.js --help)"
 
   audit:
     name: dependency audit
