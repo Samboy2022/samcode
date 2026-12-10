@@ -230,7 +230,7 @@ Update this table whenever a task changes state (R10).
 | Phase | Milestone | Tasks | Done | Status | Started | Finished |
 |---|---|---|---|---|---|---|
 | 0 — Baseline & migration prep | — | 5 | 5 | ✅ | 2026-12-09 | 2026-12-10 |
-| 1 — Foundation & monorepo | M0 | 6 | 0 | ⬜ | | |
+| 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 | 2026-12-10 | |
 | 2 — Providers & core loop | M1 | 10 | 0 | ⬜ | | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 0 | ⬜ | | |
 | 4 — TUI, themes & settings | M3 | 12 | 0 | ⬜ | | |
@@ -332,107 +332,107 @@ Update this table whenever a task changes state (R10).
 **Meta:** P0 · 3 pts · Depends on Phase 0 · FRs —
 📚 **Specs:** [S04] S1.1 · [S05] §3 (layout + dependency rule) · [S06] §2–§3
 ♻️ **Prototype:** move `src/*` into `packages/legacy/` temporarily so `bun run dev` can still launch the old UI until Phase 4 replaces it.
-- [ ] Root `package.json` per [S06] §3 (`workspaces`, scripts `dev/build/build:all/test/test:e2e/typecheck/lint/gen:schema/evals/changeset/release`)
-- [ ] Pin Bun in `packageManager` + `.bun-version`
-- [ ] `turbo.json`, `bunfig.toml`, `tsconfig.base.json` (strict, ESM), `biome.json`
-- [ ] Create packages with `package.json` + `src/index.ts` + `tsconfig.json`: `core`, `tui`, `cli`, `sdk`, `plugin`, `models` (names `@samcode-code/*`, sdk `@samcode/sdk`)
-- [ ] Create empty folders per [S05] §3 inside `core/src/` (`api, server, session, agent, context, provider, tool, permission, checkpoint, mcp, hooks, plugin, config, storage, cost, telemetry, bus, util`) with a `README.md` stub each
-- [ ] Move prototype into `packages/legacy/` and make `bun run dev` start it (temporary)
-- [ ] `dependency-cruiser` config: fail if `core` imports `tui`; `cli → tui → sdk|core-types`; `cli → core`
-- [ ] Vitest workspace config; one sample test per package
-- [ ] `SAMCODE_DATA_DIR=.samcode-dev` set by the `dev` script
-- [ ] AC1: `bun install && bun run dev` starts the CLI from source — test on a clean clone
-- [ ] AC2: write a test file that imports `tui` from `core` and confirm the cruiser check fails, then delete it
-- [ ] AC3: `bun run typecheck && bun run lint && bun run test` pass on a clean clone
+- [x] Root `package.json` per [S06] §3 (`workspaces`, scripts `dev/build/build:all/test/test:e2e/typecheck/lint/gen:schema/evals/changeset/release`) — 2026-12-10 · claude-code
+- [x] Pin Bun in `packageManager` + `.bun-version` — 2026-12-10 · claude-code
+- [x] `turbo.json`, `bunfig.toml`, `tsconfig.base.json` (strict, ESM), `biome.json` — 2026-12-10 · claude-code
+- [x] Create packages with `package.json` + `src/index.ts` + `tsconfig.json`: `core`, `tui`, `cli`, `sdk`, `plugin`, `models` (names `@samcode-code/*`, sdk `@samcode/sdk`) — 2026-12-10 · claude-code
+- [x] Create empty folders per [S05] §3 inside `core/src/` (`api, server, session, agent, context, provider, tool, permission, checkpoint, mcp, hooks, plugin, config, storage, cost, telemetry, bus, util`) with a `README.md` stub each — 2026-12-10 · claude-code
+- [x] Move prototype into `packages/legacy/` and make `bun run dev` start it (temporary) — 2026-12-10 · claude-code
+- [x] `dependency-cruiser` config: fail if `core` imports `tui`; `cli → tui → sdk|core-types`; `cli → core` — 2026-12-10 · claude-code
+- [x] Vitest workspace config; one sample test per package — 2026-12-10 · claude-code
+- [x] `SAMCODE_DATA_DIR=.samcode-dev` set by the `dev` script — 2026-12-10 · claude-code
+- [x] AC1: `bun install && bun run dev` starts the CLI from source — test on a clean clone — 2026-12-10 · claude-code
+- [x] AC2: write a test file that imports `tui` from `core` and confirm the cruiser check fails, then delete it — 2026-12-10 · claude-code
+- [x] AC3: `bun run typecheck && bun run lint && bun run test` pass on a clean clone — 2026-12-10 · claude-code
 
 **Task DoD**
-- [ ] AC tests pass · lint/typecheck clean
-- [ ] `CONTRIBUTING.md` "Getting started" section drafted · changeset tooling installed (`@changesets/cli`)
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · lint/typecheck clean — 2026-12-10 · claude-code
+- [x] `CONTRIBUTING.md` "Getting started" section drafted · changeset tooling installed (`@changesets/cli`) — 2026-12-10 · claude-code
+- [x] Tracker + Progress log updated — 2026-12-10 · claude-code
 
 ### Task 1.2 — S1.5 Logger, errors and paths
 **Meta:** P0 · 3 pts · Depends on 1.1 · FRs FR-14.3, NFR-4
 📚 **Specs:** [S04] S1.5 · [S05] §5.1 (storage layout), §9 (logging/errors) · [S16] T4 · [S10] §3 (`SAMCODE_*_DIR`)
-- [ ] `core/src/util/errors.ts`: `SamCodeError { code, message, hint, cause }` + error-code catalogue (start with `PROVIDER_UNKNOWN`, `AUTH_FAILED`, `CONFIG_INVALID`, `TOOL_INPUT_INVALID`, `FILE_STALE`, `PERMISSION_DENIED`, `BUDGET_EXCEEDED`)
-- [ ] `docs/dev/error-codes.md` generated or hand-written from the catalogue
-- [ ] `core/src/util/logger.ts`: JSON lines to `logs/samcode-YYYY-MM-DD.log`; redacts by key name (`key|token|secret|password|authorization`) and by value pattern (`sk-…`, `AIza…`, `Bearer …`)
-- [ ] Lint rule: no `console.log` in `packages/core`
-- [ ] `core/src/util/paths.ts`: config/data/state/cache/log dirs — XDG on Linux/macOS, `%APPDATA%`/`%LOCALAPPDATA%` on Windows; honour `SAMCODE_CONFIG_DIR` / `SAMCODE_DATA_DIR`
-- [ ] `projectHash(root)` = first 16 hex of sha256(abs root) + slug ([S05] §5.1)
-- [ ] AC1 test: error has `code`, `message`, `hint`
-- [ ] AC2 tests: log lines containing `sk-abc`, `AIzaXYZ`, `Bearer xyz` are redacted
-- [ ] AC3 tests: path resolution per OS (mock `process.platform`)
+- [x] `core/src/util/errors.ts`: `SamCodeError { code, message, hint, cause }` + error-code catalogue (start with `PROVIDER_UNKNOWN`, `AUTH_FAILED`, `CONFIG_INVALID`, `TOOL_INPUT_INVALID`, `FILE_STALE`, `PERMISSION_DENIED`, `BUDGET_EXCEEDED`) — 2026-12-10 · claude-code
+- [x] `docs/dev/error-codes.md` generated or hand-written from the catalogue — 2026-12-10 · claude-code
+- [x] `core/src/util/logger.ts`: JSON lines to `logs/samcode-YYYY-MM-DD.log`; redacts by key name (`key|token|secret|password|authorization`) and by value pattern (`sk-…`, `AIza…`, `Bearer …`) — 2026-12-10 · claude-code
+- [x] Lint rule: no `console.log` in `packages/core` — 2026-12-10 · claude-code
+- [x] `core/src/util/paths.ts`: config/data/state/cache/log dirs — XDG on Linux/macOS, `%APPDATA%`/`%LOCALAPPDATA%` on Windows; honour `SAMCODE_CONFIG_DIR` / `SAMCODE_DATA_DIR` — 2026-12-10 · claude-code
+- [x] `projectHash(root)` = first 16 hex of sha256(abs root) + slug ([S05] §5.1) — 2026-12-10 · claude-code
+- [x] AC1 test: error has `code`, `message`, `hint` — 2026-12-10 · claude-code
+- [x] AC2 tests: log lines containing `sk-abc`, `AIzaXYZ`, `Bearer xyz` are redacted — 2026-12-10 · claude-code
+- [x] AC3 tests: path resolution per OS (mock `process.platform`) — 2026-12-10 · claude-code
 
 **Task DoD**
-- [ ] AC tests pass · lint/typecheck clean · docs + changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · lint/typecheck clean · docs + changeset — 2026-12-10 · claude-code
+- [x] Tracker + Progress log updated — 2026-12-10 · claude-code
 
 ### Task 1.3 — S1.2 CLI entry, arg parsing and version
 **Meta:** P0 · 2 pts · Depends on 1.1 · FRs FR-1.4 (skeleton)
 📚 **Specs:** [S04] S1.2 · [S11] §5 (full CLI reference) · [S06] §4 (`--define SAMCODE_VERSION`)
 ♻️ **Prototype:** replaces the manual `process.argv.indexOf('--model')` in `src/config.ts`.
-- [ ] `packages/cli/src/index.ts` with `commander`; register every command from [S11] §5 as a stub that prints "not implemented yet" and exits 1
-- [ ] Root options: `-c, -r, -m, -a, --yolo, --plan, --config, --attach, --plain, --debug, -v, -h`
-- [ ] `--version` prints `x.y.z (<os>-<arch>, <runtime>)`; version from `SAMCODE_VERSION` define (fallback `package.json` in dev)
-- [ ] Default action (no subcommand) launches the TUI package (for now: the legacy app)
-- [ ] AC1 test: `--version` format
-- [ ] AC2 test: `--help` lists every command in [S11] §5
-- [ ] AC3 test: unknown flag → helpful error, exit 1
+- [x] `packages/cli/src/index.ts` with `commander`; register every command from [S11] §5 as a stub that prints "not implemented yet" and exits 1 — 2026-12-10 · claude-code
+- [x] Root options: `-c, -r, -m, -a, --yolo, --plan, --config, --attach, --plain, --debug, -v, -h` — 2026-12-10 · claude-code
+- [x] `--version` prints `x.y.z (<os>-<arch>, <runtime>)`; version from `SAMCODE_VERSION` define (fallback `package.json` in dev) — 2026-12-10 · claude-code
+- [x] Default action (no subcommand) launches the TUI package (for now: the legacy app) — 2026-12-10 · claude-code
+- [x] AC1 test: `--version` format — 2026-12-10 · claude-code
+- [x] AC2 test: `--help` lists every command in [S11] §5 — 2026-12-10 · claude-code
+- [x] AC3 test: unknown flag → helpful error, exit 1 — 2026-12-10 · claude-code
 
 **Task DoD**
-- [ ] AC tests pass · lint/typecheck clean · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · lint/typecheck clean · changeset — 2026-12-10 · claude-code
+- [x] Tracker + Progress log updated — 2026-12-10 · claude-code
 
 ### Task 1.4 — S1.3 Binary and npm builds
 **Meta:** P0 · 5 pts · Depends on 1.3 · FRs FR-13.1 (build side)
 📚 **Specs:** [S04] S1.3 · [S06] §4 (targets, flags), §5 (checksums)
-- [ ] `scripts/build-binaries.ts`: `Bun.build({ compile })` per target: darwin-arm64/x64, linux-x64/arm64 (glibc + musl), windows-x64/arm64 (8 total)
-- [ ] Flags `--minify --bytecode`, `--define SAMCODE_VERSION`
-- [ ] npm bundle: `bun build packages/cli/src/index.ts --target=node --outdir dist/npm` + `bin/samcode.js` with `#!/usr/bin/env node`
-- [ ] Archives (`.tar.gz` / `.zip`) + `SHA256SUMS`
-- [ ] `--current` flag builds only this OS (used by `bun run build`)
-- [ ] AC1: `bun run build:all` produces 8 binaries + npm bundle
-- [ ] AC2: each binary runs `--version` on its OS (done in CI, Task 1.5)
-- [ ] AC3: npm bundle runs on Node 22 and Node 24
+- [x] `scripts/build-binaries.ts`: `Bun.build({ compile })` per target: darwin-arm64/x64, linux-x64/arm64 (glibc + musl), windows-x64/arm64 (8 total) — 2026-12-10 · claude-code
+- [x] Flags `--minify --bytecode`, `--define SAMCODE_VERSION` — 2026-12-10 · claude-code
+- [x] npm bundle: `bun build packages/cli/src/index.ts --target=node --outdir dist/npm` + `bin/samcode.js` with `#!/usr/bin/env node` — 2026-12-10 · claude-code
+- [x] Archives (`.tar.gz` / `.zip`) + `SHA256SUMS` — 2026-12-10 · claude-code
+- [x] `--current` flag builds only this OS (used by `bun run build`) — 2026-12-10 · claude-code
+- [x] AC1: `bun run build:all` produces 8 binaries + npm bundle — 2026-12-10 · claude-code
+- [ ] AC2: each binary runs `--version` on its OS (done in CI, Task 1.5) (in progress — claude-code: darwin-arm64 verified locally; the `binaries` CI job covers the other 7 but GitHub Actions cannot start, see D15)
+- [ ] AC3: npm bundle runs on Node 22 and Node 24 (in progress — claude-code: Node 22.23.2 verified locally; Node 24 runs in the CI `npm-bundle` job, blocked by D15)
 
 **Task DoD**
-- [ ] AC checks pass · lint/typecheck clean · changeset
-- [ ] Tracker + Progress log updated
+- [ ] AC checks pass · lint/typecheck clean · changeset (lint/typecheck clean + changeset done; waiting on AC2/AC3)
+- [x] Tracker + Progress log updated — 2026-12-10 · claude-code
 
 ### Task 1.5 — S1.4 CI matrix and quality gates
 **Meta:** P0 · 3 pts · Depends on 1.4 · FRs NFR-8
 📚 **Specs:** [S04] S1.4 · [S06] §9 (workflows) · [S15] §1, §2 (mock model selector), §4 (gates)
-- [ ] `.github/workflows/ci.yml`: lint, typecheck, unit+integration on ubuntu/macos/windows; cache Bun
-- [ ] Linux binary build + smoke E2E job (`samcode --version` now; `samcode run` with mock model once Task 2.10 lands)
-- [ ] Coverage report on PRs; `core` < 80 % lines fails **main** builds
-- [ ] `SAMCODE_TEST_MODEL=mock:<script>` env switch reserved (implemented in Task 2.6)
-- [ ] Bundle size check job
-- [ ] `bun audit` / `npm audit` step ([S16] T7)
-- [ ] Branch protection on `main`: CI required
+- [ ] `.github/workflows/ci.yml`: lint, typecheck, unit+integration on ubuntu/macos/windows; cache Bun (in progress — claude-code: workflow written + actionlint clean; every run ends in `startup_failure` at account level, D15)
+- [ ] Linux binary build + smoke E2E job (`samcode --version` now; `samcode run` with mock model once Task 2.10 lands) (in progress — written; blocked by D15)
+- [ ] Coverage report on PRs; `core` < 80 % lines fails **main** builds (in progress — report + `--gate` proven locally: core at 31.7 % → exit 1; PR comment job blocked by D15)
+- [x] `SAMCODE_TEST_MODEL=mock:<script>` env switch reserved (implemented in Task 2.6) (reserved in `ci.yml` env) — 2026-12-10 · claude-code
+- [ ] Bundle size check job (in progress — `bun run check:size` verified locally; job blocked by D15)
+- [ ] `bun audit` / `npm audit` step ([S16] T7) (in progress — `bun audit` clean locally; job blocked by D15)
+- [ ] Branch protection on `main`: CI required ⛔ blocked — GitHub returns 403 "Upgrade to GitHub Pro or make this repository public" (D14)
 
 **Task DoD**
-- [ ] A test PR shows all jobs green on 3 OSes
-- [ ] Tracker + Progress log updated
+- [ ] A test PR shows all jobs green on 3 OSes (PR #2 opened; blocked by D15)
+- [x] Tracker + Progress log updated — 2026-12-10 · claude-code
 
 ### Task 1.6 — Repo hygiene files (early part of S13.7)
 **Meta:** P0 · 1 pt · Depends on 1.1
 📚 **Specs:** [S17] §1–§3, §5 · [S16] §6
-- [ ] `CONTRIBUTING.md` (setup, scripts, PR checklist incl. **spec read receipt** and **plan ticking**, per §1 of this plan)
-- [ ] `.github/PULL_REQUEST_TEMPLATE.md` with: Spec read receipt · Tasks ticked in BUILD-PLAN.md · tests · changeset · docs · eval comparison · screenshots
-- [ ] `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `SECURITY.md`
-- [ ] `CODEOWNERS` (2 reviewers for `core/src/permission/**`, `core/src/tool/bash/**`)
-- [ ] DCO GitHub App enabled
+- [x] `CONTRIBUTING.md` (setup, scripts, PR checklist incl. **spec read receipt** and **plan ticking**, per §1 of this plan) — 2026-12-10 · claude-code
+- [x] `.github/PULL_REQUEST_TEMPLATE.md` with: Spec read receipt · Tasks ticked in BUILD-PLAN.md · tests · changeset · docs · eval comparison · screenshots — 2026-12-10 · claude-code
+- [x] `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `SECURITY.md` (CoC contact + security email TBD until a domain exists, D8) — 2026-12-10 · claude-code
+- [x] `CODEOWNERS` (2 reviewers for `core/src/permission/**`, `core/src/tool/bash/**`) (owners listed; the "2 approvals" rule needs a second maintainer + branch rules, D14) — 2026-12-10 · claude-code
+- [ ] DCO GitHub App enabled ⛔ owner action — install https://github.com/apps/dco on the repo (needs the owner in a browser)
 
 **Task DoD**
-- [ ] Files merged; PR template shows on a new PR
-- [ ] Tracker + Progress log updated
+- [ ] Files merged; PR template shows on a new PR (in PR #2; merge after CI is green)
+- [x] Tracker + Progress log updated — 2026-12-10 · claude-code
 
 🚦 **Phase 1 exit gate (M0)**
 - [ ] All Phase 1 tasks ticked
 - [ ] `samcode --version` binary verified on macOS, Linux, Windows (CI artifacts)
 - [ ] CI green on 3 OSes; coverage gate active
-- [ ] Root `AGENTS.md` commands section now true (`bun run dev/test/typecheck/lint/build`)
-- [ ] Tracker updated
+- [x] Root `AGENTS.md` commands section now true (`bun run dev/test/typecheck/lint/build`) — 2026-12-10 · claude-code
+- [x] Tracker updated — 2026-12-10 · claude-code
 
 ---
 
@@ -1558,6 +1558,11 @@ Add a row whenever a spec is unclear, two specs conflict, or you deviate from th
 | D8 | 2026-12-10 | Name / npm scope / domain availability | Checked only, nothing reserved (owner's choice). npm `@samcode-code`: no packages, org endpoint 404 → **looks free**. Unscoped npm `samcode`: 404 → **free**. GitHub `samcode-code`: 404 → **free**. `samcode.dev`: **taken** (registered 2020-07-08, expires 2027-07-08, GoDaddy NS). Owner to reserve the npm org + GitHub org and pick a domain before Phase 8. Repo for now: `Samboy2022/samcode` (private). | owner (samboy) | Phase 0, 8 |
 | D9 | 2026-12-09 | Stray `index.html` | Moved out of the repo to `~/Developer/portfolio-index.html` (not deleted) | owner (samboy) | Phase 0 |
 | D10 | 2026-12-10 | Version targets re-check ([S00]) | Today: Bun 1.4.2 (local; `bun-types` 1.4.5) · `ai` (AI SDK) 7.1.4 · Ink 8.0.0 · `@modelcontextprotocol/sdk` 1.32.2 · TypeScript 7.0.2 latest (6.0.3 pinned, D1) · Biome 2.6.10 · dependency-cruiser 18.9.1 · Node 22.23.2 local. [S00] targets still hold except TS (D1). | claude-code | Phase 1 |
+| D11 | 2026-12-10 | Where does *state* go when `SAMCODE_DATA_DIR` is set? ([S05] §5.1 / [S10] §3 don't say) | `<data>/state`, so `bun run dev` (`.samcode-dev`) never touches the real `~/.local/state/samcode` (input history, server token). Without the override: XDG state / `%LOCALAPPDATA%\samcode\state`. | claude-code | `core/src/util/paths.ts` |
+| D12 | 2026-12-10 | Binary size: [S06] §4 estimates 50–90 MB; real builds are 71–97 MB (windows-x64 largest) | Size budget 110 MB per binary, 10 MB for the npm bundle (`scripts/check-size.ts`); revisit when the legacy UI is removed | claude-code | Task 1.5, 8.x |
+| D13 | 2026-12-10 | Bun-compiled binaries auto-load `.env` / `bunfig.toml` from the current folder by default | Turned off (`autoloadDotenv: false`, `autoloadBunfig: false`): a user's project `.env` must never be read silently ([S16] T4). `bun run dev` still loads the repo-root `.env` (Bun's runner), dev only. | claude-code | Task 1.4 |
+| D14 | 2026-12-10 | Branch protection + private vulnerability reporting on a **private** repo on GitHub Free | Not available (403 "Upgrade to GitHub Pro or make this repository public"). Options: GitHub Pro, or enable when the repo goes public (Phase 8). Until then `main` is protected by convention only. | owner (pending) | Task 1.5, 1.6 |
+| D15 | 2026-12-10 | GitHub Actions: every run ends in `startup_failure` before any job starts, even a one-step `echo hello` probe | Account-level problem (most likely Actions billing for private repos: payment method / spending limit / minutes, or a locked account), not the workflow (actionlint clean). **Owner to check github.com/settings/billing**, or make the repo public. Tasks 1.4 (AC2/AC3), 1.5 and the Phase 1 exit gate wait on this. | owner (pending) | Phase 1 |
 
 ## Progress log
 
@@ -1572,6 +1577,12 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-10 | 0.4 | claude-code | Tag `prototype-v0` on import commit d1439d4 (pushed); issue #1 "Prototype → v1 migration" with 21 gap-matrix rows | — |
 | 2026-12-10 | 0.5 | claude-code | Versions checked (Bun 1.4.2 local, `ai` 7.1.4, Ink 8.0.0, MCP SDK 1.32.2, TS 7.0.2 latest / 6.0.3 chosen, Biome 2.6.10, dependency-cruiser 18.9.1); D1, D2, D3, D8, D9 recorded; MIT `LICENSE` added | Owner: reserve npm org `@samcode-code` + GitHub org `samcode-code`; choose a domain (`samcode.dev` is taken) |
 | 2026-12-10 | Phase 0 | claude-code | Exit gate passed: prototype in git, `npm install && npm run dev` runs from repo, behaviour script written, D2/D9 decided | Next: Phase 1, Task 1.1 |
+| 2026-12-10 | 1.1 | claude-code | Bun 1.4.2 workspaces + Turborepo, TS 6.0.3, Biome, Vitest projects, dependency-cruiser rules (core↛tui, tui→core type-only, unresolvable, circular), packages + core folders, prototype moved to `packages/legacy`; AC1–AC3 verified on a clean clone; AC2 proven with temporary violation files | — |
+| 2026-12-10 | 1.2 | claude-code | `SamCodeError` + catalogue (+ `docs/dev/error-codes.md`, test-enforced), redacting JSON-lines logger, XDG/Windows paths, `projectHash`; Biome `noConsole` in core; 31 tests, core 98.9 % lines | D11 |
+| 2026-12-10 | 1.3 | claude-code | commander CLI: `--version` = `x.y.z (<os>-<arch>, <runtime>)`, all S11 §5 commands as stubs naming their task, helpful unknown-flag errors (exit 1), default action launches legacy UI (`-m` passed through); 24 tests | — |
+| 2026-12-10 | 1.4 | claude-code | `scripts/build-binaries.ts`: 8 binaries (71–97 MB), npm bundle (7.3 MB), archives + SHA256SUMS (verified with `shasum -c`); darwin-arm64 binary + npm bundle on Node 22 launch the TUI; `.env` autoload off | AC2 (7 other OSes) + AC3 (Node 24) need CI (D15) |
+| 2026-12-10 | 1.5 | claude-code | `ci.yml` (3-OS quality, coverage comment + core gate on main, smoke, per-target `--version` via native/Rosetta/alpine/qemu, Node 22/24, size, audit), `scripts/coverage-report.ts --gate`; PR #2 opened as the test PR | Blocked: Actions `startup_failure` (D15); branch protection needs Pro/public (D14) |
+| 2026-12-10 | 1.6 | claude-code | CONTRIBUTING, PR template, CODE_OF_CONDUCT (Contributor Covenant 2.1 official text), SECURITY, CODEOWNERS, issue templates | Owner: install DCO app; contact emails need a domain (D8); merge PR #2 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md
