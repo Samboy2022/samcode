@@ -18,7 +18,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "vitest run -c vitest.e2e.config.ts",
-    "typecheck": "turbo run typecheck",
+    "typecheck": "turbo run typecheck && tsc -p scripts/tsconfig.json",
     "lint": "biome check . && bun run lint:deps",
     "lint:deps": "depcruise packages --config .dependency-cruiser.cjs",
     "format": "biome format --write .",

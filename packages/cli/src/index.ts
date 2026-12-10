@@ -1,4 +1,3 @@
-#!/usr/bin/env bun
 import { main } from './program.js';
 
 const code = await main(
