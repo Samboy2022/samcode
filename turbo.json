@@ -10,5 +10,6 @@
       "outputs": []
     }
   },
-  "globalEnv": ["SAMCODE_COVERAGE_GATE", "SAMCODE_VERSION"]
+  "globalEnv": ["SAMCODE_COVERAGE_GATE", "SAMCODE_VERSION"],
+  "globalPassThroughEnv": ["GITHUB_STEP_SUMMARY"]
 }
