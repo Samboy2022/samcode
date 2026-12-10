@@ -229,7 +229,7 @@ Update this table whenever a task changes state (R10).
 
 | Phase | Milestone | Tasks | Done | Status | Started | Finished |
 |---|---|---|---|---|---|---|
-| 0 — Baseline & migration prep | — | 5 | 0 | ⬜ | | |
+| 0 — Baseline & migration prep | — | 5 | 5 | ✅ | 2026-12-09 | 2026-12-10 |
 | 1 — Foundation & monorepo | M0 | 6 | 0 | ⬜ | | |
 | 2 — Providers & core loop | M1 | 10 | 0 | ⬜ | | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 0 | ⬜ | | |
@@ -254,69 +254,69 @@ Update this table whenever a task changes state (R10).
 ### Task 0.1 — Put the project under git
 **Meta:** P0 · 1 pt · Depends on — · FRs —
 📚 **Specs:** [S17] §2 · [S16] T4
-- [ ] `git init`, default branch `main`
-- [ ] Check `.gitignore` covers `node_modules/`, `dist/`, `.env`, `.env.*`, `.samcode-dev/`, `.DS_Store`
-- [ ] Confirm `.env` is **not** staged (`git status` shows it ignored) — it holds a live API key
-- [ ] Decide D9: delete `index.html` or move it out of the repo
-- [ ] First commit: `chore: import prototype`
-- [ ] Create the GitHub repo (private until Phase 8) and push
+- [x] `git init`, default branch `main` — 2026-12-09 · claude-code
+- [x] Check `.gitignore` covers `node_modules/`, `dist/`, `.env`, `.env.*`, `.samcode-dev/`, `.DS_Store` — 2026-12-09 · claude-code
+- [x] Confirm `.env` is **not** staged (`git status` shows it ignored) — it holds a live API key — 2026-12-09 · claude-code
+- [x] Decide D9: delete `index.html` or move it out of the repo — 2026-12-09 · claude-code
+- [x] First commit: `chore: import prototype` — 2026-12-09 · claude-code
+- [x] Create the GitHub repo (private until Phase 8) and push — 2026-12-09 · claude-code
 
 **Task DoD**
-- [ ] `git log` shows the import commit; `git check-ignore .env` prints `.env`
-- [ ] Progress log line written
+- [x] `git log` shows the import commit; `git check-ignore .env` prints `.env` — 2026-12-09 · claude-code
+- [x] Progress log line written — 2026-12-10 · claude-code
 
 ### Task 0.2 — Record prototype behaviour as a manual test script
 **Meta:** P0 · 1 pt · Depends on 0.1
 📚 **Specs:** [S11] §2–§4 · [S15] §7 · this plan §4.1
-- [ ] Write `docs/dev/prototype-behaviour.md` listing what works today: streaming text, `read_file`, `edit_file` with diff approval, `run_command` approval, `/model` picker, `/model <id>`, `/clear`, `/help`, 429 hint, model saved between runs
-- [ ] Run each item once with a cheap model and note result (pass/fail)
-- [ ] Note known bugs: `execSync` blocks UI; no Esc interrupt; no step limit; history lost on exit
-- [ ] This script becomes the regression check in Task 4.2 (nothing the prototype could do may be lost)
+- [x] Write `docs/dev/prototype-behaviour.md` listing what works today: streaming text, `read_file`, `edit_file` with diff approval, `run_command` approval, `/model` picker, `/model <id>`, `/clear`, `/help`, 429 hint, model saved between runs — 2026-12-10 · claude-code
+- [x] Run each item once with a cheap model and note result (pass/fail) — 2026-12-10 · claude-code
+- [x] Note known bugs: `execSync` blocks UI; no Esc interrupt; no step limit; history lost on exit — 2026-12-10 · claude-code
+- [x] This script becomes the regression check in Task 4.2 (nothing the prototype could do may be lost) — 2026-12-10 · claude-code
 
 **Task DoD**
-- [ ] File committed; every item has a pass/fail mark
-- [ ] Progress log line written
+- [x] File committed; every item has a pass/fail mark — 2026-12-10 · claude-code
+- [x] Progress log line written — 2026-12-10 · claude-code
 
 ### Task 0.3 — Put AGENTS.md in the repo root
 **Meta:** P0 · 1 pt · Depends on 0.1
 📚 **Specs:** [SAG] all · [S00] Files table
-- [ ] Copy `specs/AGENTS.md` to `/AGENTS.md`
-- [ ] Decide D2; update the specs path in root `AGENTS.md` (`docs/specs/` → `specs/`)
-- [ ] Add a line at the top of root `AGENTS.md`: "Before any task, follow `BUILD-PLAN.md` §1 (mandatory spec reading + checklist marking)"
-- [ ] Add `CLAUDE.md` containing only `@AGENTS.md` (so Claude Code loads the same rules)
-- [ ] Mark commands that don't exist yet (`bun run …`) as "available from Phase 1"
+- [x] Copy `specs/AGENTS.md` to `/AGENTS.md` — 2026-12-10 · claude-code
+- [x] Decide D2; update the specs path in root `AGENTS.md` (`docs/specs/` → `specs/`) — 2026-12-10 · claude-code
+- [x] Add a line at the top of root `AGENTS.md`: "Before any task, follow `BUILD-PLAN.md` §1 (mandatory spec reading + checklist marking)" — 2026-12-10 · claude-code
+- [x] Add `CLAUDE.md` containing only `@AGENTS.md` (so Claude Code loads the same rules) — 2026-12-10 · claude-code
+- [x] Mark commands that don't exist yet (`bun run …`) as "available from Phase 1" — 2026-12-10 · claude-code
 
 **Task DoD**
-- [ ] An AI agent opened in the repo sees the rules (check by asking one "what are the golden rules?")
-- [ ] Progress log line written
+- [x] An AI agent opened in the repo sees the rules (check by asking one "what are the golden rules?") — 2026-12-10 · claude-code
+- [x] Progress log line written — 2026-12-10 · claude-code
 
 ### Task 0.4 — Freeze the prototype as a reference
 **Meta:** P0 · 1 pt · Depends on 0.2
 📚 **Specs:** this plan §4.3
-- [ ] Tag the commit `prototype-v0`
-- [ ] Keep `src/` untouched until Task 1.1 moves it; later tasks reference `git show prototype-v0:src/agent.ts`
-- [ ] Copy the gap matrix (§4.2) into a GitHub issue "Prototype → v1 migration" with one checkbox per row
+- [x] Tag the commit `prototype-v0` — 2026-12-10 · claude-code
+- [x] Keep `src/` untouched until Task 1.1 moves it; later tasks reference `git show prototype-v0:src/agent.ts` — 2026-12-10 · claude-code
+- [x] Copy the gap matrix (§4.2) into a GitHub issue "Prototype → v1 migration" with one checkbox per row — 2026-12-10 · claude-code
 
 **Task DoD**
-- [ ] Tag pushed; issue created
-- [ ] Progress log line written
+- [x] Tag pushed; issue created — 2026-12-10 · claude-code
+- [x] Progress log line written — 2026-12-10 · claude-code
 
 ### Task 0.5 — Kickoff decisions
 **Meta:** P0 · 1 pt · Depends on 0.1
 📚 **Specs:** [S00] version targets · [S06] §1, §11 · [S17] §1 · this plan §5
-- [ ] Re-check version targets in [S00] (Bun, AI SDK 7, Ink, MCP spec) and write today's versions in the Decisions log
-- [ ] Decide D1 (TypeScript version) and D3 (Bun)
-- [ ] Check name availability (npm `@samcode-code`, GitHub org, `samcode.dev`) — D8; reserve what is free
-- [ ] Add `LICENSE` (MIT, Misnova Technologies Ltd)
+- [x] Re-check version targets in [S00] (Bun, AI SDK 7, Ink, MCP spec) and write today's versions in the Decisions log — 2026-12-10 · claude-code
+- [x] Decide D1 (TypeScript version) and D3 (Bun) — 2026-12-10 · claude-code
+- [x] Check name availability (npm `@samcode-code`, GitHub org, `samcode.dev`) — D8; reserve what is free (checked only; reserving left to owner by their choice — see D8) — 2026-12-10 · claude-code
+- [x] Add `LICENSE` (MIT, Misnova Technologies Ltd) — 2026-12-10 · claude-code
 
 **Task DoD**
-- [ ] Decisions log has D1, D2, D3, D8, D9 answered
-- [ ] Progress log line written
+- [x] Decisions log has D1, D2, D3, D8, D9 answered — 2026-12-10 · claude-code
+- [x] Progress log line written — 2026-12-10 · claude-code
 
 🚦 **Phase 0 exit gate**
-- [ ] All Phase 0 tasks ticked
-- [ ] Prototype runs from the repo: `npm install && npm run dev`
-- [ ] Tracker updated
+- [x] All Phase 0 tasks ticked — 2026-12-10 · claude-code
+- [x] Prototype runs from the repo: `npm install && npm run dev` — 2026-12-10 · claude-code
+- [x] Tracker updated — 2026-12-10 · claude-code
 
 ---
 
@@ -1548,15 +1548,16 @@ Add a row whenever a spec is unclear, two specs conflict, or you deviate from th
 
 | # | Date | Question / conflict | Decision | Decided by | Affects |
 |---|---|---|---|---|---|
-| D1 | | TypeScript 5.x vs 7 | | | Phase 1 |
-| D2 | | Specs in `specs/` vs `docs/specs/` | | | Phase 0 |
-| D3 | | Bun vs Node for dev/build | | | Phase 1 |
+| D1 | 2026-12-10 | TypeScript 5.x vs 7 | **TS 6.0.3** (latest stable that all tools support). TS 7.0.2 is latest, but dependency-cruiser 18.9.1 supports TS `<7.0.0 \|\| >=7.1.0`; 7.1 is RC only. Move to TS 7.1 once stable and supported. Prototype stays on 7.0.2 until Task 1.1. | owner (samboy) | Phase 1 |
+| D2 | 2026-12-10 | Specs in `specs/` vs `docs/specs/` | Keep `specs/`; root `AGENTS.md` updated to point there | plan default (claude-code) | Phase 0 |
+| D3 | 2026-12-10 | Bun vs Node for dev/build | **Bun** per spec (local Bun 1.4.2), Node ≥ 22 kept for the npm path (local Node 22.23.2) | spec [S00]/[S01] §6 (claude-code) | Phase 1 |
 | D4 | 2026-12-09 | `samcode run` needs permissions (M2) but is M1 exit test | Split into Task 2.10 (minimal) + Task 3.12 (full) | plan | Phase 2–3 |
 | D5 | 2026-12-09 | M6 scope vs sprint plan | Follow M6: S12.1, S12.3, S12.4 in Phase 7 | plan | Phase 7, 9 |
 | D6 | 2026-12-09 | S2.6 / S4.6 timing | Follow epics: Phase 2 / Phase 3 | plan | Phase 2–3 |
 | D7 | | Old `~/.samcode/config.json` migration | | | Phase 4 |
-| D8 | | Name / npm scope / domain availability | | | Phase 0, 8 |
-| D9 | | Stray `index.html` | | | Phase 0 |
+| D8 | 2026-12-10 | Name / npm scope / domain availability | Checked only, nothing reserved (owner's choice). npm `@samcode-code`: no packages, org endpoint 404 → **looks free**. Unscoped npm `samcode`: 404 → **free**. GitHub `samcode-code`: 404 → **free**. `samcode.dev`: **taken** (registered 2020-07-08, expires 2027-07-08, GoDaddy NS). Owner to reserve the npm org + GitHub org and pick a domain before Phase 8. Repo for now: `Samboy2022/samcode` (private). | owner (samboy) | Phase 0, 8 |
+| D9 | 2026-12-09 | Stray `index.html` | Moved out of the repo to `~/Developer/portfolio-index.html` (not deleted) | owner (samboy) | Phase 0 |
+| D10 | 2026-12-10 | Version targets re-check ([S00]) | Today: Bun 1.4.2 (local; `bun-types` 1.4.5) · `ai` (AI SDK) 7.1.4 · Ink 8.0.0 · `@modelcontextprotocol/sdk` 1.32.2 · TypeScript 7.0.2 latest (6.0.3 pinned, D1) · Biome 2.6.10 · dependency-cruiser 18.9.1 · Node 22.23.2 local. [S00] targets still hold except TS (D1). | claude-code | Phase 1 |
 
 ## Progress log
 
@@ -1565,6 +1566,12 @@ One line per finished task or important event (R11). Newest at the bottom.
 | Date | Task | Who | What was done | What's left / notes |
 |---|---|---|---|---|
 | 2026-12-09 | — | claude-code | Build plan created from specs 00–18 + prototype audit | Start Phase 0 |
+| 2026-12-09 | 0.1 | claude-code | `git init` (main), `.gitignore` extended, `.env` verified ignored, D9 (index.html moved out), `chore: import prototype`, private repo `Samboy2022/samcode` pushed | — |
+| 2026-12-10 | 0.2 | claude-code | `docs/dev/prototype-behaviour.md`: 17 checks run in a real PTY with `deepseek-v4-flash`, all PASS (429 hint verified via local stub); known bugs K1–K10 listed | Used as the regression check in Task 4.2 |
+| 2026-12-10 | 0.3 | claude-code | Root `AGENTS.md` (BUILD-PLAN §1 line, `specs/` path, Phase-1 note on commands) + `CLAUDE.md` (`@AGENTS.md`); a fresh `claude -p` session listed all 8 golden rules | — |
+| 2026-12-10 | 0.4 | claude-code | Tag `prototype-v0` on import commit d1439d4 (pushed); issue #1 "Prototype → v1 migration" with 21 gap-matrix rows | — |
+| 2026-12-10 | 0.5 | claude-code | Versions checked (Bun 1.4.2 local, `ai` 7.1.4, Ink 8.0.0, MCP SDK 1.32.2, TS 7.0.2 latest / 6.0.3 chosen, Biome 2.6.10, dependency-cruiser 18.9.1); D1, D2, D3, D8, D9 recorded; MIT `LICENSE` added | Owner: reserve npm org `@samcode-code` + GitHub org `samcode-code`; choose a domain (`samcode.dev` is taken) |
+| 2026-12-10 | Phase 0 | claude-code | Exit gate passed: prototype in git, `npm install && npm run dev` runs from repo, behaviour script written, D2/D9 decided | Next: Phase 1, Task 1.1 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md
