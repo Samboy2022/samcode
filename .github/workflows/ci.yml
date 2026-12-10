@@ -1,0 +1,201 @@
+# CI ([S06] §9, [S15] §1 + §4, Build Plan Task 1.5).
+# PR gates: lint, typecheck, unit + integration on 3 OSes, Linux binary build + smoke E2E, bundle size, audit.
+# Every binary target is cross-compiled on (or next to) the OS that runs it and must print `--version`.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Reserved: selects the MockLanguageModel script for loop/E2E tests ([S15] §2). Implemented in Task 2.6.
+  SAMCODE_TEST_MODEL: ""
+  # Never let tests touch a real install.
+  SAMCODE_DATA_DIR: ${{ github.workspace }}/.samcode-ci
+  FORCE_COLOR: "1"
+
+jobs:
+  quality:
+    name: lint · typecheck · test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+      - run: bun run typecheck
+      - name: test
+        if: matrix.os != 'ubuntu-latest'
+        run: bun run test
+      - name: test + coverage
+        if: matrix.os == 'ubuntu-latest'
+        run: bun run test:coverage
+      - name: coverage summary
+        if: matrix.os == 'ubuntu-latest' && always()
+        run: bun scripts/coverage-report.ts > coverage/report.md && cat coverage/report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: coverage gate (core ≥ 80 % lines; fails main builds)
+        if: matrix.os == 'ubuntu-latest' && github.ref == 'refs/heads/main'
+        run: bun scripts/coverage-report.ts --gate > /dev/null
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest' && always()
+        with:
+          name: coverage-report
+          path: coverage/report.md
+          retention-days: 7
+
+  coverage-comment:
+    name: coverage comment
+    if: github.event_name == 'pull_request'
+    needs: quality
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-report
+      - name: post or update the coverage comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --edit-last --body-file report.md \
+            || gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body-file report.md
+
+  smoke:
+    name: linux binary + smoke E2E
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: build (npm bundle + linux-x64 binary)
+        run: bun run build
+      - name: smoke E2E
+        # `samcode run` with the mock model joins this job once Task 2.10 lands.
+        run: |
+          bin=dist/bin/samcode-linux-x64
+          "$bin" --version | tee version.txt
+          grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+.* \(linux-x64, bun [0-9.]+\)$' version.txt
+          "$bin" --help | grep -q 'samcode run'
+          if "$bin" --definitely-not-a-flag 2> err.txt; then echo "expected exit 1"; exit 1; fi
+          grep -q "unknown option" err.txt
+
+  bundle-size:
+    name: bundle size
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun run check:size
+
+  binaries:
+    name: binary ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-x64, os: ubuntu-latest, exec: native }
+          - { target: linux-x64-musl, os: ubuntu-latest, exec: alpine-amd64 }
+          - { target: linux-arm64, os: ubuntu-latest, exec: qemu-ubuntu-arm64 }
+          - { target: linux-arm64-musl, os: ubuntu-latest, exec: qemu-alpine-arm64 }
+          - { target: darwin-arm64, os: macos-latest, exec: native }
+          - { target: darwin-x64, os: macos-latest, exec: rosetta }
+          - { target: windows-x64, os: windows-latest, exec: native }
+          # Windows on Arm runners may not be available for this repo/plan; don't block the gate on it.
+          - { target: windows-arm64, os: windows-11-arm, exec: native, experimental: true }
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.experimental == true }}
+    defaults:
+      run:
+        shell: bash # git-bash on Windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: bun scripts/build-binaries.ts --no-npm --targets ${{ matrix.target }}
+      - if: startsWith(matrix.exec, 'qemu')
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+      - name: --version on ${{ matrix.target }}
+        env:
+          TARGET: ${{ matrix.target }}
+          EXEC: ${{ matrix.exec }}
+        run: |
+          name="samcode-$TARGET"; [[ "$TARGET" == windows-* ]] && name="$name.exe"
+          case "$EXEC" in
+            native)            run() { "dist/bin/$name" "$@"; } ;;
+            rosetta)           run() { arch -x86_64 "dist/bin/$name" "$@"; } ;;
+            alpine-amd64)      run() { docker run --rm -v "$PWD/dist/bin:/b" alpine:3 sh -c "apk add -q libstdc++ libgcc >/dev/null && /b/$name $*"; } ;;
+            qemu-ubuntu-arm64) run() { docker run --rm --platform linux/arm64 -v "$PWD/dist/bin:/b" ubuntu:24.04 "/b/$name" "$@"; } ;;
+            qemu-alpine-arm64) run() { docker run --rm --platform linux/arm64 -v "$PWD/dist/bin:/b" alpine:3 sh -c "apk add -q libstdc++ libgcc >/dev/null && /b/$name $*"; } ;;
+          esac
+          out="$(run --version)"
+          echo "$out"
+          os="${TARGET%%-*}"; rest="${TARGET#*-}"; arch="${rest%%-*}"
+          [[ "$out" =~ ^[0-9]+\.[0-9]+\.[0-9]+.*\ \($os-$arch,\ bun\ [0-9.]+\)$ ]] || { echo "unexpected --version output"; exit 1; }
+
+  npm-bundle:
+    name: npm bundle on Node ${{ matrix.node }}
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: bun scripts/build-binaries.ts --npm-only
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: run the bundle with Node ${{ matrix.node }}
+        run: |
+          out="$(node dist/npm/bin/samcode.js --version)"
+          echo "$out"
+          [[ "$out" =~ \(linux-x64,\ node\ ${{ matrix.node }}\.[0-9.]+\)$ ]] || { echo "unexpected runtime"; exit 1; }
+          node dist/npm/bin/samcode.js --help | grep -q 'samcode run'
+
+  audit:
+    name: dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: bun audit (fail on high/critical) ([S16] T7)
+        run: bun audit --audit-level=high

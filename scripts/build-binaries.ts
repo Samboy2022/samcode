@@ -4,6 +4,7 @@
  *   bun scripts/build-binaries.ts --current          npm bundle + binary for this OS/arch
  *   bun scripts/build-binaries.ts --all              npm bundle + 8 binaries + archives + SHA256SUMS
  *   bun scripts/build-binaries.ts --targets linux-x64,windows-x64
+ *   bun scripts/build-binaries.ts --npm-only         only the Node bundle
  *   options: --version x.y.z (default: packages/cli/package.json), --no-npm
  *
  * Output:
@@ -193,11 +194,17 @@ async function cli(): Promise<void> {
       targets: { type: 'string' },
       version: { type: 'string' },
       'no-npm': { type: 'boolean' },
+      'npm-only': { type: 'boolean' },
     },
   });
   const version =
     values.version ??
     (JSON.parse(readFileSync(join(ROOT, 'packages/cli/package.json'), 'utf8')) as { version: string }).version;
+
+  if (values['npm-only']) {
+    await buildNpm(version);
+    return;
+  }
 
   let targets: Target[];
   if (values.all) targets = [...TARGETS];
