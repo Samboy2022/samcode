@@ -1,0 +1,14 @@
+{
+  "name": "@samcode/sdk",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Typed HTTP/SSE client for the SamCode server API.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

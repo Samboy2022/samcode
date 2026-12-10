@@ -1,0 +1,20 @@
+{
+  "name": "@samcode-code/cli",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The samcode command: argument parsing, subcommands, launches the TUI.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@samcode-code/core": "workspace:*",
+    "@samcode-code/legacy": "workspace:*",
+    "@samcode-code/tui": "workspace:*",
+    "commander": "15.1.0"
+  }
+}

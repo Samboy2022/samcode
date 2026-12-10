@@ -1,0 +1,14 @@
+{
+  "name": "@samcode-code/models",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Bundled SamCode model catalogue and updater.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

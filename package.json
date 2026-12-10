@@ -1,34 +1,42 @@
 {
-  "name": "samcode",
-  "version": "1.0.0",
-  "description": "",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "tsx src/cli.tsx",
-    "build": "tsc",
-    "typecheck": "tsc --noEmit"
-  },
-  "keywords": [],
+  "name": "samcode-monorepo",
+  "private": true,
   "type": "module",
-  "dependencies": {
-    "@anthropic-ai/sdk": "^1.18.0",
-    "cli-highlight": "^2.1.11",
-    "diff": "^9.0.0",
-    "ink": "^8.0.0",
-    "ink-spinner": "^5.0.0",
-    "ink-text-input": "^6.0.0",
-    "marked": "^18.4.1",
-    "marked-terminal": "^8.0.1",
-    "react": "^19.3.1"
+  "packageManager": "bun@1.4.2",
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "integrations/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "SAMCODE_DATA_DIR=.samcode-dev bun --watch packages/cli/src/index.ts",
+    "build": "turbo run build && bun scripts/build-binaries.ts --current",
+    "build:all": "bun scripts/build-binaries.ts --all",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "vitest run -c vitest.e2e.config.ts",
+    "typecheck": "turbo run typecheck",
+    "lint": "biome check . && bun run lint:deps",
+    "lint:deps": "depcruise packages --config .dependency-cruiser.cjs",
+    "format": "biome format --write .",
+    "check:size": "bun scripts/check-size.ts",
+    "gen:schema": "bun scripts/gen-schema.ts",
+    "evals": "bun evals/run.ts",
+    "changeset": "changeset",
+    "release": "bun scripts/release.ts"
   },
   "devDependencies": {
-    "@types/marked-terminal": "^6.1.1",
-    "@types/node": "^26.6.11",
-    "@types/react": "^19.3.3",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
-  },
-  "bin": {
-    "samcode": "dist/cli.js"
+    "@biomejs/biome": "2.6.10",
+    "@changesets/cli": "3.1.0",
+    "@types/bun": "1.4.5",
+    "@types/node": "22.20.7",
+    "@vitest/coverage-v8": "5.1.2",
+    "dependency-cruiser": "18.9.1",
+    "turbo": "2.11.14",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
   }
 }

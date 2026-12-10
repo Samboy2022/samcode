@@ -20,7 +20,7 @@ SamCode: an MIT-licensed terminal coding agent that works with any model provide
 8. **Windows is first-class.** Use `path` helpers, test pwsh + git-bash, no POSIX-only assumptions.
 
 ## Commands
-> Available from Phase 1 (monorepo + Bun). Until then the prototype runs with `npm install && npm run dev`.
+> `test:e2e`, `evals` and `gen:schema` arrive in later phases (Build Plan Tasks 4.x, 8.x, 4.1). Until Phase 4, `bun run dev` launches the frozen prototype UI in `packages/legacy/`. Don't add features there.
 ```
 bun install
 bun run dev            # run CLI from source (uses SAMCODE_DATA_DIR=.samcode-dev)

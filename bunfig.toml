@@ -1,0 +1,7 @@
+[install]
+# Exact versions keep builds reproducible (S16 T7: lockfile + audit).
+exact = true
+
+[run]
+# Use the Bun runtime for package scripts' shebangs only when asked explicitly.
+bun = false

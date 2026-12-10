@@ -1,0 +1,14 @@
+{
+  "name": "@samcode-code/plugin",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Public plugin types and helpers for SamCode plugins.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}
