@@ -7,3 +7,5 @@ coverage/
 .samcode-dev/
 .DS_Store
 .commandcode/
+# Bun --compile leftovers (temporary binaries)
+*.bun-build
