@@ -230,8 +230,8 @@ Update this table whenever a task changes state (R10).
 | Phase | Milestone | Tasks | Done | Status | Started | Finished |
 |---|---|---|---|---|---|---|
 | 0 — Baseline & migration prep | — | 5 | 5 | ✅ | 2026-12-09 | 2026-12-10 |
-| 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 | 2026-12-10 | |
-| 2 — Providers & core loop | M1 | 10 | 0 | ⬜ | | |
+| 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
+| 2 — Providers & core loop | M1 | 10 | 0 | 🟨 | 2026-12-14 | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 0 | ⬜ | | |
 | 4 — TUI, themes & settings | M3 | 12 | 0 | ⬜ | | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
@@ -1563,6 +1563,7 @@ Add a row whenever a spec is unclear, two specs conflict, or you deviate from th
 | D13 | 2026-12-10 | Bun-compiled binaries auto-load `.env` / `bunfig.toml` from the current folder by default | Turned off (`autoloadDotenv: false`, `autoloadBunfig: false`): a user's project `.env` must never be read silently ([S16] T4). `bun run dev` still loads the repo-root `.env` (Bun's runner), dev only. | claude-code | Task 1.4 |
 | D14 | 2026-12-10 | Branch protection + private vulnerability reporting on a **private** repo on GitHub Free | Repo made public 2026-12-14 (owner); branch protection to be enabled once CI can run (D15). Was not available (403 "Upgrade to GitHub Pro or make this repository public"). Options: GitHub Pro, or enable when the repo goes public (Phase 8). Until then `main` is protected by convention only. | owner (pending) | Task 1.5, 1.6 |
 | D15 | 2026-12-10 | GitHub Actions: every run ends in `startup_failure` before any job starts, even a one-step `echo hello` probe | Account-level problem (most likely Actions billing for private repos: payment method / spending limit / minutes, or a locked account), not the workflow (actionlint clean). **Owner to check github.com/settings/billing**, or make the repo public. Tasks 1.4 (AC2/AC3), 1.5 and the Phase 1 exit gate wait on this. **Re-checked 2026-12-14:** still failing (runs on aa2f6aa, 2026-12-12). `GET /actions/workflows` returns `total_count: 0` and every run is bound to a placeholder workflow `path: "BuildFailed"`, `state: deleted`, so GitHub never parses `ci.yml`. Repo Actions permissions are fine (`enabled: true`, `allowed_actions: all`). Billing can't be read with the current token (needs `gh auth refresh -s user`). **Cause confirmed 2026-12-14:** repo made public; `ci.yml` now registers, but every job is annotated "The job was not started because your account is locked due to a billing issue." Owner must clear the lock at github.com/settings/billing (public repos then run free). | owner (pending) | Phase 1 |
+| D16 | 2026-12-14 | Phase 1 can't close: CI can't run while the GitHub account is billing-locked (D15) | **Owner decision: Mac first.** Phase 1 is closed except its CI-dependent items (1.4 AC2/AC3, all of 1.5, branch protection, DCO, PR #2 merge), which stay open. Phase 2 starts now (R6 waiver). Until CI runs, every task is verified on macOS only (`bun run typecheck && bun run lint && bun run test`) and its Windows/Linux checks are marked "pending D16". Code must still be written Windows-safe (golden rule 8). The owner tests Windows and Linux after the implementations. Close before public beta (Phase 5) at the latest. | owner (samboy) | Phase 1 → 2 |
 
 ## Progress log
 
@@ -1584,6 +1585,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-10 | 1.5 | claude-code | `ci.yml` (3-OS quality, coverage comment + core gate on main, smoke, per-target `--version` via native/Rosetta/alpine/qemu, Node 22/24, size, audit), `scripts/coverage-report.ts --gate`; PR #2 opened as the test PR | Blocked: Actions `startup_failure` (D15); branch protection needs Pro/public (D14) |
 | 2026-12-10 | 1.6 | claude-code | CONTRIBUTING, PR template, CODE_OF_CONDUCT (Contributor Covenant 2.1 official text), SECURITY, CODEOWNERS, issue templates | Owner: install DCO app; contact emails need a domain (D8); merge PR #2 |
 | 2026-12-14 | 1.4/1.5 | claude-code | Synced aa2f6aa (removed committed `*.bun-build` files). Re-checked D15: GitHub Actions still won't start (0 registered workflows, runs tied to a `BuildFailed` placeholder). No Docker or Rosetta on this machine, so other-OS binaries can't be checked locally. | Owner: fix Actions billing or make the repo public (D15). The 4×58 MB binaries are still in git history; purge them before going public. |
+| 2026-12-14 | Phase 1→2 | claude-code | D16 recorded (owner): Mac-first; Phase 1 closed except CI items; Phase 2 started | Windows/Linux checks pending D16 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md
