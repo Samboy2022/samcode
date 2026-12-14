@@ -1,0 +1,53 @@
+/** Session messages → AI SDK model messages. `system_note` messages are never sent to the model. */
+import type { AssistantContent, ModelMessage, UserContent } from 'ai';
+import type { Message, ToolCallPart } from '../api/types.js';
+
+function toolInput(part: ToolCallPart): unknown {
+  return part.input !== null && typeof part.input === 'object' ? part.input : {};
+}
+
+function toolOutput(part: ToolCallPart) {
+  if (part.state === 'completed') return { type: 'text' as const, value: part.output ?? '' };
+  if (part.state === 'denied') return { type: 'error-text' as const, value: part.output ?? part.error ?? 'Denied.' };
+  if (part.state === 'cancelled') return { type: 'error-text' as const, value: 'Cancelled by the user.' };
+  return { type: 'error-text' as const, value: part.output ?? part.error ?? 'Tool failed.' };
+}
+
+export function toModelMessages(messages: readonly Message[]): ModelMessage[] {
+  const out: ModelMessage[] = [];
+  for (const m of messages) {
+    if (m.role === 'system_note') continue;
+    if (m.role === 'user') {
+      const content: Exclude<UserContent, string> = m.parts.flatMap((p): Exclude<UserContent, string> => {
+        if (p.type === 'text') return [{ type: 'text' as const, text: p.text }];
+        if (p.type === 'image') return [{ type: 'image' as const, image: p.data, mediaType: p.mime }];
+        if (p.type === 'file') return [{ type: 'text' as const, text: `[file: ${p.path}]` }];
+        return [];
+      });
+      if (content.length > 0) out.push({ role: 'user', content });
+      continue;
+    }
+    const calls = m.parts.filter((p): p is ToolCallPart => p.type === 'tool_call');
+    const content: Exclude<AssistantContent, string> = m.parts.flatMap((p): Exclude<AssistantContent, string> => {
+      if (p.type === 'text' && p.text !== '') return [{ type: 'text' as const, text: p.text }];
+      if (p.type === 'reasoning' && !p.redacted && p.text !== '') return [{ type: 'reasoning' as const, text: p.text }];
+      if (p.type === 'tool_call') {
+        return [{ type: 'tool-call' as const, toolCallId: p.callId, toolName: p.tool, input: toolInput(p) }];
+      }
+      return [];
+    });
+    if (content.length > 0) out.push({ role: 'assistant', content });
+    if (calls.length > 0) {
+      out.push({
+        role: 'tool',
+        content: calls.map((p) => ({
+          type: 'tool-result' as const,
+          toolCallId: p.callId,
+          toolName: p.tool,
+          output: toolOutput(p),
+        })),
+      });
+    }
+  }
+  return out;
+}

@@ -1,0 +1,194 @@
+/**
+ * Tool dispatch ([S07] §1.1): validate → `PermissionEngine.check()` → execute → truncate. Every call
+ * goes through the permission engine (golden rule 1). Consecutive read-only calls of a step run in
+ * parallel (max 8); every other call runs alone, in the order the model asked.
+ */
+import type { PermissionAnswer, ToolCallPart } from '../api/types.js';
+import type { EventBus } from '../bus/bus.js';
+import type { PermissionEngine } from '../permission/engine.js';
+import type { Session } from '../session/session.js';
+import type { ToolRegistry } from '../tool/registry.js';
+import { truncateOutput } from '../tool/truncate.js';
+import type { Question, ToolDef } from '../tool/types.js';
+import { newId } from '../util/id.js';
+
+export const MAX_PARALLEL = 8;
+
+export interface DispatchCall {
+  callId: string;
+  tool: string;
+  input: unknown;
+  index: number;
+  invalid?: string;
+}
+
+export interface DispatchContext {
+  session: Session;
+  messageId: string;
+  cwd: string;
+  tools: ToolRegistry;
+  permissions: PermissionEngine;
+  signal: AbortSignal;
+  bus?: EventBus;
+  /** Answers a permission ask; without it an ask is a denial (headless). */
+  askPermission?: (req: {
+    requestId: string;
+    callId: string;
+    tool: string;
+    input: unknown;
+    suggestedPattern?: string;
+  }) => Promise<PermissionAnswer>;
+  askUser?: (q: Question) => Promise<string>;
+  truncateDir?: string;
+  now?: () => Date;
+  /** Called once when the first permission ask of the step starts (turn → tool_pending_permission). */
+  onAsk?: () => void;
+}
+
+type Prepared = { call: DispatchCall; part: ToolCallPart; tool?: ToolDef; input?: unknown };
+
+function finish(ctx: DispatchContext, p: Prepared, patch: Partial<ToolCallPart>): void {
+  Object.assign(p.part, patch, { endedAt: (ctx.now?.() ?? new Date()).toISOString() });
+  ctx.session.setPart(ctx.messageId, p.call.index, structuredClone(p.part), { persist: true });
+  ctx.bus?.emit(
+    'tool.completed',
+    { messageId: ctx.messageId, part: structuredClone(p.part) },
+    { sessionId: ctx.session.id },
+  );
+}
+
+/** Validate input and resolve permission. Returns the calls allowed to run. */
+async function prepare(ctx: DispatchContext, call: DispatchCall): Promise<Prepared | undefined> {
+  const part: ToolCallPart = {
+    type: 'tool_call',
+    callId: call.callId,
+    tool: call.tool,
+    input: call.input,
+    state: 'requested',
+  };
+  const p: Prepared = { call, part };
+  const tool = ctx.tools.get(call.tool);
+  if (tool === undefined) {
+    const names = ctx.tools
+      .list()
+      .map((t) => t.name)
+      .join(', ');
+    finish(ctx, p, { state: 'failed', output: `Error: unknown tool "${call.tool}". Available tools: ${names}.` });
+    return undefined;
+  }
+  if (call.invalid !== undefined) {
+    finish(ctx, p, { state: 'failed', output: `Invalid input: the arguments were not valid JSON (${call.invalid}).` });
+    return undefined;
+  }
+  const parsed = tool.input.safeParse(call.input);
+  if (!parsed.success) {
+    const issues = parsed.error.issues
+      .map((i: { path: PropertyKey[]; message: string }) => `${i.path.join('.') || '(input)'}: ${i.message}`)
+      .join('; ');
+    finish(ctx, p, { state: 'failed', output: `Invalid input: ${issues}` });
+    return undefined;
+  }
+  const decision = await ctx.permissions.check({
+    tool: tool.name,
+    subject: tool.permissionKey(parsed.data),
+    input: parsed.data,
+    sessionId: ctx.session.id,
+  });
+  if (decision.decision === 'deny') {
+    finish(ctx, p, { state: 'denied', output: decision.reason });
+    return undefined;
+  }
+  if (decision.decision === 'ask') {
+    const requestId = newId('req');
+    const asked = {
+      requestId,
+      callId: call.callId,
+      tool: tool.name,
+      input: parsed.data,
+      ...(decision.suggestedPattern ? { suggestedPattern: decision.suggestedPattern } : {}),
+    };
+    ctx.onAsk?.();
+    p.part.state = 'asking';
+    ctx.session.setPart(ctx.messageId, call.index, structuredClone(p.part), { persist: false });
+    ctx.bus?.emit('permission.asked', asked, { sessionId: ctx.session.id });
+    const answer: PermissionAnswer = ctx.askPermission ? await ctx.askPermission(asked) : { answer: 'deny' };
+    ctx.bus?.emit('permission.answered', { requestId, callId: call.callId, answer }, { sessionId: ctx.session.id });
+    if (answer.answer === 'deny') {
+      const why = answer.feedback ? `Denied by user: ${answer.feedback}` : 'Denied by user.';
+      finish(ctx, p, { state: 'denied', output: why });
+      return undefined;
+    }
+  }
+  p.part.state = 'allowed';
+  return { ...p, tool, input: parsed.data };
+}
+
+async function execute(ctx: DispatchContext, p: Prepared): Promise<void> {
+  const tool = p.tool as ToolDef;
+  Object.assign(p.part, { state: 'running', startedAt: (ctx.now?.() ?? new Date()).toISOString() });
+  ctx.session.setPart(ctx.messageId, p.call.index, structuredClone(p.part), { persist: false });
+  ctx.bus?.emit('tool.started', { messageId: ctx.messageId, callId: p.call.callId }, { sessionId: ctx.session.id });
+  try {
+    const result = await tool.execute(p.input, {
+      session: ctx.session,
+      cwd: ctx.cwd,
+      signal: ctx.signal,
+      onOutput: (text) =>
+        ctx.bus?.emit('tool.output', { callId: p.call.callId, stream: 'stdout', text }, { sessionId: ctx.session.id }),
+      ask: ctx.askUser ?? (async () => 'No user is available to answer.'),
+    });
+    if (ctx.signal.aborted) return finish(ctx, p, { state: 'cancelled', output: result.output });
+    const { output, truncatedPath } = truncateOutput(result.output, p.call.callId, ctx.truncateDir);
+    const meta: ToolCallPart['meta'] = {};
+    if (truncatedPath) meta.truncatedPath = truncatedPath;
+    if (typeof result.meta?.exitCode === 'number') meta.exitCode = result.meta.exitCode;
+    finish(ctx, p, {
+      state: result.isError ? 'failed' : 'completed',
+      output,
+      ...(Object.keys(meta).length ? { meta } : {}),
+    });
+  } catch (err) {
+    if (ctx.signal.aborted) return finish(ctx, p, { state: 'cancelled', output: 'Cancelled by the user.' });
+    finish(ctx, p, { state: 'failed', output: `Error: ${(err as Error).message}`, error: (err as Error).message });
+  }
+}
+
+async function runParallel(ctx: DispatchContext, group: Prepared[]): Promise<void> {
+  let next = 0;
+  const worker = async () => {
+    while (next < group.length && !ctx.signal.aborted) await execute(ctx, group[next++] as Prepared);
+  };
+  await Promise.all(Array.from({ length: Math.min(MAX_PARALLEL, group.length) }, worker));
+}
+
+/** Run a step's tool calls; each part ends completed, failed, denied or cancelled. */
+export async function dispatchTools(
+  ctx: DispatchContext,
+  calls: readonly DispatchCall[],
+  onRunning?: () => void,
+): Promise<void> {
+  const ready: Prepared[] = [];
+  for (const call of calls) {
+    if (ctx.signal.aborted) break;
+    const p = await prepare(ctx, call);
+    if (p) ready.push(p);
+  }
+  onRunning?.();
+  let i = 0;
+  while (i < ready.length && !ctx.signal.aborted) {
+    const p = ready[i] as Prepared;
+    if (!p.tool?.readOnly) {
+      await execute(ctx, p);
+      i++;
+      continue;
+    }
+    const group: Prepared[] = [];
+    while (i < ready.length && (ready[i] as Prepared).tool?.readOnly) group.push(ready[i++] as Prepared);
+    await runParallel(ctx, group);
+  }
+  // Anything not run because of an interrupt is cancelled.
+  for (const p of ready) {
+    if (p.part.state === 'allowed' || p.part.state === 'running')
+      finish(ctx, p, { state: 'cancelled', output: 'Cancelled by the user.' });
+  }
+}

@@ -1,6 +1,7 @@
 /** Package name, used in diagnostics and by the scaffold test. */
 export const PACKAGE_NAME = '@samcode-code/core';
 
+export { AgentRunner, type AgentRunnerOptions, DEFAULT_MAX_STEPS, type TurnResult } from './agent/runner.js';
 export { type CoreAPI, InProcessCoreClient, type InProcessCoreClientOptions } from './api/core-api.js';
 export * from './api/schemas.js';
 export type * from './api/types.js';
@@ -25,6 +26,12 @@ export {
   type SamCodeConfig,
 } from './config/schema.js';
 export { type SubstituteContext, substitute } from './config/substitute.js';
+export {
+  type PermissionCheck,
+  type PermissionDecision,
+  type PermissionEngine,
+  StubPermissionEngine,
+} from './permission/engine.js';
 export {
   type AuthStatus,
   AuthStore,
@@ -65,6 +72,8 @@ export {
   type ProviderSettings,
   SAMCODE_PROVIDER_ID,
 } from './provider/providers.js';
+export { applyQuirks, QUIRKS, type Quirk } from './provider/quirks.js';
+export { reasoningOptions, THINKING_BUDGETS } from './provider/reasoning.js';
 export {
   type CredentialSource,
   type CustomProviderSpec,
@@ -73,6 +82,7 @@ export {
   ProviderRegistry,
   type ProviderRegistryOptions,
 } from './provider/registry.js';
+export { classifyError, type ErrorClass, type RetryOptions, withRetry } from './provider/retry.js';
 export { SessionManager, type SessionManagerOptions } from './session/manager.js';
 export { type HeaderRecord, RECORD_VERSION, type SessionRecord, SessionRecordSchema } from './session/records.js';
 export { Session, type SessionDeps } from './session/session.js';
@@ -86,6 +96,17 @@ export {
   TurnStateMachine,
 } from './session/turn-state.js';
 export { JsonlWriter, readJsonl } from './storage/jsonl.js';
+export { defaultTools, ToolRegistry } from './tool/registry.js';
+export { truncateOutput } from './tool/truncate.js';
+export {
+  defineTool,
+  type PermissionSubject,
+  type Question,
+  type ToolCategory,
+  type ToolContext,
+  type ToolDef,
+  type ToolResult,
+} from './tool/types.js';
 export { ERROR_CODES, type ErrorCode, type ErrorCodeInfo, isSamCodeError, SamCodeError } from './util/errors.js';
 export { ID_PATTERN, type IdPrefix, newId, ulid } from './util/id.js';
 export {

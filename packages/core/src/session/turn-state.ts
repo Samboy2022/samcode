@@ -24,8 +24,9 @@ export const TURN_TRANSITIONS: Readonly<Record<TurnState, readonly TurnState[]>>
   streaming: ['tool_pending_permission', 'tool_running', 'done', ...ABORTS],
   // All asks answered → run the allowed calls.
   tool_pending_permission: ['tool_running', ...ABORTS],
-  // All tools finished → next step.
-  tool_running: ['streaming', ...ABORTS],
+  // All tools finished → next step; or the turn stops after tools (maxSteps reached, repetition
+  // detector) → done (D17, Task 2.8).
+  tool_running: ['streaming', 'done', ...ABORTS],
   done: ['idle'],
   interrupted: ['idle'],
   error: ['idle'],

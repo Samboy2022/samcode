@@ -40,6 +40,18 @@ export const ERROR_CODES = {
     summary: 'A token, cost or step budget for the session or turn was reached.',
     hint: 'Raise the limit in settings (`limits.*`) or start a new session.',
   },
+  PROVIDER_ERROR: {
+    summary: 'The model provider failed and retries (and fallback models, if configured) did not help.',
+    hint: 'Try again in a moment, switch model with `/model`, or set `fallbackModels` in your config.',
+  },
+  PROVIDER_RETRY: {
+    summary: 'A temporary provider error (rate limit, overload, network); SamCode is retrying.',
+    hint: 'No action needed. SamCode retries up to 4 times before giving up.',
+  },
+  CONTEXT_TOO_LONG: {
+    summary: "The conversation no longer fits in the model's context window.",
+    hint: 'Run `/compact`, start a new session with `/new`, or switch to a model with a larger context.',
+  },
   SESSION_NOT_FOUND: {
     summary: 'No session with that id exists in this project.',
     hint: "Run `samcode sessions` to list this project's sessions.",

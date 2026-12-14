@@ -19,7 +19,8 @@ const ALLOWED: Record<TurnState, TurnState[]> = {
   idle: ['streaming'],
   streaming: ['tool_pending_permission', 'tool_running', 'done', 'interrupted', 'error', 'budget_exceeded'],
   tool_pending_permission: ['tool_running', 'interrupted', 'error', 'budget_exceeded'],
-  tool_running: ['streaming', 'interrupted', 'error', 'budget_exceeded'],
+  // D17: a turn may stop right after tools (maxSteps, repetition detector).
+  tool_running: ['streaming', 'done', 'interrupted', 'error', 'budget_exceeded'],
   done: ['idle'],
   interrupted: ['idle'],
   error: ['idle'],

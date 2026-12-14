@@ -1,0 +1,265 @@
+/**
+ * `AgentRunner` ([S07] §1, [S04] S3.2 + S2.6): one turn = user message, then model steps until
+ * the model stops asking for tools, `maxSteps` is reached, the user interrupts or an error ends it.
+ * Retries (`provider/retry.ts`), fallback models, the context-length hook and reasoning options
+ * are applied per step. Drives the session's turn state machine ([S05] §7.1).
+ */
+import type { LanguageModel } from 'ai';
+import type { Message, ModelInfo, ModelRef, PermissionAnswer, Usage, UserInput } from '../api/types.js';
+import type { EventBus } from '../bus/bus.js';
+import type { PermissionEngine } from '../permission/engine.js';
+import { parseModelRef } from '../provider/model-ref.js';
+import { applyQuirks } from '../provider/quirks.js';
+import { type ReasoningEffort, reasoningOptions } from '../provider/reasoning.js';
+import { classifyError, type RetryOptions, withRetry } from '../provider/retry.js';
+import type { Session } from '../session/session.js';
+import { defaultTools, ToolRegistry } from '../tool/registry.js';
+import type { Question } from '../tool/types.js';
+import { isSamCodeError, SamCodeError } from '../util/errors.js';
+import { newId } from '../util/id.js';
+import { dispatchTools } from './dispatch.js';
+import { systemPrompt } from './prompts/system.js';
+import { runStep, type StepResult } from './step.js';
+
+export const DEFAULT_MAX_STEPS = 100;
+
+export interface AgentRunnerOptions {
+  models: { getModel(ref: ModelRef): Promise<LanguageModel> };
+  permissions: PermissionEngine;
+  cwd: string;
+  tools?: ToolRegistry;
+  bus?: EventBus;
+  modelInfo?: (ref: ModelRef) => ModelInfo | undefined;
+  maxSteps?: number;
+  fallbackModels?: readonly ModelRef[];
+  reasoning?: ReasoningEffort;
+  instructions?: string;
+  retry?: Pick<RetryOptions, 'retries' | 'baseDelayMs' | 'sleep' | 'random'>;
+  /** Compaction hook (Task 5.5): called once when the model reports the context is too long. */
+  onContextOverflow?: (session: Session) => Promise<void>;
+  askPermission?: (req: {
+    requestId: string;
+    callId: string;
+    tool: string;
+    input: unknown;
+    suggestedPattern?: string;
+  }) => Promise<PermissionAnswer>;
+  askUser?: (q: Question) => Promise<string>;
+  truncateDir?: string;
+  now?: () => Date;
+}
+
+export interface TurnResult {
+  turnId: string;
+  state: 'done' | 'interrupted' | 'error';
+  usage: Usage;
+  steps: number;
+  error?: SamCodeError;
+}
+
+const zeroUsage = (): Usage => ({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0, costUsd: 0 });
+
+export class AgentRunner {
+  readonly #o: AgentRunnerOptions;
+  readonly #tools: ToolRegistry;
+  readonly #noticed = new Set<string>();
+
+  constructor(options: AgentRunnerOptions) {
+    this.#o = options;
+    this.#tools = options.tools ?? new ToolRegistry(defaultTools());
+  }
+
+  async runTurn(session: Session, input: UserInput, signal: AbortSignal): Promise<TurnResult> {
+    const o = this.#o;
+    const emit = o.bus ? o.bus.emit.bind(o.bus) : () => {};
+    const sid = { sessionId: session.id };
+    const turnId = newId('turn');
+    const agent = input.agent ?? session.agent;
+    const usage = zeroUsage();
+    let model: ModelRef = input.model ?? session.model;
+    const fallbacks = [...(o.fallbackModels ?? [])];
+    let steps = 0;
+
+    session.turn.transition('streaming');
+    session.addMessage({
+      id: newId('msg'),
+      sessionId: session.id,
+      role: 'user',
+      createdAt: this.#now(),
+      agent,
+      parts: structuredClone(input.parts),
+    });
+
+    const finishTurn = (state: TurnResult['state'], error?: SamCodeError): TurnResult => {
+      session.turn.transition(state);
+      if (state === 'error' && error) {
+        emit('turn.failed', { turnId, error: { code: error.code, message: error.message, hint: error.hint } }, sid);
+      } else if (state !== 'error') {
+        emit('turn.completed', { turnId, state, usage: { ...usage } }, sid);
+      }
+      session.turn.transition('idle');
+      session.sync();
+      return { turnId, state, usage, steps, ...(error ? { error } : {}) };
+    };
+
+    try {
+      const maxSteps = o.maxSteps ?? DEFAULT_MAX_STEPS;
+      for (;;) {
+        steps++;
+        // The assistant message is added on its first content, so a fallback switch (and its note)
+        // comes before it and the message records the model that actually answered.
+        let messageId = newId('msg');
+        let added = false;
+        const ensureMessage = () => {
+          if (added) return;
+          added = true;
+          session.addMessage({
+            id: messageId,
+            sessionId: session.id,
+            role: 'assistant',
+            createdAt: this.#now(),
+            agent,
+            model,
+            parts: [],
+          });
+        };
+
+        let contextRetried = false;
+        let result: StepResult | undefined;
+        while (result === undefined) {
+          const ref = model;
+          try {
+            result = await withRetry(() => this.#step(session, messageId, ref, signal, ensureMessage), {
+              ...o.retry,
+              signal,
+              onRetry: ({ attempt, of, delayMs, error }) =>
+                emit(
+                  'error',
+                  {
+                    code: 'PROVIDER_RETRY',
+                    message: `Retrying (${attempt}/${of})… ${ref}: ${(error as Error).message ?? String(error)}`,
+                    hint: `Waiting ${Math.ceil(delayMs / 1000)} s before the next attempt.`,
+                  },
+                  sid,
+                ),
+            });
+          } catch (err) {
+            if (signal.aborted) throw err;
+            if (isSamCodeError(err)) throw err;
+            const cls = classifyError(err);
+            const provider = parseModelRef(ref)?.provider ?? ref;
+            if (cls.kind === 'context-length' && !contextRetried && o.onContextOverflow) {
+              contextRetried = true;
+              await o.onContextOverflow(session);
+              continue;
+            }
+            if (cls.kind === 'auth') {
+              throw new SamCodeError('AUTH_FAILED', `${provider} rejected the API key (HTTP ${cls.status}).`, {
+                hint: `Run /login or \`samcode auth login ${provider}\`.`,
+                cause: err,
+              });
+            }
+            if (cls.kind === 'context-length') {
+              throw new SamCodeError('CONTEXT_TOO_LONG', `The conversation is too long for ${ref}.`, { cause: err });
+            }
+            const next = cls.kind === 'retryable' ? fallbacks.shift() : undefined;
+            if (next !== undefined) {
+              model = next;
+              if (added) {
+                messageId = newId('msg'); // the failed model's partial message stays empty
+                added = false;
+              }
+              session.note(`Switched to fallback model ${next} (${ref} kept failing).`, newId('msg'), agent);
+              continue;
+            }
+            throw new SamCodeError('PROVIDER_ERROR', `${ref} failed: ${(err as Error).message ?? String(err)}`, {
+              cause: err,
+            });
+          }
+        }
+
+        session.recordUsage(messageId, result.usage, result.finish);
+        for (const k of Object.keys(usage) as (keyof Usage)[]) usage[k] += result.usage[k];
+
+        if (result.calls.length > 0) {
+          let asked = false;
+          await dispatchTools(
+            {
+              session,
+              messageId,
+              cwd: o.cwd,
+              tools: this.#tools,
+              permissions: o.permissions,
+              signal,
+              ...(o.bus ? { bus: o.bus } : {}),
+              ...(o.askPermission ? { askPermission: o.askPermission } : {}),
+              ...(o.askUser ? { askUser: o.askUser } : {}),
+              ...(o.truncateDir ? { truncateDir: o.truncateDir } : {}),
+              ...(o.now ? { now: o.now } : {}),
+              onAsk: () => {
+                if (!asked) session.turn.transition('tool_pending_permission');
+                asked = true;
+              },
+            },
+            result.calls,
+            () => session.turn.transition('tool_running'),
+          );
+        }
+        emit('message.completed', { message: structuredClone(session.message(messageId) as Message) }, sid);
+        emit('cost.updated', { totals: { ...session.cost } }, sid);
+        session.sync();
+        if (signal.aborted) throw signal.reason;
+        if (result.calls.length === 0) return finishTurn('done');
+        if (steps >= maxSteps) {
+          session.note(`Stopped after ${maxSteps} steps (maxSteps). Send a message to continue.`, newId('msg'), agent);
+          return finishTurn('done');
+        }
+        session.turn.transition('streaming');
+      }
+    } catch (err) {
+      if (signal.aborted) return finishTurn('interrupted');
+      const error = isSamCodeError(err)
+        ? err
+        : new SamCodeError('INTERNAL', (err as Error).message ?? String(err), { cause: err });
+      return finishTurn('error', error);
+    }
+  }
+
+  #now(): string {
+    return (this.#o.now?.() ?? new Date()).toISOString();
+  }
+
+  async #step(
+    session: Session,
+    messageId: string,
+    ref: ModelRef,
+    signal: AbortSignal,
+    ensureMessage: () => void,
+  ): Promise<StepResult> {
+    const o = this.#o;
+    const provider = parseModelRef(ref)?.provider ?? ref;
+    const reasoning = reasoningOptions(provider, o.reasoning ?? 'off', o.modelInfo?.(ref));
+    if (reasoning.unsupported && !this.#noticed.has(`${session.id}:${ref}`)) {
+      this.#noticed.add(`${session.id}:${ref}`);
+      session.note(
+        `${ref} does not support reasoning controls; /think ${o.reasoning} is ignored for it.`,
+        newId('msg'),
+        session.agent,
+      );
+    }
+    const { providerOptions } = applyQuirks(ref, { providerOptions: reasoning.providerOptions });
+    return runStep({
+      session,
+      messageId,
+      model: await o.models.getModel(ref),
+      modelRef: ref,
+      instructions:
+        o.instructions ?? systemPrompt({ cwd: o.cwd, platform: process.platform, date: this.#now().slice(0, 10) }),
+      tools: this.#tools.list(),
+      providerOptions,
+      signal,
+      ensureMessage,
+      ...(o.bus ? { bus: o.bus } : {}),
+    });
+  }
+}

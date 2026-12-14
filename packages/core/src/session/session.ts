@@ -137,6 +137,24 @@ export class Session {
     else this.#apply({ v: RECORD_VERSION, ...record });
   }
 
+  /** Drop in-progress (never persisted) parts from `fromIndex` on, e.g. before retrying a failed step. */
+  discardParts(messageId: string, fromIndex: number): void {
+    const m = this.message(messageId);
+    if (m !== undefined) m.parts.length = Math.min(m.parts.length, fromIndex);
+  }
+
+  /** A note shown to the user and kept in the session, never sent to the model. */
+  note(text: string, id: string, agent: string): void {
+    this.addMessage({
+      id,
+      sessionId: this.id,
+      role: 'system_note',
+      createdAt: this.#now(),
+      agent,
+      parts: [{ type: 'text', text }],
+    });
+  }
+
   /** Usage and finish reason of an assistant message; adds to the session's cost totals. */
   recordUsage(messageId: string, usage: Usage, finish?: Message['finish']): void {
     this.#record({ kind: 'usage', messageId, usage, ...(finish ? { finish } : {}) } as Body<SessionRecord>);

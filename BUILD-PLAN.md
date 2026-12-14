@@ -231,7 +231,7 @@ Update this table whenever a task changes state (R10).
 |---|---|---|---|---|---|---|
 | 0 — Baseline & migration prep | — | 5 | 5 | ✅ | 2026-12-09 | 2026-12-10 |
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
-| 2 — Providers & core loop | M1 | 10 | 4 | 🟨 | 2026-12-14 | |
+| 2 — Providers & core loop | M1 | 10 | 5 | 🟨 | 2026-12-14 | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 0 | ⬜ | | |
 | 4 — TUI, themes & settings | M3 | 12 | 0 | ⬜ | | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
@@ -567,31 +567,31 @@ Update this table whenever a task changes state (R10).
 **Meta:** P0 · 8 + 3 pts · Depends on 2.6, 2.7 · FRs FR-2.1, FR-2.2, FR-5.7, FR-5.8
 📚 **Specs:** [S04] S3.2, S2.6 · [S07] §1 (loop pseudocode), §1.1 (dispatch), §1.2 (errors/retries) · [S09] §6, §7, §9 (quirks) · [S05] §6, §7.1
 ♻️ **Prototype:** `runAgent()` in `src/agent.ts` is the shape to keep (stream → collect tool calls → run → loop). Rewrite on `streamText` with `maxRetries: 0`, one step per call.
-- [ ] `core/src/agent/runner.ts`: `AgentRunner.runTurn(session, input, signal)` per [S07] §1
-- [ ] One `streamText` call per step; map stream parts → `message.part.delta` / `message.completed` events
-- [ ] Temporary `ToolRegistry` with the 3 prototype tools ported to the `ToolDef` contract ([S08] §1) — full tools in Phase 3
-- [ ] Temporary permission stub: `PermissionEngine.check()` interface exists and returns `allow` in headless test mode only (replaced in Task 3.5) — **all tool calls already go through it**
-- [ ] Zod-validate tool input; invalid → error tool result, loop continues
-- [ ] Parallel execution of read-only tools in the same step (max 8); others sequential in order
-- [ ] Output truncation: > 30,000 chars or > 2,000 lines → head 40 % + tail 40 %, full output to temp file, path in result
-- [ ] `maxSteps` (default 100) → stop with note, state `done`
-- [ ] `core/src/provider/retry.ts`: 429/529/5xx/network → 4 retries, backoff 1/2/4/8 s + jitter, honour `retry-after`, emit retry status
-- [ ] Context-length error → (compaction hook placeholder) retry once
-- [ ] 401/403 → `AUTH_FAILED` with `/login` hint
-- [ ] `fallbackModels` tried in order after retries fail; emit "Switched to fallback model X"
-- [ ] `core/src/provider/quirks.ts` registry (empty entries + test per quirk as added)
-- [ ] Reasoning controls mapping (`effort` → Anthropic budget / OpenAI `reasoningEffort` / Gemini `thinkingBudget` / OpenRouter `reasoning`); unsupported → one-time notice
-- [ ] S3.2 AC1 tests (mock): text-only, single tool, multi-step, parallel read-only
-- [ ] S3.2 AC2 test: `maxSteps` stop
-- [ ] S3.2 AC3 test: invalid tool input → error result, loop continues
-- [ ] S3.2 AC4 test: event order matches [S05] §6
-- [ ] S2.6 AC1 test: 429 retried 4× honouring `retry-after`, status events emitted
-- [ ] S2.6 AC2 test: fallback model used after retries fail
-- [ ] S2.6 AC3 test: `/think high` maps per provider; unsupported → notice once
+- [x] `core/src/agent/runner.ts`: `AgentRunner.runTurn(session, input, signal)` per [S07] §1 — 2026-12-14 · claude-code
+- [x] One `streamText` call per step; map stream parts → `message.part.delta` / `message.completed` events (`agent/step.ts`, lazy `import('ai')`, `maxRetries: 0`, tools without `execute`) — 2026-12-14 · claude-code
+- [x] Temporary `ToolRegistry` with the 3 prototype tools ported to the `ToolDef` contract ([S08] §1) — full tools in Phase 3 (`read`, `edit`, `bash` (canonical [S08] §2 names), one folder each) — 2026-12-14 · claude-code
+- [x] Temporary permission stub: `PermissionEngine.check()` interface exists and returns `allow` in headless test mode only (replaced in Task 3.5) — **all tool calls already go through it** (`permission/engine.ts` `StubPermissionEngine` (allow only when configured; default deny); `agent/dispatch.ts` calls `check()` for every call) — 2026-12-14 · claude-code
+- [x] Zod-validate tool input; invalid → error tool result, loop continues — 2026-12-14 · claude-code
+- [x] Parallel execution of read-only tools in the same step (max 8); others sequential in order (consecutive read-only calls run 8 at a time; tested peak = 8) — 2026-12-14 · claude-code
+- [x] Output truncation: > 30,000 chars or > 2,000 lines → head 40 % + tail 40 %, full output to temp file, path in result (`tool/truncate.ts`) — 2026-12-14 · claude-code
+- [x] `maxSteps` (default 100) → stop with note, state `done` (`system_note` + `tool_running → done` edge (D20a)) — 2026-12-14 · claude-code
+- [x] `core/src/provider/retry.ts`: 429/529/5xx/network → 4 retries, backoff 1/2/4/8 s + jitter, honour `retry-after`, emit retry status (status as `error` event `PROVIDER_RETRY` (D20b)) — 2026-12-14 · claude-code
+- [x] Context-length error → (compaction hook placeholder) retry once (`onContextOverflow` hook, then `CONTEXT_TOO_LONG`) — 2026-12-14 · claude-code
+- [x] 401/403 → `AUTH_FAILED` with `/login` hint — 2026-12-14 · claude-code
+- [x] `fallbackModels` tried in order after retries fail; emit "Switched to fallback model X" (note is a `system_note` (D20c)) — 2026-12-14 · claude-code
+- [x] `core/src/provider/quirks.ts` registry (empty entries + test per quirk as added) — 2026-12-14 · claude-code
+- [x] Reasoning controls mapping (`effort` → Anthropic budget / OpenAI `reasoningEffort` / Gemini `thinkingBudget` / OpenRouter `reasoning`); unsupported → one-time notice (`provider/reasoning.ts` (D20e)) — 2026-12-14 · claude-code
+- [x] S3.2 AC1 tests (mock): text-only, single tool, multi-step, parallel read-only — 2026-12-14 · claude-code
+- [x] S3.2 AC2 test: `maxSteps` stop — 2026-12-14 · claude-code
+- [x] S3.2 AC3 test: invalid tool input → error result, loop continues (invalid schema, malformed JSON, unknown tool) — 2026-12-14 · claude-code
+- [x] S3.2 AC4 test: event order matches [S05] §6 — 2026-12-14 · claude-code
+- [x] S2.6 AC1 test: 429 retried 4× honouring `retry-after`, status events emitted — 2026-12-14 · claude-code
+- [x] S2.6 AC2 test: fallback model used after retries fail — 2026-12-14 · claude-code
+- [x] S2.6 AC3 test: `/think high` maps per provider; unsupported → notice once — 2026-12-14 · claude-code
 
 **Task DoD**
-- [ ] AC tests pass · coverage ≥ 80 % for `agent/` · changeset · "eval pending" noted for prompts
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · coverage ≥ 80 % for `agent/` · changeset · "eval pending" noted for prompts (agent/ 86–98 % lines; system prompt is the prototype's, eval pending; macOS only (D16)) — 2026-12-14 · claude-code
+- [x] Tracker + Progress log updated — 2026-12-14 · claude-code
 
 ### Task 2.9 — S3.3 Interrupts and cancellation · S3.6 Cost tracking
 **Meta:** P0 · 3 + 3 pts · Depends on 2.8, 2.5 · FRs FR-2.8, FR-12.1, FR-12.3
@@ -1567,6 +1567,7 @@ Add a row whenever a spec is unclear, two specs conflict, or you deviate from th
 | D17 | 2026-12-14 | [S05] §4 uses types the specs never define (`SessionDetail`, `UserInput`, `TurnHandle`, `PermissionAnswer`, `CostTotals`, `FinishReason`, `EventFilter`, `ProviderInfo`, `AgentInfo`, `CommandInfo`, `ResolvedConfig`, `ConfigScope`, `McpServerStatus`), and event `data` shapes are not specified | Follow [S14] §2–§3 wherever it shows a wire shape (`PermissionAnswer = { answer: once\|session\|project\|deny, pattern?, feedback? }`, `UserInput = { parts, agent?, model? }`, `TurnHandle = { sessionId, turnId }`, `permission.asked.data.requestId`, `message.part.delta.data.text`). Everything else is minimal and grows with its owning task; `FinishReason` mirrors the AI SDK; `ConfigScope = user\|project\|local` ([S10] §1 layers 6/5/4); `ResolvedConfig` is a placeholder until Task 4.1. New error codes `NOT_IMPLEMENTED`, `INTERNAL`. Open for Task 2.8/3.11: [S05] §7.1 has no edge for ending a turn from `tool_running` (repetition stop, `maxSteps` reached); add one then. | claude-code | Task 2.1 |
 | D18 | 2026-12-14 | Config details Phase 2 needs before `ConfigService` (Task 4.1) | (a) Only the **user** config layer is loaded until folder trust exists: a project `.samcode/config.jsonc` could set a provider `baseURL` and receive the user's key ([S16] T4). (b) `{env:X}` unset / `{file:p}` unreadable → empty string + warning, not a hard error; an empty `apiKey` counts as unset. (c) `ModelInfo.cost` is required by [S09] §3, so "price unknown" ([S09] §8 `—`) = input and output both 0 and not `free: true`. (d) Config model defaults: context 128,000, maxOutput 8,192, tools true. (e) `provider.<built-in id>` without `type` = overrides (`baseURL`, `headers`, `apiKey`); unknown id without `type` → `CONFIG_INVALID`; `provider.samcode` refused. | claude-code | Task 2.3 |
 | D19 | 2026-12-14 | Ids and errors not named in the specs for sessions | Turn and request ids ([S05] §5 `TurnHandle`, permission requests) use the same prefixed ULIDs as [S13] §1, with prefixes `turn_` and `req_`. Loading an unknown session raises a new catalogue code `SESSION_NOT_FOUND` ([S05] §9 names none). | claude-code | Task 2.7 |
+| D20 | 2026-12-14 | Loop details the specs leave open (Task 2.8) | (a) D17's open item: [S05] §7.1 gains `tool_running → done` (turn stops after tools: `maxSteps`, repetition detector). (b) `Retrying (n/4)…` status has no event in [S05] §6, so it is an `error` event with code `PROVIDER_RETRY` (non-fatal). New catalogue codes `PROVIDER_ERROR` (retries and fallbacks exhausted) and `CONTEXT_TOO_LONG`. (c) Fallback switches, the `maxSteps` stop and the unsupported-reasoning notice are `system_note` messages (persisted, never sent to the model). (d) The assistant message is created on its first content, so it records the model that answered. (e) Reasoning budgets: low 4,000 / medium 16,000 / high 32,000 tokens; unsupported = provider without a mapping or `capabilities.reasoning: false`; notice once per session and model. (f) Retry jitter is up to +25 %; `retry-after` is capped at 60 s. | claude-code | Task 2.8 |
 
 ## Progress log
 
@@ -1596,6 +1597,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 2.4 (partial) | claude-code | `AuthStore` (flag→env→config→keychain, lazy backend), keychain + AES-GCM file fallback, `verifyKey` probes, OpenRouter OAuth PKCE, `DeviceFlowAuth`, `samcode auth login/logout/list`, prototype `.env` loading removed; real keychain round-trip OK on macOS; 252 tests | Owner: AC3 browser login, security review (CODEOWNERS) |
 | 2026-12-14 | 2.6 (partial) | claude-code | `MockLanguageModel` (LanguageModelV4) + JSON script files via `SAMCODE_TEST_MODEL`, fixtures; all simulations checked through real `streamText` | Nightly wiring after 2.10 |
 | 2026-12-14 | 2.7 | claude-code | JSONL session storage (7 record kinds, v1, fsync per step), prefixed ULIDs, `Session` (replay = live path), `SessionManager` + rebuildable `index.json`, `docs/dev/session-format.md`; 270 tests (macOS) | D19. Next: Task 2.8 |
+| 2026-12-14 | 2.8 | claude-code | `AgentRunner` (one `streamText` per step), dispatch via `PermissionEngine.check()` (stub), Zod validation, parallel read-only (8), truncation, maxSteps, retries/backoff/`retry-after`, fallbacks, context-length hook, reasoning mapping, quirks registry, temp `read`/`edit`/`bash`; 298 tests, agent/ ≥ 86 % lines (macOS) | D20; prompt eval pending. Next: Task 2.9 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md
