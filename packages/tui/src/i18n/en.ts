@@ -3,6 +3,7 @@
  * one more catalogue with the same keys. `{name}` placeholders are filled by `t()`.
  */
 export const en = {
+  'tool.noneToExpand': 'No tool call to expand yet.',
   'app.tagline': 'the open-source coding agent',
   'input.placeholder': 'Ask anything · / for commands',
   'input.busy': 'Working… esc to stop',

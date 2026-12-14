@@ -5,7 +5,7 @@
 import type { PermissionAnswer } from '@samcode-code/core';
 import { Box, Text, useInput } from 'ink';
 import { useState } from 'react';
-import { keyed } from '../components/ToolCard.js';
+import { keyed } from '../components/keyed.js';
 import { split } from '../components/text-buffer.js';
 import { useTextInput } from '../components/use-text-input.js';
 import { type MessageKey, t } from '../i18n/en.js';

@@ -31,7 +31,8 @@ export function useTextInput(o: TextInputOptions): {
       if (key.leftArrow) return setBuffer((b) => tb.move(b, -1));
       if (key.rightArrow) return setBuffer((b) => tb.move(b, 1));
       if (key.home || (key.ctrl && input === 'a')) return setBuffer(tb.home);
-      if (key.end || (key.ctrl && input === 'e')) return setBuffer(tb.end);
+      // Ctrl+E is "expand the last tool card" ([S03] §7); End moves to the line end.
+      if (key.end) return setBuffer(tb.end);
       if (key.ctrl && input === 'u') return setBuffer(tb.EMPTY);
       if (key.ctrl && input === 'w') return setBuffer(tb.deleteWord);
       if (key.ctrl || key.meta || key.escape || key.tab || key.upArrow || key.downArrow) return;

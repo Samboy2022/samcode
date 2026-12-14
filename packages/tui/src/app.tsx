@@ -146,7 +146,7 @@ export function App(props: AppProps) {
 
   const dialog = state.dialogs[0];
 
-  // Esc interrupts a running turn; Ctrl+C twice quits ([S03] §7).
+  // Esc interrupts a running turn; Ctrl+E expands the last tool card; Ctrl+C twice quits ([S03] §7).
   useInput((input, key) => {
     if (key.ctrl && input === 'c') {
       if (quitArmed) return exit();
@@ -154,6 +154,7 @@ export function App(props: AppProps) {
       setTimeout(() => setQuitArmed(false), 2000);
       return;
     }
+    if (key.ctrl && input === 'e' && !dialog) return dispatch({ type: 'expandLastTool' });
     if (key.escape && state.busy && !dialog && !menuOpen && sessionRef.current)
       void client.interrupt(sessionRef.current);
   });
@@ -191,7 +192,13 @@ export function App(props: AppProps) {
       <Static items={state.done.slice(0, ready)}>{(item) => renderDone(item)}</Static>
       <Box flexDirection="column" width={width}>
         {state.done.slice(ready).map((item) => renderDone(item))}
-        <LiveRegion {...(state.live ? { live: state.live } : {})} busy={state.busy} frame={spinner[frame] ?? ''} />
+        <LiveRegion
+          {...(state.live ? { live: state.live } : {})}
+          busy={state.busy}
+          frame={spinner[frame] ?? ''}
+          width={width}
+          afterTool={state.done.at(-1)?.kind === 'tool'}
+        />
         <TodoPanel todos={state.todos} />
         <Box marginTop={1} flexDirection="column">
           {dialog?.kind === 'permission' ? (

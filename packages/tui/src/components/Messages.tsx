@@ -6,6 +6,7 @@ import { Box, Text, useWindowSize } from 'ink';
 import type { DoneItem, LiveMessage, NoteTone } from '../state/reducer.js';
 import { useTheme } from '../theme/context.js';
 import type { TokenName } from '../theme/tokens.js';
+import { diffModeFor } from './DiffView.js';
 import { Markdown } from './markdown/Markdown.js';
 import { ToolCard } from './ToolCard.js';
 import { Welcome, type WelcomeInfo } from './Welcome.js';
@@ -87,7 +88,13 @@ export function DoneItemView(props: { item: DoneItem; model?: string; cwd: strin
     case 'tool':
       return (
         <Box paddingLeft={2}>
-          <ToolCard part={item.part} output={item.output} />
+          <ToolCard
+            part={item.part}
+            output={item.output}
+            expanded={item.expanded ?? false}
+            width={props.header.width - 2}
+            diffMode={diffModeFor(props.header.width)}
+          />
         </Box>
       );
     case 'note':
@@ -103,7 +110,14 @@ export function DoneItemView(props: { item: DoneItem; model?: string; cwd: strin
   }
 }
 
-export function LiveRegion(props: { live?: LiveMessage; busy: boolean; frame: string }) {
+export function LiveRegion(props: {
+  live?: LiveMessage;
+  busy: boolean;
+  frame: string;
+  width: number;
+  /** The item just above is a tool card: no blank line, so cards read as one group ([S03] §6). */
+  afterTool?: boolean;
+}) {
   const { theme } = useTheme();
   const c = theme.color;
   const parts = props.live ? props.live.parts.slice(props.live.flushed) : [];
@@ -116,11 +130,18 @@ export function LiveRegion(props: { live?: LiveMessage; busy: boolean; frame: st
     ) : null;
   }
   return (
-    <Box flexDirection="column" marginTop={1}>
+    <Box flexDirection="column" marginTop={props.afterTool && parts[0]?.kind === 'tool' ? 0 : 1}>
       {parts.map((p) =>
         p.kind === 'tool' ? (
           <Box key={p.callId} paddingLeft={2}>
-            <ToolCard part={p.part} output={p.output} frame={props.frame} />
+            <ToolCard
+              part={p.part}
+              output={p.output}
+              frame={props.frame}
+              expanded={p.expanded ?? false}
+              width={props.width - 2}
+              diffMode={diffModeFor(props.width)}
+            />
           </Box>
         ) : p.kind === 'reasoning' ? (
           <Box key={`r${p.index}`} paddingLeft={2}>

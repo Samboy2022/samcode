@@ -26,12 +26,12 @@ export type DoneItem =
   | { kind: 'user'; id: string; text: string }
   | { kind: 'text'; id: string; text: string }
   | { kind: 'reasoning'; id: string; chars: number }
-  | { kind: 'tool'; id: string; part: ToolCallPart; output: string }
+  | { kind: 'tool'; id: string; part: ToolCallPart; output: string; expanded?: boolean }
   | { kind: 'note'; id: string; text: string; tone: NoteTone; hint?: string };
 
 export type LivePart =
   | { kind: 'text' | 'reasoning'; index: number; text: string }
-  | { kind: 'tool'; callId: string; part: ToolCallPart; output: string };
+  | { kind: 'tool'; callId: string; part: ToolCallPart; output: string; expanded?: boolean };
 
 export interface LiveMessage {
   messageId: string;
@@ -68,7 +68,9 @@ export type UiAction =
   | { type: 'model'; model: ModelRef }
   | { type: 'openDialog'; dialog: Dialog }
   | { type: 'closeDialog'; requestId?: string; kind?: Dialog['kind'] }
-  | { type: 'answered'; requestId: string; answer?: PermissionAnswer };
+  | { type: 'answered'; requestId: string; answer?: PermissionAnswer }
+  /** Ctrl+E: toggle the last live tool card, or print the last finished one in full. */
+  | { type: 'expandLastTool' };
 
 export function initialState(o: { model?: ModelRef; banner?: boolean } = {}): UiState {
   return {
@@ -253,5 +255,30 @@ export function reducer(s: UiState, a: UiAction): UiState {
       };
     case 'answered':
       return { ...s, dialogs: s.dialogs.filter((d) => !('requestId' in d && d.requestId === a.requestId)) };
+    case 'expandLastTool':
+      return expandLastTool(s);
   }
+}
+
+/**
+ * Ctrl+E ([S03] §7): a tool card still in the live region toggles in place; a finished one is in
+ * `<Static>` (written once), so it is printed again below, in full.
+ */
+function expandLastTool(s: UiState): UiState {
+  const live = s.live;
+  if (live) {
+    for (let i = live.parts.length - 1; i >= live.flushed; i--) {
+      const p = live.parts[i];
+      if (p?.kind !== 'tool') continue;
+      const parts = live.parts.slice();
+      parts[i] = { ...p, expanded: !p.expanded };
+      return { ...s, live: { ...live, parts } };
+    }
+  }
+  for (let i = s.done.length - 1; i >= 0; i--) {
+    const d = s.done[i];
+    if (d?.kind !== 'tool') continue;
+    return { ...s, seq: s.seq + 1, done: [...s.done, { ...d, id: `expand-${s.seq}`, expanded: true }] };
+  }
+  return note(s, t('tool.noneToExpand'), 'info');
 }
