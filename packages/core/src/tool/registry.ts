@@ -6,7 +6,9 @@ import { z } from 'zod';
 import type { ModelRef } from '../api/types.js';
 import { applySchemaQuirks, type JsonSchema, QUIRKS, type Quirk } from '../provider/quirks.js';
 import { SamCodeError } from '../util/errors.js';
-import { bashTool } from './bash/index.js';
+import { createBashTool } from './bash/index.js';
+import { bashKillTool } from './bash_kill/index.js';
+import { bashOutputTool } from './bash_output/index.js';
 import { editTool } from './edit/index.js';
 import { createGlobTool } from './glob/index.js';
 import { createGrepTool } from './grep/index.js';
@@ -86,6 +88,8 @@ export function defaultTools(options: ToolOptions = {}): ToolDef[] {
     editTool,
     multiEditTool,
     writeTool,
-    bashTool,
+    createBashTool(options),
+    bashOutputTool,
+    bashKillTool,
   ];
 }

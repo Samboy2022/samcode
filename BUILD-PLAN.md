@@ -232,7 +232,7 @@ Update this table whenever a task changes state (R10).
 | 0 — Baseline & migration prep | — | 5 | 5 | ✅ | 2026-12-09 | 2026-12-10 |
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
 | 2 — Providers & core loop | M1 | 10 | 6 | 🟨 | 2026-12-14 | |
-| 3 — Tools, permissions & checkpoints | M2 | 12 | 2 | 🟨 | 2026-12-14 | |
+| 3 — Tools, permissions & checkpoints | M2 | 12 | 3 | 🟨 | 2026-12-14 | |
 | 4 — TUI, themes & settings | M3 | 12 | 0 | ⬜ | | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
 | 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
@@ -649,11 +649,11 @@ Update this table whenever a task changes state (R10).
 - [x] `ToolDef`, `ToolContext`, `ToolResult` types exactly as [S08] §1 — 2026-12-14 · claude-code
 - [x] Every tool: `name`, model-facing `description`, `input`, `category`, `readOnly`, `permissionKey()`, `affectedPaths?()`, `execute()` (checked by `register()` and a test over the built-in set) — 2026-12-14 · claude-code
 - [x] Renderer metadata hook for TUI (key arg + summary line) (`render(input, result?) → { keyArg, summary? }`) — 2026-12-14 · claude-code
-- [ ] Delete the temporary prototype tools from Task 2.8 once replacements land
+- [x] Delete the temporary prototype tools from Task 2.8 once replacements land — 2026-12-14 · claude-code
 
 **Task DoD**
-- [ ] Tests pass · changeset
-- [ ] Tracker + Progress log updated
+- [x] Tests pass · changeset — 2026-12-14 · claude-code
+- [x] Tracker + Progress log updated — 2026-12-14 · claude-code
 
 ### Task 3.2 — S4.1 Read, list, glob, grep
 **Meta:** P0 · 5 pts · Depends on 3.1 · FRs FR-3.1, FR-3.8
@@ -696,20 +696,20 @@ Update this table whenever a task changes state (R10).
 **Meta:** P0 · 8 pts · Depends on 3.1, 2.9 · FRs FR-3.3
 📚 **Specs:** [S04] S4.4 · [S08] §2.2 (every bullet) · [S10] §2 (`shell`) · [S05] §8 (process model)
 ♻️ **Prototype:** **replace** `execSync` in `run_command` — it blocks the UI and cannot be killed.
-- [ ] `tool/bash/`: spawn with user's shell (`-c`), Windows `pwsh` → `powershell` → `git-bash` per config
-- [ ] Non-interactive env: stdin `/dev/null`, `CI=1`, `GIT_PAGER=cat`, `PAGER=cat`, `GIT_EDITOR=true`, `npm_config_yes=true`
-- [ ] Stream combined output to `tool.output`; ANSI kept for TUI, stripped for the model
-- [ ] Output cap 30k chars (head/tail) + temp file path
-- [ ] Persistent cwd via `; pwd` sentinel parsing
-- [ ] Timeout default 2 min, max 10 → SIGTERM process group, SIGKILL after 3 s; result says it timed out
-- [ ] Abort signal kills process group
-- [ ] Background mode: returns `{ id }`; 1 MB ring buffer; `bash_output` / `bash_kill` tools; kill at session end
-- [ ] AC tests 1–4 (streaming, cd persists, timeout, background)
+- [x] `tool/bash/`: spawn with user's shell (`-c`), Windows `pwsh` → `powershell` → `git-bash` per config — 2026-12-14 · claude-code
+- [x] Non-interactive env: stdin `/dev/null`, `CI=1`, `GIT_PAGER=cat`, `PAGER=cat`, `GIT_EDITOR=true`, `npm_config_yes=true` — 2026-12-14 · claude-code
+- [x] Stream combined output to `tool.output`; ANSI kept for TUI, stripped for the model — 2026-12-14 · claude-code
+- [x] Output cap 30k chars (head/tail) + temp file path — 2026-12-14 · claude-code
+- [x] Persistent cwd via `; pwd` sentinel parsing — 2026-12-14 · claude-code
+- [x] Timeout default 2 min, max 10 → SIGTERM process group, SIGKILL after 3 s; result says it timed out — 2026-12-14 · claude-code
+- [x] Abort signal kills process group — 2026-12-14 · claude-code
+- [x] Background mode: returns `{ id }`; 1 MB ring buffer; `bash_output` / `bash_kill` tools; kill at session end — 2026-12-14 · claude-code
+- [x] AC tests 1–4 (streaming, cd persists, timeout, background) — 2026-12-14 · claude-code
 - [ ] AC5: CI runs bash tests in pwsh and git-bash on Windows
 
 **Task DoD**
 - [ ] AC tests pass on 3 OSes · 2 CODEOWNERS approvals (security path) · changeset
-- [ ] Tracker + Progress log updated
+- [x] Tracker + Progress log updated — 2026-12-14 · claude-code
 
 ### Task 3.5 — S5.1 PermissionEngine and rule matching
 **Meta:** P0 · 8 pts · Depends on 3.1 · FRs FR-4.1, FR-4.2, FR-4.4, FR-4.6
@@ -1572,6 +1572,7 @@ Add a row whenever a spec is unclear, two specs conflict, or you deviate from th
 | D22 | 2026-12-14 | `samcode run` details and the npm bundle (Task 2.10) | (a) Exit code 3 already covers `--max-steps` / `--max-cost` ([S14] §1); 2 waits for the permission engine (Task 3.12). `--max-cost` counts this run's cost from `cost.updated` and interrupts the turn (`exitReason: max_cost`); the budget turn state comes with S3.4. (b) `--allow` refuses with NOT_IMPLEMENTED (Task 3.12). (c) Root options are positional (`enablePositionalOptions`) so `samcode run -m x` reaches `run`. (d) The npm bundle is minified and split (entry 0.1 MB + lazy chunks, 7.7 MB in total); the size budget now counts every file of the bundle. (e) Since Task 2.3 the npm bundle crashed on Node at startup (`jsonc-parser` UMD `require('./impl/format')`); the build resolves `jsonc-parser` to its ESM build, and an E2E test runs the bundle on Node. | claude-code | Task 2.10 |
 | D23 | 2026-12-14 | Exploration tool details (Task 3.2) | (a) `ToolResult` and the `tool_call` part gain optional `attachments` (image parts) — [S08] §1 has no image field. Vision models get them as tool-result file data; other models get a note instead. (b) Read snapshots live in memory on the `Session` (`recordRead`/`readSnapshot`), not in the session file: after a resume the model must read again before editing. (c) Tools take options at creation (`ignore`, ripgrep cache dir), so `ToolContext` stays as [S08] §1 has it. (d) ripgrep 14.1.1 is pinned with SHA-256 values checked into `util/ripgrep.ts`; Windows on ARM uses the x64 build. Order: `SAMCODE_RIPGREP_PATH`, PATH, cache, download; any failure → built-in JS search with the same output. (e) PDFs use `unpdf` (lazy chunk); `offset`/`limit` count pages for PDFs. (f) `.git` is always skipped; nested `.gitignore` files apply like in git; symlinked folders are listed, not followed. | claude-code | Task 3.2 |
 | D24 | 2026-12-14 | Edit tool details (Task 3.3) | (a) Paths outside the project: dispatch checks one extra subject `{ tool: 'external_directory', value: <absolute path> }` per outside path from `affectedPaths`; "allowed extra dirs" are `external_directory` rules that allow them (no new config key). (b) Stale-read: the content hash decides; a changed mtime with the same content is not stale (formatters and `touch` would otherwise force needless re-reads). (c) Fallback matchers (b) trailing whitespace and (c) indentation compare whole lines. A fallback that finds several matches returns the `matches N times` error; `replace_all` applies to exact and line-ending matches only. (d) A line-ending fallback rewrites the file with its dominant ending (mixed files become uniform). (e) `new_string` gets the file's line ending; `write` keeps content as given. (f) Atomic write = temp file in the same folder + rename; the file mode is kept and symlinks are edited through. (g) `edit` no longer creates files (prototype trick): `write` does. | claude-code | Task 3.3 |
+| D25 | 2026-12-14 | Bash tool details (Task 3.4) | (a) Persistent cwd: the wrapper writes `pwd` to a temp file after the command (instead of parsing a sentinel from stdout, which could leak into streamed output) and exits with the command's code; a command that calls `exit` keeps the old folder. Per session, in memory; a deleted folder falls back to the project with a note. `PWD` is set so symlinked paths stay as given. (b) `$SHELL` is used only if POSIX-compatible (bash, zsh, sh, dash, ksh…); fish/nu fall back to bash, else sh. Windows `pwsh` falls back to `powershell`; `cmd` has no cwd persistence. Windows paths untested (D16). (c) Interrupt and timeout both send SIGTERM to the group, then SIGKILL after 3 s (replaces D21c's immediate SIGKILL). (d) Background ids are `bash_<n>` per session; `bash_output` is keyed `read:<id>`, `bash_kill` is keyed as the bash command `kill <id>`. Background processes die on `Session.close()` (new `onClose` hook) and on process exit. (e) Up to 5 MB of output is kept in memory per command (first and last 2.5 MB); dispatch does the 30k head/tail cut and saves the log. (f) `GIT_TERMINAL_PROMPT=0` is added to the spec's env list. | claude-code | Task 3.4 |
 
 ## Progress log
 
@@ -1608,6 +1609,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 3.1 (partial) | claude-code | Phase 3 started (branch `phase-3`). `ToolRegistry` contract checks, Zod → provider JSON schema with schema quirks, `render()` metadata, `PERMISSION_TOOL_KEYS`; 318 tests (macOS) | Temp tools deleted when 3.2–3.4 land |
 | 2026-12-14 | 3.2 | claude-code | `read` (numbered, limits, binary refusal, images, PDF, notebooks, snapshot), `list`, `glob`, `grep` (ripgrep + JS fallback, both tested), ripgrep locator with pinned-checksum download, config `ignore`; D23. 336 tests + 3 E2E; Node bundle mock run with PDF/grep/list OK (macOS) | Tool descriptions reviewed; eval pending (Phase 8) |
 | 2026-12-14 | 3.3 | claude-code | `edit` (stale-read, exact + 3 fallback matchers, similar snippets, EOL/BOM/mode kept, atomic, unified diff), `multi_edit`, `write`; `external_directory` subject in dispatch; 22 golden cases in `core/test/golden/edit/`; D24. 365 tests + 3 E2E (macOS). Also fixes a lint error left in 3.2's read.test.ts | Tool descriptions changed: eval pending (Phase 8) |
+| 2026-12-14 | 3.4 + 3.1 | claude-code | `bash` (shell resolution, non-interactive env, streaming, ANSI strip, persistent cwd, timeout/interrupt group kill with 3 s grace, background + `bash_output`/`bash_kill`, killed at session close/exit), `shell` config; temporary Phase 2 tools gone, so 3.1 is done; D25. 374 tests + 3 E2E; Node bundle run: cd persisted, background process killed at exit (macOS) | 3.4 AC5 (Windows pwsh/git-bash CI) and the 3-OS/CODEOWNERS DoD wait for D16 / owner |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

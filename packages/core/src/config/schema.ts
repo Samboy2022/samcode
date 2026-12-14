@@ -55,6 +55,13 @@ export const ConfigSchema = z.looseObject({
   disabledProviders: z.array(z.string()).optional(),
   enabledProviders: z.array(z.string()).nullable().optional(),
   maxSteps: z.number().int().positive().optional(),
+  /** Shell for `bash` ([S10] §2): unix `auto` or a path; windows pwsh | powershell | git-bash | cmd. */
+  shell: z
+    .object({
+      unix: z.string().optional(),
+      windows: z.enum(['pwsh', 'powershell', 'git-bash', 'cmd']).optional(),
+    })
+    .optional(),
   /** Globs `list`, `glob` and `grep` skip, on top of .gitignore ([S10] §2). */
   ignore: z.array(z.string()).optional(),
   budget: z

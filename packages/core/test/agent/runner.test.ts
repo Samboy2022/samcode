@@ -129,7 +129,8 @@ describe('AgentRunner — S3.2 AC2/AC3', () => {
     expect(malformed?.output).toMatch(/^Invalid input: the arguments were not valid JSON/);
     expect(unknown).toMatchObject({
       state: 'failed',
-      output: 'Error: unknown tool "nope". Available tools: read, list, glob, grep, edit, multi_edit, write, bash.',
+      output:
+        'Error: unknown tool "nope". Available tools: read, list, glob, grep, edit, multi_edit, write, bash, bash_output, bash_kill.',
     });
     expect(h.mock.calls[1]?.prompt.at(-1)).toMatchObject({
       role: 'tool',

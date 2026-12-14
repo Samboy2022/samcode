@@ -64,6 +64,7 @@ export class Session {
   readonly #deps: SessionDeps;
   /** What each file looked like when it was last read ([S08] §2.1 stale-read check). Not persisted (D23). */
   readonly #reads = new Map<string, ReadSnapshot>();
+  readonly #closers: (() => void)[] = [];
 
   private constructor(header: HeaderRecord, deps: SessionDeps) {
     this.id = header.id;
@@ -193,7 +194,19 @@ export class Session {
     this.#deps.onSync?.(this);
   }
 
+  /** Run `fn` when the session closes (e.g. kill its background processes, [S05] §8). */
+  onClose(fn: () => void): void {
+    this.#closers.push(fn);
+  }
+
   close(): void {
+    for (const fn of this.#closers.splice(0)) {
+      try {
+        fn();
+      } catch {
+        // a failing closer must not keep the session file open
+      }
+    }
     this.#deps.writer?.close();
   }
 

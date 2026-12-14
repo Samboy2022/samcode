@@ -130,6 +130,7 @@ export async function runCommand(
     tools: new ToolRegistry(
       defaultTools({
         ...(config.ignore ? { ignore: config.ignore } : {}),
+        ...(config.shell ? { shell: config.shell } : {}),
         ripgrepDir: join(paths.cache, 'ripgrep'),
         fetch: ctx.fetch,
       }),
