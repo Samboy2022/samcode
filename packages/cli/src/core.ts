@@ -3,17 +3,20 @@
  * Shared by `run`, `auth` and `models`; everything is created lazily per command, so plain
  * `samcode --version` never touches config, providers or the network ([SAG] rule 6).
  */
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
   AuthStore,
-  loadUserConfig,
+  ConfigService,
   ModelCatalog,
+  migrateLegacyConfig,
   ProviderRegistry,
   resolvePaths,
   resolveProviderConfig,
   type SamCodeConfig,
   type SamCodePaths,
   type SecretBackend,
+  TrustStore,
   testModelOverride,
 } from '@samcode-code/core';
 import { openInBrowser, type Prompter, terminalPrompter } from './prompt.js';
@@ -35,6 +38,10 @@ export interface CliContext {
   readStdin?: () => Promise<string | undefined>;
   /** Register a Ctrl+C handler; returns an unregister function. */
   onInterrupt?: (handler: () => void) => () => void;
+  /** Home folder for the one-time prototype config migration (D7); tests pass a temp folder. */
+  home?: string;
+  /** Opens a file in the user's editor and resolves with its exit code (`samcode config edit`). */
+  openEditor?: (file: string) => Promise<number>;
 }
 
 async function readPipedStdin(): Promise<string | undefined> {
@@ -63,16 +70,50 @@ export function defaultContext(): CliContext {
 
 export interface CliCore {
   paths: SamCodePaths;
+  /** The merged config ([S10] §1). */
   config: SamCodeConfig;
+  configService: ConfigService;
+  trust: TrustStore;
   registry: ProviderRegistry;
   catalog: ModelCatalog;
   auth: AuthStore;
 }
 
-export function loadCliCore(ctx: CliContext): CliCore {
+/**
+ * The prototype's `~/.samcode/config.json` moves into the user config once (D7). Only into the real
+ * user config: with `SAMCODE_CONFIG_DIR`/`SAMCODE_DATA_DIR` set (dev runs, tests) the old file is
+ * left alone unless a home folder is given explicitly.
+ */
+function migrateLegacy(ctx: CliContext, paths: SamCodePaths): void {
+  const overridden = Boolean(ctx.env.SAMCODE_CONFIG_DIR?.trim() || ctx.env.SAMCODE_DATA_DIR?.trim());
+  if (overridden && ctx.home === undefined) return;
+  const result = migrateLegacyConfig({ home: ctx.home ?? homedir(), configDir: paths.config, env: ctx.env });
+  if (result.migrated) {
+    const what = result.model ? `model ${result.model} → ${result.to}` : 'nothing to carry over';
+    ctx.warn?.(`note: moved the old ~/.samcode/config.json (${what}); the old file is now ${result.backup}\n`);
+  }
+}
+
+export interface LoadCliCoreOptions {
+  /** Layer 2 values from flags (`-m` → `{ model }`). */
+  flags?: SamCodeConfig;
+}
+
+export function loadCliCore(ctx: CliContext, opts: LoadCliCoreOptions = {}): CliCore {
   const paths = resolvePaths({ env: ctx.env, cwd: ctx.cwd });
-  const { config, warnings } = loadUserConfig(paths.config, { env: ctx.env });
-  for (const w of warnings) ctx.warn?.(`warning: ${w}\n`);
+  migrateLegacy(ctx, paths);
+  const trust = new TrustStore(paths);
+  // Headless commands stop on an invalid config (strict); the TUI keeps the last valid one (Task 4.2).
+  const configService = new ConfigService({
+    configDir: paths.config,
+    projectDir: ctx.cwd,
+    env: ctx.env,
+    trusted: trust.isTrusted(ctx.cwd),
+    strict: true,
+    ...(opts.flags ? { flags: opts.flags } : {}),
+  });
+  const config = configService.get();
+  for (const w of configService.warnings) ctx.warn?.(`warning: ${w}\n`);
   const resolved = resolveProviderConfig(config);
   const auth = new AuthStore({
     env: ctx.env,
@@ -99,5 +140,5 @@ export function loadCliCore(ctx: CliContext): CliCore {
     ollama: registry.providerIds().includes('ollama'),
     ...(resolved.overrides.ollama?.baseURL ? { ollamaUrl: resolved.overrides.ollama.baseURL } : {}),
   });
-  return { paths, config, registry, catalog, auth };
+  return { paths, config, configService, trust, registry, catalog, auth };
 }

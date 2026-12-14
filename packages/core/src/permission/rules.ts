@@ -21,19 +21,27 @@ void _modesMatch;
 export const PermissionRuleSchema = z.union([PermissionActionSchema, z.record(z.string(), PermissionActionSchema)]);
 export type PermissionRule = z.infer<typeof PermissionRuleSchema>;
 
-const RESERVED = new Set(['mode', 'trustedInstallHosts', 'protectedBranches']);
+const RESERVED = new Set(['mode', 'trustedInstallHosts']);
 
 export const PermissionConfigSchema = z
   .object({
     mode: PermissionModeSchema.optional(),
     /** Hosts `curl … | sh` may install from ([S08] §3.3). */
     trustedInstallHosts: z.array(z.string()).optional(),
-    /** Branches `git push --force` may never target. Default main, master, production, release/*. */
+    /** Internal: set from the top-level `protectedBranches` key by `layerRules`; refused in a `permission` block. */
     protectedBranches: z.array(z.string()).optional(),
   })
   .catchall(PermissionRuleSchema)
   .superRefine((v, ctx) => {
+    if (v.protectedBranches !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['protectedBranches'],
+        message: 'protectedBranches is a top-level key ([S10] §2), not part of "permission"',
+      });
+    }
     for (const key of Object.keys(v)) {
+      if (key === 'protectedBranches') continue;
       if (RESERVED.has(key)) continue;
       if ((PERMISSION_TOOL_KEYS as readonly string[]).includes(key) || /^mcp__[\w*-]+(__[\w*-]+)?$/.test(key)) continue;
       ctx.addIssue({
@@ -45,13 +53,26 @@ export const PermissionConfigSchema = z
   });
 export type PermissionConfig = z.infer<typeof PermissionConfigSchema>;
 
+/**
+ * What one engine layer holds: the `permission` block plus the top-level `protectedBranches` key
+ * ([S10] §2), which hard-deny reads per layer.
+ */
+export type LayerRules = PermissionConfig;
+
+/** A config's rules for the engine: `permission` + top-level `protectedBranches`. */
+export function layerRules(config: { permission?: PermissionConfig; protectedBranches?: string[] }): LayerRules {
+  const rules = { ...config.permission } as LayerRules;
+  if (config.protectedBranches) rules.protectedBranches = config.protectedBranches;
+  return rules;
+}
+
 /** FR-4.1 precedence, highest first. */
 export const LAYER_ORDER = ['managed', 'flags', 'projectLocal', 'project', 'user', 'agent', 'builtin'] as const;
 export type LayerName = (typeof LAYER_ORDER)[number];
 
 export interface RuleLayer {
   name: LayerName;
-  rules: PermissionConfig;
+  rules: LayerRules;
   /** Untrusted folder ([S08] §3.5): this layer can only make decisions stricter. */
   restricted?: boolean;
   /** File the rules came from (shown in deny reasons). */

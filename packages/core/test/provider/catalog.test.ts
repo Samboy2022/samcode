@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { InProcessCoreClient } from '../../src/api/core-api.js';
 import type { ModelInfo, ModelRef } from '../../src/api/types.js';
-import { parseConfig } from '../../src/config/load.js';
+import { parseConfig } from '../../src/config/loader.js';
 import { isChatOnly, ModelCatalog } from '../../src/provider/catalog.js';
 import { ProviderRegistry } from '../../src/provider/registry.js';
 

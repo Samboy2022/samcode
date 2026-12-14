@@ -10,6 +10,7 @@ import type { QuestionBroker } from '../agent/question-broker.js';
 import type { AgentRunner, TurnResult } from '../agent/runner.js';
 import { EventBus } from '../bus/bus.js';
 import type { EventFilter, SamCodeEvent, Unsubscribe } from '../bus/events.js';
+import type { ConfigService } from '../config/service.js';
 import type { PermissionBroker } from '../permission/broker.js';
 import type { TrustState, TrustStore } from '../permission/trust.js';
 import type { ModelCatalog } from '../provider/catalog.js';
@@ -81,6 +82,8 @@ export interface InProcessCoreClientOptions {
   permissionBroker?: PermissionBroker;
   /** Folder trust decisions (Task 3.8). */
   trust?: TrustStore;
+  /** Layered config (Task 4.1). */
+  config?: ConfigService;
   /** Pending `ask_user` questions (Task 3.10); pass its `ask`/`cancel` to the runner too. */
   questionBroker?: QuestionBroker;
 }
@@ -173,9 +176,17 @@ export class InProcessCoreClient implements CoreAPI {
   }
   async setTrust(folder: string, trusted: boolean): Promise<void> {
     this.#trust('setTrust').decide(folder, trusted);
+    this.#syncConfigTrust();
   }
   async revokeTrust(cwd: string): Promise<string | undefined> {
-    return this.#trust('revokeTrust').revoke(cwd);
+    const folder = this.#trust('revokeTrust').revoke(cwd);
+    this.#syncConfigTrust();
+    return folder;
+  }
+  /** Project config layers follow the folder's trust ([S16] §3). */
+  #syncConfigTrust(): void {
+    const { config, trust } = this.#o;
+    if (config?.projectDir !== undefined && trust) config.setTrusted(trust.isTrusted(config.projectDir));
   }
   /** Answers a `question.asked` event. Unknown or already answered ids throw `REQUEST_NOT_FOUND`. */
   async answerQuestion(requestId: string, answer: string | string[]): Promise<void> {
@@ -224,10 +235,10 @@ export class InProcessCoreClient implements CoreAPI {
     return notImplemented('listCommands', '4.9');
   }
   async getConfig(): Promise<ResolvedConfig> {
-    return notImplemented('getConfig', '4.1');
+    return (this.#o.config ?? notImplemented('getConfig', '4.1')).get();
   }
-  async updateConfig(_scope: ConfigScope, _patch: object): Promise<void> {
-    return notImplemented('updateConfig', '4.1');
+  async updateConfig(scope: ConfigScope, patch: object): Promise<void> {
+    (this.#o.config ?? notImplemented('updateConfig', '4.1')).update(scope, patch as Record<string, unknown>);
   }
   async mcpStatus(): Promise<McpServerStatus[]> {
     return notImplemented('mcpStatus', '6.4');

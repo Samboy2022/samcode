@@ -15,6 +15,7 @@ The message and hint are optional; if you leave them out, the catalogue's summar
 | `PROVIDER_UNKNOWN` | The model ref names a provider SamCode does not know. | Check the provider prefix in `provider/model-id`, or add a custom provider in your config. |
 | `AUTH_FAILED` | The provider rejected the credentials (missing, invalid or expired key/token). | Run `samcode auth login <provider>` or set the provider API key environment variable. |
 | `CONFIG_INVALID` | A config file failed validation; the last valid config is used. | Fix the reported file and line, or run `samcode config edit`. |
+| `CONFIG_LOCKED` | The setting is fixed by managed (organisation) settings and cannot be changed here. | Ask your administrator, or change another setting. |
 | `TOOL_INPUT_INVALID` | A tool was called with input that does not match its schema. | The model will be told what was wrong and can retry with corrected input. |
 | `FILE_STALE` | A file changed on disk after it was last read, so editing it could lose changes. | Read the file again, then retry the edit. |
 | `PERMISSION_DENIED` | A permission rule or the user denied this action. | Change the permission rules in settings, or approve the action when asked. |

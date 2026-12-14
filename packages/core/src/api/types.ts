@@ -214,7 +214,10 @@ export interface CommandInfo {
   description: string;
 }
 
-/** Placeholder until the config schema lands in Task 4.1. */
+/**
+ * The merged config of every layer ([S10] §1): `ConfigService.get()`, typed `SamCodeConfig`. Kept as
+ * a plain record here because api/types cannot import config/schema (import cycle).
+ */
 export type ResolvedConfig = Record<string, unknown>;
 
 /** The writable config layers ([S10] §1 layers 4–6). */

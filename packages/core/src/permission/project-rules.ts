@@ -5,8 +5,15 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { applyEdits, modify, type ParseError, parse, printParseErrorCode } from 'jsonc-parser';
+import { z } from 'zod';
 import { SamCodeError } from '../util/errors.js';
-import { type PermissionAction, type PermissionConfig, PermissionConfigSchema, type RuleLayer } from './rules.js';
+import {
+  layerRules,
+  type PermissionAction,
+  type PermissionConfig,
+  PermissionConfigSchema,
+  type RuleLayer,
+} from './rules.js';
 
 export const LOCAL_CONFIG = join('.samcode', 'config.local.jsonc');
 const IGNORE_LINE = '.samcode/config.local.jsonc';
@@ -58,7 +65,8 @@ const PROJECT_FILES: [RuleLayer['name'], string][] = [
 
 /**
  * The `permission` sections of the project's config files as engine layers. Only that key is read,
- * without `{env:…}`/`{file:…}` substitution (the full project config waits for ConfigService, Task 4.1).
+ * without `{env:…}`/`{file:…}` substitution. `ConfigService.ruleLayers()` (Task 4.1) is the main path;
+ * this stays for callers that only need the rules.
  * `restricted` (untrusted folder): rules may only be stricter and `mode` is ignored ([S16] §3).
  */
 export function loadProjectPermissionLayers(
@@ -90,7 +98,9 @@ export function loadProjectPermissionLayers(
 function readPermissionSection(file: string): PermissionConfig | undefined {
   const text = readFileSync(file, 'utf8');
   const errors: ParseError[] = [];
-  const doc = parse(text, errors, { allowTrailingComma: true }) as { permission?: unknown } | undefined;
+  const doc = parse(text, errors, { allowTrailingComma: true }) as
+    | { permission?: unknown; protectedBranches?: unknown }
+    | undefined;
   const first = errors[0];
   if (first !== undefined) {
     const line = text.slice(0, first.offset).split('\n').length;
@@ -98,8 +108,12 @@ function readPermissionSection(file: string): PermissionConfig | undefined {
       hint: 'Fix the JSONC syntax in that file.',
     });
   }
-  if (doc?.permission === undefined) return undefined;
-  const parsed = PermissionConfigSchema.safeParse(doc.permission);
+  if (doc?.permission === undefined && doc?.protectedBranches === undefined) return undefined;
+  const branches = z.array(z.string()).optional().safeParse(doc.protectedBranches);
+  if (!branches.success) {
+    throw new SamCodeError('CONFIG_INVALID', `${file}: protectedBranches: expected a list of branch names`);
+  }
+  const parsed = PermissionConfigSchema.safeParse(doc.permission ?? {});
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     throw new SamCodeError(
@@ -110,5 +124,8 @@ function readPermissionSection(file: string): PermissionConfig | undefined {
       },
     );
   }
-  return parsed.data;
+  return layerRules({
+    permission: parsed.data,
+    ...(branches.data ? { protectedBranches: branches.data } : {}),
+  });
 }

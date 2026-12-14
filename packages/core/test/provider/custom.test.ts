@@ -2,7 +2,7 @@ import { createServer, type IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { generateText } from 'ai';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { parseConfig } from '../../src/config/load.js';
+import { parseConfig } from '../../src/config/loader.js';
 import { configModelInfo, isPriceUnknown, resolveProviderConfig } from '../../src/provider/custom.js';
 import { ProviderRegistry } from '../../src/provider/registry.js';
 import { SamCodeError } from '../../src/util/errors.js';

@@ -25,14 +25,52 @@ export {
   type CheckpointStoreOptions,
   type RestoreResult,
 } from './checkpoint/store.js';
-export { type LoadedConfig, loadUserConfig, parseConfig } from './config/load.js';
 export {
+  configFileFor,
+  keyPath,
+  PROJECT_CONFIG_FILES,
+  parseCliValue,
+  SCHEMA_URL,
+  writeConfigEdits,
+} from './config/edit.js';
+export { configJsonSchema, configReferenceMarkdown } from './config/json-schema.js';
+export {
+  CONFIG_DEFAULTS,
+  CONFIG_LAYER_ORDER,
+  type ConfigLayerName,
+  envConfig,
+  managedConfigPath,
+} from './config/layers.js';
+export {
+  type LoadedConfig,
+  loadUserConfig,
+  parseConfig,
+  readConfigFile,
+  validateConfig,
+} from './config/loader.js';
+export {
+  changedKeys,
+  getPath,
+  leafPaths,
+  mergeConfig,
+  mergeLayers,
+  restrictProjectConfig,
+  UNTRUSTED_PROJECT_KEYS,
+} from './config/merge.js';
+export { type LegacyMigrationOptions, type LegacyMigrationResult, migrateLegacyConfig } from './config/migrate.js';
+export {
+  type AgentConfig,
   ConfigSchema,
+  HOOK_EVENTS,
+  KNOWN_CONFIG_KEYS,
+  type McpServerConfig,
   type ProviderConfig,
   type ProviderModelConfig,
   type ReasoningEffort,
   type SamCodeConfig,
+  type UiConfig,
 } from './config/schema.js';
+export { type ConfigLayer, ConfigService, type ConfigServiceOptions } from './config/service.js';
 export { type SubstituteContext, substitute } from './config/substitute.js';
 export { BUDGET_WARN_SHARE, BudgetGuard, type BudgetLimits, type BudgetStatus, budgetNote } from './cost/budget.js';
 export { type CurrencySetting, formatCost } from './cost/format.js';
@@ -67,6 +105,8 @@ export {
   builtinRules,
   LAYER_ORDER,
   type LayerName,
+  type LayerRules,
+  layerRules,
   type PermissionAction,
   type PermissionConfig,
   PermissionConfigSchema,

@@ -16,7 +16,6 @@ import {
   flagRules,
   InProcessCoreClient,
   isModelRef,
-  loadProjectPermissionLayers,
   type Message,
   type ModelRef,
   NO_USER_ANSWER,
@@ -26,7 +25,6 @@ import {
   SamCodeError,
   SessionManager,
   ToolRegistry,
-  TrustStore,
   type TurnResult,
   type Usage,
 } from '@samcode-code/core';
@@ -130,8 +128,11 @@ export async function runCommand(
   const maxSteps = positiveNumber('--max-steps', opts.maxSteps, true);
   const maxCost = positiveNumber('--max-cost', opts.maxCost, false);
 
-  const { paths, config, registry, catalog } = loadCliCore(ctx);
-  const model = (opts.model ?? config.model) as ModelRef | undefined;
+  // -m is config layer 2 ([S10] §1); trust decides how much of the project config applies.
+  const { paths, config, configService, trust, registry, catalog } = loadCliCore(ctx, {
+    ...(opts.model ? { flags: { model: opts.model as ModelRef } } : {}),
+  });
+  const model = config.model as ModelRef | undefined;
   if (model === undefined) {
     throw new SamCodeError('CONFIG_INVALID', 'No model is set.', {
       hint: 'Pass -m provider/model-id (e.g. -m anthropic/claude-sonnet-5-5) or set "model" in your config.',
@@ -145,11 +146,10 @@ export async function runCommand(
 
   // Folder trust ([S08] §3.5): headless runs never prompt; a folder nobody decided counts as untrusted,
   // so project permission rules can only be stricter and auto mode is refused.
-  const trust = new TrustStore(paths);
-  const trusted = trust.isTrusted(ctx.cwd);
-  const project = loadProjectPermissionLayers(ctx.cwd, { restricted: !trusted });
-  // [S08] §3.4: SAMCODE_PERMISSION_MODE, then permission.mode (project local > project > user).
-  const configMode = project.mode ?? config.permission?.mode;
+  const trusted = configService.trusted;
+  // [S08] §3.4: SAMCODE_PERMISSION_MODE, then permission.mode from the merged config (an untrusted
+  // project's mode is not part of it).
+  const configMode = config.permission?.mode;
   const { mode: permissionMode } = resolvePermissionMode({
     env: ctx.env,
     ...(configMode ? { config: configMode } : {}),
@@ -188,8 +188,7 @@ export async function runCommand(
       configDir: paths.config,
       layers: [
         { name: 'builtin', rules: builtinRules() },
-        ...(config.permission ? [{ name: 'user' as const, rules: config.permission }] : []),
-        ...project.layers,
+        ...configService.ruleLayers(),
         ...(Object.keys(flags).length ? [{ name: 'flags' as const, rules: flags, source: '--allow/--deny' }] : []),
       ],
     }),

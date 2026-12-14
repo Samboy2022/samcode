@@ -1,4 +1,12 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig } from 'vitest/config';
+
+// Tests that fall back to process.env (e.g. the CLI's default context) must never read or write the
+// real ~/.config/samcode, data folder or the prototype's ~/.samcode (D7 migration).
+const isolated = mkdtempSync(join(tmpdir(), 'samcode-vitest-'));
+const env = { SAMCODE_CONFIG_DIR: join(isolated, 'config'), SAMCODE_DATA_DIR: join(isolated, 'data') };
 
 const packages = ['core', 'tui', 'cli', 'sdk', 'plugin', 'models'] as const;
 
@@ -12,6 +20,7 @@ export default defineConfig({
         root: `packages/${name}`,
         include: ['test/**/*.test.{ts,tsx}'],
         environment: 'node',
+        env,
       },
     })),
     coverage: {

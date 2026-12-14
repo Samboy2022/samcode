@@ -233,7 +233,7 @@ Update this table whenever a task changes state (R10).
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
 | 2 — Providers & core loop | M1 | 10 | 6 | 🟨 | 2026-12-14 | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 12 | 🟨 (macOS done; 3-OS runs + CODEOWNERS approvals open, D16) | 2026-12-14 | |
-| 4 — TUI, themes & settings | M3 | 12 | 0 | ⬜ | | |
+| 4 — TUI, themes & settings | M3 | 12 | 1 | 🟨 | 2026-12-14 | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
 | 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
 | 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
@@ -845,20 +845,20 @@ Update this table whenever a task changes state (R10).
 **Meta:** P0 · 5 pts · Depends on 1.2 · FRs FR-8.4 (backend), FR-4.1 (layers) · Decision D7
 📚 **Specs:** [S04] S7.3 · [S10] §1 (layers, merge), §2 (full schema), §3 (env vars), §6 (managed) · [SAG] rule 4
 ♻️ **Prototype:** replaces `initialModel()` / `saveModel()` / `~/.samcode/config.json` in `src/config.ts`.
-- [ ] `config/schema.ts`: Zod for **every** key in [S10] §2 (merge in the `provider` piece from Task 2.3)
-- [ ] `config/loader.ts`: JSONC (comments + trailing commas) via `jsonc-parser`; errors with file + line + message
-- [ ] Layers in order: managed → CLI flags → env (`SAMCODE_*`) → project local → project (`.samcode/config.jsonc`, `samcode.jsonc`) → user → defaults
-- [ ] `config/merge.ts`: deep merge objects; arrays replace except `instructions`, `plugins`, `mcp` (merged by key)
-- [ ] Restricted merge for untrusted folders (only non-security keys from project layer) — uses Task 3.8
-- [ ] `config/watch.ts`: file watcher → re-validate → `config.changed`; invalid → keep last valid
-- [ ] `scripts/gen-schema.ts` → `schema/config.json`; `bun run gen:schema`
-- [ ] Migration: read old `~/.samcode/config.json`, convert `model:OpenRouter` → `"model": "openrouter/<id>"`, write user config, rename old file `.bak` (D7)
-- [ ] `samcode config get|set|edit|path [--scope user|project|local]`
-- [ ] AC tests 1–3 from [S04] S7.3 + migration test
+- [x] `config/schema.ts`: Zod for **every** key in [S10] §2 (merge in the `provider` piece from Task 2.3) — 2026-12-14 · claude-code
+- [x] `config/loader.ts`: JSONC (comments + trailing commas) via `jsonc-parser`; errors with file + line + message — 2026-12-14 · claude-code
+- [x] Layers in order: managed → CLI flags → env (`SAMCODE_*`) → project local → project (`.samcode/config.jsonc`, `samcode.jsonc`) → user → defaults — 2026-12-14 · claude-code
+- [x] `config/merge.ts`: deep merge objects; arrays replace except `instructions`, `plugins`, `mcp` (merged by key) — 2026-12-14 · claude-code
+- [x] Restricted merge for untrusted folders (only non-security keys from project layer) — uses Task 3.8 — 2026-12-14 · claude-code
+- [x] `config/watch.ts`: file watcher → re-validate → `config.changed`; invalid → keep last valid — 2026-12-14 · claude-code
+- [x] `scripts/gen-schema.ts` → `schema/config.json`; `bun run gen:schema` — 2026-12-14 · claude-code
+- [x] Migration: read old `~/.samcode/config.json`, convert `model:OpenRouter` → `"model": "openrouter/<id>"`, write user config, rename old file `.bak` (D7) — 2026-12-14 · claude-code
+- [x] `samcode config get|set|edit|path [--scope user|project|local]` — 2026-12-14 · claude-code
+- [x] AC tests 1–3 from [S04] S7.3 + migration test — 2026-12-14 · claude-code
 
 **Task DoD**
-- [ ] AC tests pass · docs "Configuration reference" generated from schema · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · docs "Configuration reference" generated from schema · changeset — 2026-12-14 · claude-code
+- [x] Tracker + Progress log updated — 2026-12-14 · claude-code
 
 ### Task 4.2 — S6.1 App shell, static/live regions and CoreClient
 **Meta:** P0 · 8 pts · Depends on Phase 3, 4.1 · FRs FR-1.1, FR-1.2, FR-7.1, NFR-1
@@ -1581,6 +1581,7 @@ Add a row whenever a spec is unclear, two specs conflict, or you deviate from th
 | D31 | 2026-12-14 | todo and ask_user (Task 3.10) | (a) Permission key: both use `read` (values `todo`, `ask_user`), like `bash_output` (D25): they only touch session state and [S10] §4 has no key for them; they are allowed by default. (b) `RequestBroker<A>` is shared by permission asks and questions; error code `PERMISSION_REQUEST_NOT_FOUND` (Task 3.6, unreleased) renamed `REQUEST_NOT_FOUND`. (c) Questions use the same per-session queue as permission asks (one dialog at a time); the turn stays `tool_running` ([S05] §7.1 has no question state). `ask_user` is not read-only, so it never runs beside other calls. (d) `ToolContext.ask` returns `string | string[]` (multiple choice). Headless: the tool returns `NO_USER_ANSWER` and no event is emitted. Interrupt drops the question (`REQUEST_NOT_FOUND` if answered late). (e) Todos are not saved in the session file (in memory, like before); resume restores them later if needed (Task 5.7). Duplicate ids are rejected; "exactly one in_progress" is a prompt rule ([S04] S4.6 AC1), added to the temporary system prompt. (f) Eval comparison for the new descriptions and prompt lines is pending until Phase 8. | claude-code | Task 3.10 |
 | D32 | 2026-12-14 | Repetition detector and budgets (Task 3.11) | (a) "Fails" counts `failed` and `denied` results (a model retrying a denied command is also stuck); invalid input counts ([S07] §1.2). Calls are keyed by tool + input with object keys sorted. (b) The 80 % heuristic: step ≥ ceil(0.8 × maxSteps), no completed edit-tool or bash call in the turn, and the last 3 steps brought no call not seen before in the turn. (c) Stuck → a system note with the exact [S07] §1.3 text, turn ends `done` with `limit: 'repetition'` (the user replies to continue); `run` maps it to exit 2 in Task 3.12. (d) Budgets are checked before every model call (so a new turn over the daily limit makes no call), using the session's totals and the day's usage file (all sessions). A warning is a system note given once per session / per day; at 100 % the turn ends `budget_exceeded` (`limit: 'budget'`, `run` exit 3, `exitReason: 'budget'`). Raising the limit inline is TUI work (Phase 4). `--max-cost` keeps its own per-run check. | claude-code | Task 3.11 |
 | D33 | 2026-12-14 | Complete `samcode run` (Task 3.12) | (a) `--allow`/`--deny` take `tool` or `tool(pattern)` (pattern may contain parentheses; empty = `*`), are repeatable, and form the `flags` layer ([S10] §1 layer 2, above project and user, below managed); `--deny` wins on the same pattern; hard denies still apply. Unknown tool keys are `CONFIG_INVALID`. Nothing is saved. (b) Exit 2 ([S14] §1): `needs_input` when the turn stopped as stuck (repetition) or `ask_user` returned the no-user text; otherwise `permission_denied` when any call in the turn was denied, for any reason (CI cannot tell whether the model worked around it). Error, interrupt and limits (3) take precedence. (c) `exitReason` values: done, error, permission_denied, needs_input, max_steps, max_cost, budget, interrupted. (d) A text-mode run prints a one-line hint for exit 2 on stderr. | claude-code | Task 3.12 |
+| D34 | 2026-12-14 | ConfigService (Task 4.1) | (a) `protectedBranches` is the top-level key of [S10] §2. Inside `permission` it is refused (Task 3.5 had put it there); engine layers get it through `layerRules()`. The 3.8 loader also reads the top-level key. (b) Untrusted folders: project layers (`project` and `projectLocal`) keep an allow-list of keys (model, smallModel, fallbackModels, reasoning, disabledProviders, agent, maxSteps, instructions, compaction, edit, ignore, theme, ui, keybinds, language, currency); everything else ([S16] §3 plus provider, budget, telemetry, sessions, sandbox, autoupdate/channel, cloud) is dropped with a warning. Project `permission` still reaches the engine as stricter-only layers. A new key stays out until someone decides it is safe. (c) Invalid files: headless commands are `strict` (first error, exit 1); otherwise the file keeps its last valid content (empty at startup), is listed in `errors` and published as an `error` event. Schema errors now carry the line (`file:line: key: message`). (d) `SAMCODE_CONFIG` and `--config` files sit in layer 3 below the `SAMCODE_*` variables; their `permission` becomes a `flags`-named engine layer. Root `--config` stays a placeholder until the TUI (Task 4.2). (e) Managed keys are locked: `set` refuses them with a new code `CONFIG_LOCKED`. (f) D7 migration: the prototype choice is kept (OpenRouter when `OPENROUTER_API_KEY` is set, else Anthropic); an existing `model` wins; a broken new config postpones it. It runs only into the real user config: with `SAMCODE_CONFIG_DIR`/`SAMCODE_DATA_DIR` set, it runs only if a home is passed (tests, `bun run dev`). Unit tests now run with temp config/data folders (`vitest.config.ts`) after a test reached the real home (restored). (g) `config get` masks `apiKey` and every `headers`/`env` value; `config get` without `--scope` shows the merged value, `set`/`edit` default to user. | claude-code | Task 4.1 |
 
 ## Progress log
 
@@ -1626,6 +1627,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 3.10 | claude-code | `todo_write`/`todo_read` (`todo.updated`), `ask_user` (`question.asked`, `CoreAPI.answerQuestion`, headless text, queue shared with permission asks, interrupt), `RequestBroker`. 883 tests + 3 E2E (macOS) | eval pending (Phase 8); `lsp_diagnostics` → Task 9.3 |
 | 2026-12-14 | 3.11 | claude-code | `RepetitionDetector` (3 failures / 4 identical / 80 % heuristic, [S07] §1.3 message), `BudgetGuard` (session + daily, warn 80 %, `budget_exceeded`), runner + `run` wired (exit 3). 893 tests + 3 E2E (macOS) | inline budget raise → Phase 4 |
 | 2026-12-14 | 3.12 + gate | claude-code | `--allow`/`--deny` flags layer, exit 2 (`permission_denied`/`needs_input`), headless docs page; permission gate test (fake tool, fail closed); core coverage 96.1 %. 903 tests + 3 E2E (macOS). Phase 3: 12/12 tasks implemented | Gate items open: 3-OS suite + hard-deny on 3 OSes (D16), CODEOWNERS approvals (3.4, 3.5, 3.8), evals (3.10) |
+| 2026-12-14 | 4.1 | claude-code | `ConfigService` (7 layers, merge rules, untrusted allow-list, last-valid + `config.changed`, watch, scoped JSONC writes, managed lock), full [S10] §2 schema, `gen:schema` → `schema/config.json` + docs/user/configuration.md (sync test), D7 migration, `samcode config get|set|edit|path`, `run` on `ruleLayers()`. 933 tests + 3 E2E (macOS) | D34 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

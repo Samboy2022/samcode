@@ -76,7 +76,7 @@ describe('samcode models (Task 2.5)', () => {
     writeFileSync(join(home.configDir, 'config.jsonc'), '{ "model": 3 }');
     const r = await runCli(home.ctx, 'models');
     expect(r.code).toBe(1);
-    expect(r.err).toMatch(/^error: .*config\.jsonc: model: /);
+    expect(r.err).toMatch(/^error: .*config\.jsonc:1: model: /);
   });
 
   it('formats free, chat-only, unknown-price and deprecated models', () => {

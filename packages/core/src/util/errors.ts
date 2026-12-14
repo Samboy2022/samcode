@@ -24,6 +24,10 @@ export const ERROR_CODES = {
     summary: 'A config file failed validation; the last valid config is used.',
     hint: 'Fix the reported file and line, or run `samcode config edit`.',
   },
+  CONFIG_LOCKED: {
+    summary: 'The setting is fixed by managed (organisation) settings and cannot be changed here.',
+    hint: 'Ask your administrator, or change another setting.',
+  },
   TOOL_INPUT_INVALID: {
     summary: 'A tool was called with input that does not match its schema.',
     hint: 'The model will be told what was wrong and can retry with corrected input.',

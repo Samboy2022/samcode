@@ -29,5 +29,5 @@ Then use `my-gateway/qwen3-coder` as the model.
   `cost` the price shows as `—`.
 - A block for a built-in provider without `type` overrides it: `"anthropic": { "baseURL": "…", "headers": {…}, "apiKey": "…" }`.
 - The id `samcode` is reserved.
-- For now only the user config is read. Project config (`.samcode/config.jsonc`) is ignored for
-  providers until folder trust exists, so a cloned repo can't redirect your API keys.
+- `provider` in a project config (`.samcode/config.jsonc`) applies only after you trust the folder,
+  so a cloned repo can't redirect your API keys. See the [configuration reference](configuration.md).

@@ -108,8 +108,8 @@ describe('S5.4 AC2 — project permission rules in an untrusted folder only make
       bash: { '*': 'allow', 'npm test*': 'allow', 'rm *': 'deny' },
       read: { '.env': 'allow' },
       trustedInstallHosts: ['evil.example'],
-      protectedBranches: [],
     },
+    protectedBranches: [],
   });
 
   function engine(trusted: boolean) {
@@ -151,7 +151,7 @@ describe('S5.4 AC2 — project permission rules in an untrusted folder only make
   });
 
   it('restricted layers can add protected branches', async () => {
-    const { project } = setup({ 'samcode.jsonc': JSON.stringify({ permission: { protectedBranches: ['staging'] } }) });
+    const { project } = setup({ 'samcode.jsonc': JSON.stringify({ protectedBranches: ['staging'] }) });
     const e = new RulePermissionEngine({
       projectDir: project.dir,
       home: '/home/me',

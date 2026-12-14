@@ -107,7 +107,6 @@ describe('stubs and default action', () => {
   it.each([
     [['serve'], 'serve', '7.1'],
     [['mcp', 'add', 'fs', '--', 'npx', 'server'], 'mcp add', '6.4'],
-    [['config', 'path'], 'config path', '4.1'],
     [['sessions', 'list'], 'sessions list', '5.7'],
     [['doctor'], 'doctor', '8.5'],
     [['upgrade'], 'upgrade', '8.4'],

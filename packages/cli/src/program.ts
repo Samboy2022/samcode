@@ -6,6 +6,7 @@
 import { SamCodeError } from '@samcode-code/core';
 import { Command, CommanderError, Option } from 'commander';
 import { authList, authLogin, authLogout } from './commands/auth.js';
+import { type ConfigCommandOptions, configEdit, configGet, configPath, configSet } from './commands/config.js';
 import { modelsCommand } from './commands/models.js';
 import { type RunOptions, runCommand } from './commands/run.js';
 import { type CliContext, defaultContext } from './core.js';
@@ -66,7 +67,7 @@ const ROOT_OPTION_TASKS: [Exclude<keyof RootOptions, 'prompt'>, string, string][
   ['agent', '--agent', '6.1'],
   ['yolo', '--yolo', '4.2'],
   ['plan', '--plan', '6.1'],
-  ['config', '--config', '4.1'],
+  ['config', '--config', '4.2'],
   ['attach', '--attach', '7.1'],
   ['plain', '--plain', '4.2'],
 ];
@@ -173,31 +174,37 @@ export function buildProgram(io: CliIO, hooks: ProgramHooks): Command {
   mcp.command('auth').description('authenticate an MCP server').argument('<name>').action(stub('mcp auth', '6.4'));
 
   const config = program.command('config').description('read and edit configuration');
-  const scope = () =>
-    new Option('--scope <scope>', 'config layer').choices(['user', 'project', 'local']).default('user');
+  const scope = (what: string) =>
+    new Option('--scope <scope>', `config file: user, project or local (${what})`).choices([
+      'user',
+      'project',
+      'local',
+    ]);
   config
     .command('get')
-    .argument('[key]')
+    .argument('[key]', 'dotted key, e.g. ui.diffStyle (all keys if left out)')
     .description('print a config value')
-    .addOption(scope())
-    .action(stub('config get', '4.1'));
+    .addOption(scope('default: the merged config'))
+    .action((key: string | undefined, opts: ConfigCommandOptions) => exitWith(configGet(key, opts, context(), io)));
   config
     .command('set')
-    .argument('<key>')
-    .argument('<value>')
+    .argument('<key>', 'dotted key, e.g. ui.diffStyle')
+    .argument('<value>', 'JSON value or plain string')
     .description('set a config value')
-    .addOption(scope())
-    .action(stub('config set', '4.1'));
+    .addOption(scope('default: user'))
+    .action((key: string, value: string, opts: ConfigCommandOptions) =>
+      exitWith(configSet(key, value, opts, context(), io)),
+    );
   config
     .command('edit')
     .description('open the config file in $EDITOR')
-    .addOption(scope())
-    .action(stub('config edit', '4.1'));
+    .addOption(scope('default: user'))
+    .action((opts: ConfigCommandOptions) => exitWith(configEdit(opts, context(), io)));
   config
     .command('path')
-    .description('print the config file path')
-    .addOption(scope())
-    .action(stub('config path', '4.1'));
+    .description('print the config file path (every config file if no --scope)')
+    .addOption(scope('default: every file'))
+    .action((opts: ConfigCommandOptions) => exitWith(configPath(opts, context(), io)));
 
   const sessions = program.command('sessions').description('manage saved sessions');
   sessions.command('list').description('list sessions').action(stub('sessions list', '5.7'));

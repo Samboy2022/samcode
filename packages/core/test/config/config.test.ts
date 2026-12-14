@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadUserConfig, parseConfig } from '../../src/config/load.js';
+import { loadUserConfig, parseConfig } from '../../src/config/loader.js';
 import { substitute } from '../../src/config/substitute.js';
 import { SamCodeError } from '../../src/util/errors.js';
 
@@ -64,8 +64,8 @@ describe('parseConfig', () => {
 
   it('schema error → CONFIG_INVALID with the key path', () => {
     const err = thrown(() => parseConfig('{"provider": {"gw": {"type": "openai-compatible"}}}', '/x/c.jsonc'));
-    expect(err.message).toBe('/x/c.jsonc: provider.gw.baseURL: an openai-compatible provider needs a baseURL');
-    expect(thrown(() => parseConfig('{"model": "nope"}', '/x/c.jsonc')).message).toMatch(/^\/x\/c\.jsonc: model: /);
+    expect(err.message).toBe('/x/c.jsonc:1: provider.gw.baseURL: an openai-compatible provider needs a baseURL');
+    expect(thrown(() => parseConfig('{"model": "nope"}', '/x/c.jsonc')).message).toMatch(/^\/x\/c\.jsonc:1: model: /);
   });
 
   it('loadUserConfig: missing file is an empty config; config.jsonc is read', () => {
