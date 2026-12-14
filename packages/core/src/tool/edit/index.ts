@@ -1,14 +1,10 @@
 /** `edit` ([S08] §2.1): stale-read check, exact match then fallback matchers, atomic write, unified diff. */
 import { z } from 'zod';
-import { isBinary } from '../read/formats.js';
-import { atomicWrite, loadForEdit, recordWritten } from '../shared/file-state.js';
-import { displayPath, resolvePath } from '../shared/paths.js';
+import { atomicWrite, recordWritten } from '../shared/file-state.js';
 import { defineTool, type ToolResult } from '../types.js';
-import { applyEdit, matcherNote } from './apply.js';
+import { matcherNote } from './apply.js';
 import { diffSummary, unifiedDiff } from './diff.js';
-import { decode, encode } from './text.js';
-
-export const BINARY_EDIT_ERROR = 'is a binary file; it cannot be edited as text.';
+import { planEdits } from './plan.js';
 
 /** Shared by `edit` and `multi_edit` renderers. */
 export function editRender(path: string, r?: ToolResult) {
@@ -41,22 +37,19 @@ export const editTool = defineTool({
   permissionKey: (i) => ({ tool: 'edit', value: i.path }),
   affectedPaths: (i) => [i.path],
   render: (i, r) => editRender(i.path, r),
+  async preview(i, ctx) {
+    const plan = await planEdits(i.path, [i], ctx);
+    return plan.ok ? unifiedDiff(plan.shown, plan.before, plan.after).diff : undefined;
+  },
   async execute(i, ctx) {
-    const abs = resolvePath(ctx.cwd, i.path);
-    const shown = displayPath(ctx.cwd, abs);
-    const loaded = await loadForEdit(ctx, abs, shown);
-    if (!loaded.ok) return { output: loaded.error, isError: true };
-    if (isBinary(loaded.bytes)) return { output: `${shown} ${BINARY_EDIT_ERROR}`, isError: true };
-    const file = decode(loaded.bytes);
-    const res = applyEdit(file.text, file.eol, i, shown);
-    if (!res.ok) return { output: res.error, isError: true };
-    const bytes = encode(res.text, file.bom);
-    await atomicWrite(abs, bytes, loaded.mode);
-    await recordWritten(ctx, abs, bytes);
-    const d = unifiedDiff(shown, file.text, res.text);
-    const n = res.replacements === 1 ? '' : ` (${res.replacements} replacements)`;
+    const plan = await planEdits(i.path, [i], ctx);
+    if (!plan.ok) return { output: plan.error, isError: true };
+    await atomicWrite(plan.abs, plan.bytes, plan.mode);
+    await recordWritten(ctx, plan.abs, plan.bytes);
+    const d = unifiedDiff(plan.shown, plan.before, plan.after);
+    const n = plan.replacements === 1 ? '' : ` (${plan.replacements} replacements)`;
     return {
-      output: `Edited ${shown}: ${diffSummary(d)} lines${n}${matcherNote(res.matcher)}.`,
+      output: `Edited ${plan.shown}: ${diffSummary(d)} lines${n}${matcherNote(plan.matchers[0] ?? 'exact')}.`,
       meta: { diff: d.diff, added: d.added, removed: d.removed },
     };
   },

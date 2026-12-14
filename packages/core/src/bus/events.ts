@@ -61,7 +61,22 @@ export interface SamCodeEventDataMap {
   'message.part.delta': { messageId: string; index: number; kind: 'text' | 'reasoning'; text: string };
   'message.completed': { message: Message };
   'tool.requested': { messageId: string; part: ToolCallPart };
-  'permission.asked': { requestId: string; callId: string; tool: string; input: unknown; suggestedPattern?: string };
+  'permission.asked': {
+    requestId: string;
+    callId: string;
+    tool: string;
+    input: unknown;
+    /** What rules matched against, e.g. `{ tool: 'bash', value: 'npm test' }`. */
+    subject?: { tool: string; value: string };
+    /** Rule key a "session"/"project" answer is stored under. */
+    ruleKey?: string;
+    suggestedPattern?: string;
+    /** Diff (edits), command (bash), domain (web_fetch)… */
+    preview?: string;
+    risk?: 'high';
+    /** Why it is high-risk (or other context for the dialog). */
+    reason?: string;
+  };
   'permission.answered': { requestId: string; callId: string; answer: PermissionAnswer };
   'tool.started': { messageId: string; callId: string };
   /** Streaming output (e.g. bash stdout/stderr). */

@@ -41,6 +41,8 @@ export interface DispatchContext {
     input: unknown;
     suggestedPattern?: string;
   }) => Promise<PermissionAnswer>;
+  /** Drop a pending ask whose turn was interrupted (the broker's `cancel`). */
+  cancelAsk?: (requestId: string) => void;
   askUser?: (q: Question) => Promise<string>;
   truncateDir?: string;
   now?: () => Date;
@@ -61,56 +63,103 @@ function finish(ctx: DispatchContext, p: Prepared, patch: Partial<ToolCallPart>)
 }
 
 /** One permission check, with the ask flow. false ⇒ the call was finished as denied. */
+/** Asks of one session are shown one at a time, in order ([S04] S5.2 AC3). */
+const askQueues = new WeakMap<Session, Promise<unknown>>();
+
+function inAskQueue<T>(session: Session, fn: () => Promise<T>): Promise<T> {
+  const previous = askQueues.get(session) ?? Promise.resolve();
+  const run = previous.then(fn, fn);
+  askQueues.set(
+    session,
+    run.catch(() => undefined),
+  );
+  return run;
+}
+
+/** One permission check, with the ask flow. false ⇒ the call was finished (denied or cancelled). */
 async function authorize(
   ctx: DispatchContext,
   p: Prepared,
-  toolName: string,
+  tool: ToolDef,
   subject: PermissionSubject,
   input: unknown,
 ): Promise<boolean> {
-  const decision = await ctx.permissions.check({
-    tool: toolName,
-    subject,
-    input,
-    sessionId: ctx.session.id,
-    cwd: shellCwd(ctx.session, ctx.cwd),
-  });
-  if (decision.decision === 'deny') {
-    finish(ctx, p, { state: 'denied', output: decision.reason });
+  const check = () =>
+    ctx.permissions.check({
+      tool: tool.name,
+      subject,
+      input,
+      sessionId: ctx.session.id,
+      cwd: shellCwd(ctx.session, ctx.cwd),
+    });
+  const first = await check();
+  if (first.decision === 'deny') {
+    finish(ctx, p, { state: 'denied', output: first.reason });
     return false;
   }
-  if (decision.decision === 'ask') {
+  if (first.decision === 'allow') return true;
+
+  return inAskQueue(ctx.session, async () => {
+    if (ctx.signal.aborted) {
+      finish(ctx, p, { state: 'cancelled', output: 'Cancelled by the user.' });
+      return false;
+    }
+    // An answer to an earlier ask ("allow for session") may cover this call now.
+    const decision = await check();
+    if (decision.decision === 'allow') return true;
+    if (decision.decision === 'deny') {
+      finish(ctx, p, { state: 'denied', output: decision.reason });
+      return false;
+    }
     const requestId = newId('req');
+    const preview =
+      (await tool.preview?.(input, { cwd: ctx.cwd, session: ctx.session }).catch(() => undefined)) ?? subject.value;
     const asked = {
       requestId,
       callId: p.call.callId,
-      tool: toolName,
+      tool: tool.name,
       input,
+      subject,
+      ...(decision.ruleKey ? { ruleKey: decision.ruleKey } : {}),
       ...(decision.suggestedPattern ? { suggestedPattern: decision.suggestedPattern } : {}),
+      ...(decision.risk ? { risk: decision.risk } : {}),
+      ...(decision.reason ? { reason: decision.reason } : {}),
+      ...(preview ? { preview } : {}),
     };
     ctx.onAsk?.();
     p.part.state = 'asking';
     ctx.session.setPart(ctx.messageId, p.call.index, structuredClone(p.part), { persist: false });
     ctx.bus?.emit('permission.asked', asked, { sessionId: ctx.session.id });
+    const answered = (answer: PermissionAnswer) =>
+      ctx.bus?.emit('permission.answered', { requestId, callId: p.call.callId, answer }, { sessionId: ctx.session.id });
     if (ctx.askPermission === undefined) {
       // Headless with --permission-default deny ([S08] §3.2): nobody can answer.
-      ctx.bus?.emit(
-        'permission.answered',
-        { requestId, callId: p.call.callId, answer: { answer: 'deny' } },
-        { sessionId: ctx.session.id },
-      );
+      answered({ answer: 'deny' });
       finish(ctx, p, { state: 'denied', output: NO_USER_DENIAL });
       return false;
     }
-    const answer: PermissionAnswer = await ctx.askPermission(asked);
-    ctx.bus?.emit('permission.answered', { requestId, callId: p.call.callId, answer }, { sessionId: ctx.session.id });
+    const aborted = new Promise<undefined>((resolve) => {
+      if (ctx.signal.aborted) resolve(undefined);
+      ctx.signal.addEventListener('abort', () => resolve(undefined), { once: true });
+    });
+    const answer = await Promise.race([ctx.askPermission(asked), aborted]);
+    if (answer === undefined) {
+      ctx.cancelAsk?.(requestId);
+      finish(ctx, p, { state: 'cancelled', output: 'Cancelled by the user.' });
+      return false;
+    }
+    answered(answer);
     if (answer.answer === 'deny') {
       const why = answer.feedback ? `Denied by user: ${answer.feedback}` : 'Denied by user.';
       finish(ctx, p, { state: 'denied', output: why });
       return false;
     }
-  }
-  return true;
+    if (answer.answer === 'session' || answer.answer === 'project') {
+      const pattern = answer.pattern ?? decision.suggestedPattern ?? subject.value;
+      ctx.permissions.remember?.(ctx.session.id, answer, { ruleKey: decision.ruleKey ?? subject.tool, pattern });
+    }
+    return true;
+  });
 }
 
 /** Validate input and resolve permission. Returns the calls allowed to run. */
@@ -145,7 +194,7 @@ async function prepare(ctx: DispatchContext, call: DispatchCall): Promise<Prepar
     return undefined;
   }
   // The engine expands the subject (bash splitting, paths outside the project, [S08] §2.1 step 1).
-  if (!(await authorize(ctx, p, tool.name, tool.permissionKey(parsed.data), parsed.data))) return undefined;
+  if (!(await authorize(ctx, p, tool, tool.permissionKey(parsed.data), parsed.data))) return undefined;
   p.part.state = 'allowed';
   return { ...p, tool, input: parsed.data };
 }

@@ -32,16 +32,30 @@ describe.skipIf(process.platform === 'win32')('RulePermissionEngine details', ()
 
   it('asks carry a suggested pattern and, for risky commands, risk: high with the reason', async () => {
     const e = engineFor({});
-    expect(await check(e, 'bash', 'npm test -- --watch')).toEqual({ decision: 'ask', suggestedPattern: 'npm test*' });
-    expect(await check(e, 'edit', 'src/deep/a.ts')).toEqual({ decision: 'ask', suggestedPattern: 'src/deep/**' });
-    expect(await check(e, 'edit', 'README.md')).toEqual({ decision: 'ask', suggestedPattern: 'README.md' });
+    expect(await check(e, 'bash', 'npm test -- --watch')).toEqual({
+      decision: 'ask',
+      suggestedPattern: 'npm test*',
+      ruleKey: 'bash',
+    });
+    expect(await check(e, 'edit', 'src/deep/a.ts')).toEqual({
+      decision: 'ask',
+      suggestedPattern: 'src/deep/**',
+      ruleKey: 'edit',
+    });
+    expect(await check(e, 'edit', 'README.md')).toEqual({
+      decision: 'ask',
+      suggestedPattern: 'README.md',
+      ruleKey: 'edit',
+    });
     expect(await check(e, 'web_fetch', 'docs.example.com')).toEqual({
       decision: 'ask',
       suggestedPattern: 'docs.example.com',
+      ruleKey: 'web_fetch',
     });
     expect(await check(e, 'bash', 'cat .env')).toEqual({
       decision: 'ask',
       suggestedPattern: 'cat .env',
+      ruleKey: 'bash',
       risk: 'high',
       reason: 'reads the secret file .env',
     });

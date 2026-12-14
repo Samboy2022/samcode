@@ -9,6 +9,7 @@
 import type { AgentRunner, TurnResult } from '../agent/runner.js';
 import { EventBus } from '../bus/bus.js';
 import type { EventFilter, SamCodeEvent, Unsubscribe } from '../bus/events.js';
+import type { PermissionBroker } from '../permission/broker.js';
 import type { ModelCatalog } from '../provider/catalog.js';
 import type { ProviderRegistry } from '../provider/registry.js';
 import type { SessionManager } from '../session/manager.js';
@@ -69,6 +70,8 @@ export interface InProcessCoreClientOptions {
   runner?: AgentRunner;
   /** Model for new sessions that don't name one. */
   defaultModel?: ModelRef;
+  /** Pending permission asks (Task 3.6); pass its `ask`/`cancel` to the runner too. */
+  permissionBroker?: PermissionBroker;
 }
 
 function notImplemented(method: string, task: string): never {
@@ -146,8 +149,10 @@ export class InProcessCoreClient implements CoreAPI {
   async waitForTurn(sessionId: string): Promise<TurnResult | undefined> {
     return this.#turns.get(sessionId)?.done;
   }
-  async answerPermission(_requestId: string, _answer: PermissionAnswer): Promise<void> {
-    return notImplemented('answerPermission', '3.6');
+  /** Answers a `permission.asked` event ([S08] §3.2). Unknown or already answered ids throw. */
+  async answerPermission(requestId: string, answer: PermissionAnswer): Promise<void> {
+    const broker = this.#o.permissionBroker ?? notImplemented('answerPermission', '3.6');
+    broker.answer(requestId, answer);
   }
   async answerQuestion(_requestId: string, _answer: string | string[]): Promise<void> {
     return notImplemented('answerQuestion', '3.10');

@@ -14,7 +14,11 @@ export const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).
 export type Loaded = { ok: true; bytes: Buffer; mode: number } | { ok: false; error: string; missing?: boolean };
 
 /** Read an existing file for editing; fails if it is missing, a folder, or not read at this version. */
-export async function loadForEdit(ctx: ToolContext, abs: string, shown: string): Promise<Loaded> {
+export async function loadForEdit(
+  ctx: Pick<ToolContext, 'session'> & { signal?: AbortSignal },
+  abs: string,
+  shown: string,
+): Promise<Loaded> {
   let info: Awaited<ReturnType<typeof stat>>;
   try {
     info = await stat(abs);
@@ -22,7 +26,7 @@ export async function loadForEdit(ctx: ToolContext, abs: string, shown: string):
     return { ok: false, missing: true, error: `File not found: ${shown}. Use the write tool to create a new file.` };
   }
   if (info.isDirectory()) return { ok: false, error: `${shown} is a folder, not a file.` };
-  const bytes = await readFile(abs, { signal: ctx.signal });
+  const bytes = await readFile(abs, ctx.signal ? { signal: ctx.signal } : {});
   const snap = ctx.session.readSnapshot(abs);
   if (snap === undefined || snap.hash !== sha256(bytes)) return { ok: false, error: STALE_READ_ERROR };
   return { ok: true, bytes, mode: Number(info.mode) & 0o7777 };

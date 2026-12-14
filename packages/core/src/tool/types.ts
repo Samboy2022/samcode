@@ -46,6 +46,8 @@ export interface ToolDef<I extends z.ZodType = any> {
   permissionKey(input: z.infer<I>): PermissionSubject;
   affectedPaths?(input: z.infer<I>): string[];
   execute(input: z.infer<I>, ctx: ToolContext): Promise<ToolResult>;
+  /** What the permission dialog shows ([S08] §3.2), e.g. the diff an edit would make. No side effects. */
+  preview?(input: z.infer<I>, ctx: Pick<ToolContext, 'cwd' | 'session'>): Promise<string | undefined>;
   /** Renderer metadata for the TUI ([S05] §4): the key argument and a one-line summary. */
   render?(input: z.infer<I>, result?: ToolResult): ToolRenderInfo;
 }

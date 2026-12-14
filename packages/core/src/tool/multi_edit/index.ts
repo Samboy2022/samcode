@@ -1,12 +1,10 @@
 /** `multi_edit` ([S08] §2): several edits to one file, applied in order in memory; all or nothing. */
 import { z } from 'zod';
-import { applyEdit, type Matcher, matcherNote } from '../edit/apply.js';
+import { matcherNote } from '../edit/apply.js';
 import { diffSummary, unifiedDiff } from '../edit/diff.js';
-import { BINARY_EDIT_ERROR, editRender } from '../edit/index.js';
-import { decode, encode } from '../edit/text.js';
-import { isBinary } from '../read/formats.js';
-import { atomicWrite, loadForEdit, recordWritten } from '../shared/file-state.js';
-import { displayPath, resolvePath } from '../shared/paths.js';
+import { editRender } from '../edit/index.js';
+import { planEdits } from '../edit/plan.js';
+import { atomicWrite, recordWritten } from '../shared/file-state.js';
 import { defineTool } from '../types.js';
 
 export const multiEditTool = defineTool({
@@ -33,33 +31,25 @@ export const multiEditTool = defineTool({
   permissionKey: (i) => ({ tool: 'edit', value: i.path }),
   affectedPaths: (i) => [i.path],
   render: (i, r) => editRender(i.path, r),
+  async preview(i, ctx) {
+    const plan = await planEdits(i.path, i.edits, ctx);
+    return plan.ok ? unifiedDiff(plan.shown, plan.before, plan.after).diff : undefined;
+  },
   async execute(i, ctx) {
-    const abs = resolvePath(ctx.cwd, i.path);
-    const shown = displayPath(ctx.cwd, abs);
-    const loaded = await loadForEdit(ctx, abs, shown);
-    if (!loaded.ok) return { output: loaded.error, isError: true };
-    if (isBinary(loaded.bytes)) return { output: `${shown} ${BINARY_EDIT_ERROR}`, isError: true };
-    const file = decode(loaded.bytes);
-    let text = file.text;
-    const fallbacks: string[] = [];
-    for (const [n, edit] of i.edits.entries()) {
-      const res = applyEdit(text, file.eol, edit, shown);
-      if (!res.ok) {
-        return {
-          output: `Edit ${n + 1} of ${i.edits.length} failed, so no edits were made. ${res.error}`,
-          isError: true,
-        };
-      }
-      if (res.matcher !== ('exact' satisfies Matcher)) fallbacks.push(`edit ${n + 1}${matcherNote(res.matcher)}`);
-      text = res.text;
-    }
-    const bytes = encode(text, file.bom);
-    await atomicWrite(abs, bytes, loaded.mode);
-    await recordWritten(ctx, abs, bytes);
-    const d = unifiedDiff(shown, file.text, text);
+    const plan = await planEdits(
+      i.path,
+      i.edits,
+      ctx,
+      (n) => `Edit ${n + 1} of ${i.edits.length} failed, so no edits were made. `,
+    );
+    if (!plan.ok) return { output: plan.error, isError: true };
+    await atomicWrite(plan.abs, plan.bytes, plan.mode);
+    await recordWritten(ctx, plan.abs, plan.bytes);
+    const d = unifiedDiff(plan.shown, plan.before, plan.after);
+    const fallbacks = plan.matchers.flatMap((m, n) => (m === 'exact' ? [] : [`edit ${n + 1}${matcherNote(m)}`]));
     const notes = fallbacks.length ? ` Note: ${fallbacks.join('; ')}.` : '';
     return {
-      output: `Applied ${i.edits.length} edits to ${shown}: ${diffSummary(d)} lines.${notes}`,
+      output: `Applied ${i.edits.length} edits to ${plan.shown}: ${diffSummary(d)} lines.${notes}`,
       meta: { diff: d.diff, added: d.added, removed: d.removed },
     };
   },

@@ -1,5 +1,5 @@
 /** `write` ([S08] §2): create or overwrite a file; overwriting needs a read of the current version. */
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { z } from 'zod';
 import { diffSummary, unifiedDiff } from '../edit/diff.js';
 import { editRender } from '../edit/index.js';
@@ -23,6 +23,11 @@ export const writeTool = defineTool({
   permissionKey: (i) => ({ tool: 'edit', value: i.path }),
   affectedPaths: (i) => [i.path],
   render: (i, r) => editRender(i.path, r),
+  async preview(i, ctx) {
+    const abs = resolvePath(ctx.cwd, i.path);
+    const before = await readFile(abs, 'utf8').catch(() => '');
+    return unifiedDiff(displayPath(ctx.cwd, abs), decode(Buffer.from(before)).text, i.content).diff;
+  },
   async execute(i, ctx) {
     const abs = resolvePath(ctx.cwd, i.path);
     const shown = displayPath(ctx.cwd, abs);

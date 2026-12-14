@@ -45,6 +45,8 @@ export interface AgentRunnerOptions {
     input: unknown;
     suggestedPattern?: string;
   }) => Promise<PermissionAnswer>;
+  /** Drop a pending ask whose turn was interrupted (the broker's `cancel`). */
+  cancelAsk?: (requestId: string) => void;
   askUser?: (q: Question) => Promise<string>;
   truncateDir?: string;
   now?: () => Date;
@@ -217,6 +219,7 @@ export class AgentRunner {
               signal,
               ...(o.bus ? { bus: o.bus } : {}),
               ...(o.askPermission ? { askPermission: o.askPermission } : {}),
+              ...(o.cancelAsk ? { cancelAsk: o.cancelAsk } : {}),
               ...(o.askUser ? { askUser: o.askUser } : {}),
               ...(o.truncateDir ? { truncateDir: o.truncateDir } : {}),
               ...(o.now ? { now: o.now } : {}),

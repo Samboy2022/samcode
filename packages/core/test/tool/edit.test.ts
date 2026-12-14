@@ -165,9 +165,11 @@ describe('[S08] §2.1 step 1 — paths outside the project', () => {
     ).toEqual({
       decision: 'ask',
       suggestedPattern: `${outside.dir.split('\\').join('/')}/**`,
+      ruleKey: 'external_directory',
     });
     await h.run('go');
-    expect(decisions).toEqual(['allow', 'ask']);
+    // The ask path checks again inside the ask queue (an earlier answer may cover it).
+    expect(decisions).toEqual(['allow', 'ask', 'ask']);
     const parts = h.session.messages.flatMap((m) => m.parts).filter((p) => p.type === 'tool_call');
     expect(parts.map((p) => p.type === 'tool_call' && p.state)).toEqual(['completed', 'denied']);
     expect(parts[1]?.type === 'tool_call' && parts[1].output).toBe(NO_USER_DENIAL);

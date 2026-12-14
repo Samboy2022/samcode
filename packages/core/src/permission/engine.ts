@@ -9,10 +9,12 @@
  */
 import { homedir } from 'node:os';
 import { posix, relative, resolve, sep } from 'node:path';
+import type { PermissionAnswer } from '../api/types.js';
 import type { PermissionSubject } from '../tool/types.js';
 import { splitCommand } from './bash-split.js';
 import { hardDenyBash, protectedWriteReason } from './hard-deny.js';
 import { matchesPattern, patternKind } from './matcher.js';
+import { writeProjectRule } from './project-rules.js';
 import { bashRisk } from './risk.js';
 import {
   LAYER_ORDER,
@@ -29,7 +31,14 @@ import { commandName, effectiveWords, isInside, resolveWord } from './words.js';
 export type PermissionDecision =
   | { decision: 'allow' }
   | { decision: 'deny'; reason: string }
-  | { decision: 'ask'; suggestedPattern?: string; risk?: 'high'; reason?: string };
+  | {
+      decision: 'ask';
+      suggestedPattern?: string;
+      /** Rule key a "session"/"project" answer applies to (`bash`, `edit`, `external_directory`…). */
+      ruleKey?: string;
+      risk?: 'high';
+      reason?: string;
+    };
 
 export interface PermissionCheck {
   tool: string;
@@ -42,6 +51,8 @@ export interface PermissionCheck {
 
 export interface PermissionEngine {
   check(call: PermissionCheck): Promise<PermissionDecision>;
+  /** Apply an "allow for session" / "always in project" answer ([S08] §3.2). */
+  remember?(sessionId: string, answer: PermissionAnswer, ask: { ruleKey: string; pattern: string }): void;
 }
 
 /** One fixed answer for every call (tests; `--permission-default` before rules existed). */
@@ -92,7 +103,7 @@ const HARMLESS_TARGETS = new Set(['/dev/null', '/dev/stdout', '/dev/stderr', '/d
 export class RulePermissionEngine implements PermissionEngine {
   readonly #o: RuleEngineOptions;
   readonly #home: string;
-  readonly #layers: RuleLayer[];
+  #layers: RuleLayer[];
   readonly #grants = new Map<string, { tool: string; pattern: string }[]>();
 
   constructor(options: RuleEngineOptions) {
@@ -110,6 +121,31 @@ export class RulePermissionEngine implements PermissionEngine {
 
   grants(sessionId: string): readonly { tool: string; pattern: string }[] {
     return this.#grants.get(sessionId) ?? [];
+  }
+
+  remember(sessionId: string, answer: PermissionAnswer, ask: { ruleKey: string; pattern: string }): void {
+    if (answer.answer === 'session') this.grant(sessionId, ask.ruleKey, ask.pattern);
+    if (answer.answer === 'project') {
+      writeProjectRule(this.#o.projectDir, ask.ruleKey, ask.pattern, 'allow');
+      this.addRule('projectLocal', ask.ruleKey, ask.pattern, 'allow');
+    }
+  }
+
+  /** Add one rule to a layer in memory (creating the layer if needed). */
+  addRule(layer: RuleLayer['name'], ruleKey: string, pattern: string, action: PermissionAction): void {
+    const existing = this.#layers.find((l) => l.name === layer);
+    const target: RuleLayer = existing ? { ...existing, rules: { ...existing.rules } } : { name: layer, rules: {} };
+    const current = target.rules[ruleKey];
+    const entries =
+      current === undefined || typeof current === 'string'
+        ? current
+          ? { '*': current }
+          : {}
+        : { ...(current as Record<string, PermissionAction>) };
+    target.rules[ruleKey] = { ...entries, [pattern]: action };
+    this.#layers = [...this.#layers.filter((l) => l !== existing), target].sort(
+      (a, b) => LAYER_ORDER.indexOf(a.name) - LAYER_ORDER.indexOf(b.name),
+    );
   }
 
   #setting<K extends 'trustedInstallHosts' | 'protectedBranches'>(key: K): string[] | undefined {
@@ -138,6 +174,7 @@ export class RulePermissionEngine implements PermissionEngine {
     return {
       decision: 'ask',
       ...(suggestedPattern ? { suggestedPattern } : {}),
+      ...(firstAsk ? { ruleKey: firstAsk.tool } : {}),
       ...(worst.risk ? { risk: 'high' as const, reason: worst.risk } : worst.reason ? { reason: worst.reason } : {}),
     };
   }
