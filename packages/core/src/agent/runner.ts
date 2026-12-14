@@ -9,6 +9,7 @@ import type { LanguageModel } from 'ai';
 import type { Message, ModelInfo, ModelRef, PermissionAnswer, Usage, UserInput } from '../api/types.js';
 import type { EventBus } from '../bus/bus.js';
 import type { CheckpointStore } from '../checkpoint/store.js';
+import { type BudgetGuard, budgetNote } from '../cost/budget.js';
 import type { CostTracker } from '../cost/tracker.js';
 import type { PermissionEngine } from '../permission/engine.js';
 import { parseModelRef } from '../provider/model-ref.js';
@@ -22,6 +23,7 @@ import { newId } from '../util/id.js';
 import { dispatchTools } from './dispatch.js';
 import { systemPrompt } from './prompts/system.js';
 import type { QuestionRequest } from './question-broker.js';
+import { type ObservedCall, RepetitionDetector, stuckMessage } from './repetition.js';
 import { runStep, type StepResult } from './step.js';
 
 export const DEFAULT_MAX_STEPS = 100;
@@ -57,15 +59,17 @@ export interface AgentRunnerOptions {
   cost?: CostTracker;
   /** Snapshots before file-changing tools and bash ([S08] §4, Task 3.9). */
   checkpoints?: CheckpointStore;
+  /** `budget.session` / `budget.daily` ([S09] §8, Task 3.11). */
+  budget?: BudgetGuard;
 }
 
 export interface TurnResult {
   turnId: string;
-  state: 'done' | 'interrupted' | 'error';
+  state: 'done' | 'interrupted' | 'error' | 'budget_exceeded';
   usage: Usage;
   steps: number;
   /** Set when the turn stopped at a limit rather than because the model finished. */
-  limit?: 'max_steps';
+  limit?: 'max_steps' | 'repetition' | 'budget';
   error?: SamCodeError;
 }
 
@@ -122,7 +126,16 @@ export class AgentRunner {
 
     try {
       const maxSteps = o.maxSteps ?? DEFAULT_MAX_STEPS;
+      const repetition = new RepetitionDetector(maxSteps);
+      /** Budget check ([S09] §8): a note at 80 %, `budget_exceeded` at 100 %. */
+      const overBudget = (): boolean => {
+        const status = o.budget?.check(session.id, session.cost.costUsd);
+        if (status === undefined || status.state === 'ok') return false;
+        session.note(budgetNote(status), newId('msg'), agent);
+        return status.state === 'exceeded';
+      };
       for (;;) {
+        if (overBudget()) return finishTurn('budget_exceeded', undefined, 'budget');
         steps++;
         // The assistant message is added on its first content, so a fallback switch (and its note)
         // comes before it and the message records the model that actually answered.
@@ -246,6 +259,11 @@ export class AgentRunner {
         session.sync();
         if (signal.aborted) throw signal.reason;
         if (result.calls.length === 0) return finishTurn('done');
+        const stuck = repetition.observe(steps, this.#observed(session, messageId));
+        if (stuck !== undefined) {
+          session.note(stuckMessage(stuck), newId('msg'), agent);
+          return finishTurn('done', undefined, 'repetition');
+        }
         if (steps >= maxSteps) {
           session.note(`Stopped after ${maxSteps} steps (maxSteps). Send a message to continue.`, newId('msg'), agent);
           return finishTurn('done', undefined, 'max_steps');
@@ -270,6 +288,30 @@ export class AgentRunner {
 
   #now(): string {
     return (this.#o.now?.() ?? new Date()).toISOString();
+  }
+
+  /** The step's tool calls as the repetition detector sees them. */
+  #observed(session: Session, messageId: string): ObservedCall[] {
+    return (session.message(messageId)?.parts ?? []).flatMap((p) => {
+      if (p.type !== 'tool_call') return [];
+      const tool = this.#tools.get(p.tool);
+      let keyArg: string | undefined;
+      try {
+        keyArg = tool?.render?.(p.input as never).keyArg;
+      } catch {
+        keyArg = undefined; // invalid input: the tool name alone
+      }
+      const changes = tool !== undefined && (tool.category === 'edit' || tool.name === 'bash');
+      return [
+        {
+          tool: p.tool,
+          input: p.input,
+          state: p.state,
+          action: keyArg ? `${p.tool}: ${keyArg}` : p.tool,
+          changedFiles: changes,
+        },
+      ];
+    });
   }
 
   async #step(

@@ -256,3 +256,27 @@ describe('samcode run — folder trust (Task 3.8)', () => {
     expect(existsSync(h.path('hello.ts'))).toBe(true);
   });
 });
+
+describe('samcode run — budgets (Task 3.11)', () => {
+  it('budget.session stops the run with exit 3 before the next model call', async () => {
+    // $0.12 per step (100 input + 20 output tokens at $1000 / 1M); the limit is reached after step 1.
+    const config = {
+      budget: { session: 0.1 },
+      provider: {
+        priced: {
+          type: 'openai-compatible',
+          baseURL: 'http://127.0.0.1:9/v1',
+          models: { m: { cost: { input: 1000, output: 1000 } } },
+        },
+      },
+    };
+    const h = home(HELLO, {}, config);
+    const r = await runCli(h.ctx, 'run', 'go', '-m', 'priced/m', '--permission-default', 'allow', '--json');
+    expect(r.code).toBe(3);
+    const report = JSON.parse(r.out);
+    expect(report.exitReason).toBe('budget');
+    // The first step ran (it wrote hello.ts); the second never started.
+    expect(existsSync(h.path('hello.ts'))).toBe(true);
+    expect(report.usage.input).toBe(100);
+  });
+});

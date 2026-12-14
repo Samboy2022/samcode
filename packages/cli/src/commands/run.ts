@@ -7,6 +7,7 @@
 import { join } from 'node:path';
 import {
   AgentRunner,
+  BudgetGuard,
   builtinRules,
   CheckpointStore,
   CostTracker,
@@ -45,13 +46,14 @@ export interface RunOptions {
   quiet?: boolean;
 }
 
-export type ExitReason = 'done' | 'error' | 'interrupted' | 'max_steps' | 'max_cost';
+export type ExitReason = 'done' | 'error' | 'interrupted' | 'max_steps' | 'max_cost' | 'budget';
 
 export const EXIT_CODES: Record<ExitReason, number> = {
   done: 0,
   error: 1,
   max_steps: 3,
   max_cost: 3,
+  budget: 3,
   interrupted: 130,
 };
 
@@ -151,6 +153,7 @@ export async function runCommand(
           dir: join(projectDataDir(paths, ctx.cwd), 'checkpoints'),
           ...(ckpConfig?.maxFileSizeMb ? { maxFileSizeMb: ckpConfig.maxFileSizeMb } : {}),
         });
+  const tracker = new CostTracker({ stateDir: paths.state, price: (ref) => catalog.get(ref) });
   const runner = new AgentRunner({
     models: registry,
     // Rules: built-in defaults + user config + project files (restricted when the folder is untrusted).
@@ -179,7 +182,8 @@ export async function runCommand(
     ...(maxSteps !== undefined || config.maxSteps !== undefined ? { maxSteps: maxSteps ?? config.maxSteps } : {}),
     ...(config.fallbackModels ? { fallbackModels: config.fallbackModels } : {}),
     ...(config.reasoning ? { reasoning: config.reasoning.effort } : {}),
-    cost: new CostTracker({ stateDir: paths.state, price: (ref) => catalog.get(ref) }),
+    cost: tracker,
+    ...(config.budget ? { budget: new BudgetGuard(config.budget, { tracker }) } : {}),
     ...(checkpoints ? { checkpoints } : {}),
   });
   const client = new InProcessCoreClient({ bus, sessions, runner, registry, catalog, defaultModel: model, trust });
@@ -242,9 +246,11 @@ export async function runCommand(
         ? 'max_cost'
         : result.state === 'interrupted'
           ? 'interrupted'
-          : result.limit === 'max_steps'
-            ? 'max_steps'
-            : 'done';
+          : result.state === 'budget_exceeded'
+            ? 'budget'
+            : result.limit === 'max_steps'
+              ? 'max_steps'
+              : 'done';
   const text = finalText(turnMessages);
 
   if (opts.json) {
@@ -265,6 +271,7 @@ export async function runCommand(
     if (result.error) io.err(`error: ${result.error.message}\n${result.error.hint}\n`);
     else if (exitReason === 'max_cost') io.err(`Stopped: the run reached --max-cost ${maxCost} USD.\n`);
     else if (exitReason === 'interrupted') io.err('Interrupted.\n');
+    else if (exitReason === 'budget') io.err('Stopped: a budget limit (budget.session or budget.daily) was reached.\n');
   }
   return EXIT_CODES[exitReason];
 }

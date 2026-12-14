@@ -2,6 +2,7 @@
 export const PACKAGE_NAME = '@samcode-code/core';
 
 export { QuestionBroker, type QuestionRequest } from './agent/question-broker.js';
+export { callKey, type ObservedCall, RepetitionDetector, stuckMessage } from './agent/repetition.js';
 export { AgentRunner, type AgentRunnerOptions, DEFAULT_MAX_STEPS, type TurnResult } from './agent/runner.js';
 export { type CoreAPI, InProcessCoreClient, type InProcessCoreClientOptions } from './api/core-api.js';
 export * from './api/schemas.js';
@@ -33,6 +34,7 @@ export {
   type SamCodeConfig,
 } from './config/schema.js';
 export { type SubstituteContext, substitute } from './config/substitute.js';
+export { BUDGET_WARN_SHARE, BudgetGuard, type BudgetLimits, type BudgetStatus, budgetNote } from './cost/budget.js';
 export { type CurrencySetting, formatCost } from './cost/format.js';
 export {
   type CostTotals as UsageTotals,
