@@ -8,6 +8,7 @@ import type { ModelRef } from '@samcode-code/core';
 import { launchTui, readGitBranch, readGitDirty } from '@samcode-code/tui';
 import { createAuthBridge } from '../auth-bridge.js';
 import type { CliContext } from '../core.js';
+import { createModelPrefsStore } from '../model-prefs.js';
 import { buildSessionCore, findProjectRoot } from '../session-core.js';
 import { samcodeVersion } from '../version.js';
 
@@ -70,6 +71,8 @@ export async function startInteractive(opts: InteractiveOptions, ctx: CliContext
       // /model choices are remembered in the user config (prototype check #14).
       welcome,
       saveModel: (ref) => core.client.updateConfig('user', { model: ref }),
+      modelPrefs: createModelPrefsStore(core.paths.state),
+      ...(core.config.theme ? { theme: core.config.theme } : {}),
       auth: createAuthBridge({
         auth: core.auth,
         registry: core.registry,

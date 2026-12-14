@@ -12,6 +12,10 @@ export interface CommandContext {
   /** Open the login/logout dialog; `provider` skips the picker. */
   openLogin: (mode: 'login' | 'logout', provider?: string) => void;
   setModel: (ref: ModelRef) => Promise<void>;
+  /** Pickers (Task 4.7). */
+  openPicker: (kind: 'agent' | 'theme' | 'sessions') => Promise<void> | void;
+  setAgent: (name: string) => Promise<void>;
+  setTheme: (name: string) => Promise<void>;
   newSession: () => Promise<void>;
   exit: () => void;
 }
@@ -63,18 +67,28 @@ export const BUILTIN_COMMANDS: readonly SlashCommand[] = [
   { name: 'help', description: 'command.help.desc', run: (_a, ctx) => ctx.note(helpText()) },
   { name: 'quit', aliases: ['exit'], description: 'command.quit.desc', run: (_a, ctx) => ctx.exit() },
   // The rest of [S11] §4, so the whole set is visible; each says which task brings it.
-  { name: 'agent', description: 'command.agent.desc', args: '[name]', later: '4.9' },
+  {
+    name: 'agent',
+    description: 'command.agent.desc',
+    args: '[name]',
+    run: (a, ctx) => (a ? ctx.setAgent(a) : ctx.openPicker('agent')),
+  },
   { name: 'think', description: 'command.think.desc', args: '<off|low|medium|high>', later: '4.9' },
   { name: 'cost', description: 'command.cost.desc', later: '4.9' },
   { name: 'status', description: 'command.status.desc', later: '4.9' },
   { name: 'permissions', description: 'command.permissions.desc', later: '4.9' },
-  { name: 'theme', description: 'command.theme.desc', later: '4.9' },
+  {
+    name: 'theme',
+    description: 'command.theme.desc',
+    args: '[name]',
+    run: (a, ctx) => (a ? ctx.setTheme(a) : ctx.openPicker('theme')),
+  },
   { name: 'keys', description: 'command.keys.desc', later: '4.9' },
   { name: 'settings', description: 'command.settings.desc', later: '4.11' },
   { name: 'init', description: 'command.init.desc', later: '5.2' },
   { name: 'memory', description: 'command.memory.desc', later: '5.2' },
   { name: 'compact', description: 'command.compact.desc', args: '[focus]', later: '5.5' },
-  { name: 'resume', description: 'command.resume.desc', later: '5.7' },
+  { name: 'resume', description: 'command.resume.desc', run: (_a, ctx) => ctx.openPicker('sessions') },
   { name: 'rename', description: 'command.rename.desc', args: '<title>', later: '5.7' },
   { name: 'export', description: 'command.export.desc', args: '[md|json] [path]', later: '5.7' },
   { name: 'undo', description: 'command.undo.desc', later: '5.8' },

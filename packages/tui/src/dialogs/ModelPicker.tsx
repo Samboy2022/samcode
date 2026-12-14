@@ -1,17 +1,36 @@
 /**
- * `/model` picker ([S09] §3, prototype `ModelPicker`): type to filter, ↑/↓ move, ⏎ select, Esc close;
- * price column ($ in / out per 1M tokens) and ✓ on the current model. Favourites, groups and
- * fuzzy search arrive with the shared `Picker` (Task 4.7).
+ * Model picker ([S11] §3, [S09] §3, [S04] S6.5 AC2): fuzzy search; groups Favourites, Recent and
+ * one per provider; columns context and $ in / out per 1M tokens; tags vision, reasoning, free and
+ * "chat only" (models without tools, greyed). Tab toggles a favourite. `/model` and Ctrl+O open it.
  */
 import type { ModelInfo, ModelRef } from '@samcode-code/core';
-import { Box, Text } from 'ink';
-import { useEffect, useMemo, useState } from 'react';
-import { split } from '../components/text-buffer.js';
-import { useTextInput } from '../components/use-text-input.js';
+import { useEffect, useState } from 'react';
+import { Picker, type PickerItem } from '../components/Picker.js';
 import { t } from '../i18n/en.js';
 import { useTheme } from '../theme/context.js';
 
-const ROWS = 10;
+/** Favourite and recently used models (kept by the CLI in the state folder). */
+export interface ModelPrefs {
+  favourites: ModelRef[];
+  recent: ModelRef[];
+}
+
+export interface ModelPrefsStore {
+  load(): Promise<ModelPrefs>;
+  save(prefs: ModelPrefs): Promise<void>;
+}
+
+export const RECENT_MAX = 5;
+
+/** `ref` moved to the front of the recent list (deduplicated, capped). */
+export function pushRecent(prefs: ModelPrefs, ref: ModelRef): ModelPrefs {
+  return { ...prefs, recent: [ref, ...prefs.recent.filter((r) => r !== ref)].slice(0, RECENT_MAX) };
+}
+
+export function toggleFavourite(prefs: ModelPrefs, ref: ModelRef): ModelPrefs {
+  const on = prefs.favourites.includes(ref);
+  return { ...prefs, favourites: on ? prefs.favourites.filter((r) => r !== ref) : [...prefs.favourites, ref] };
+}
 
 export function price(m: ModelInfo): string {
   if (m.free || (m.cost.input === 0 && m.cost.output === 0)) return t('model.free');
@@ -19,108 +38,96 @@ export function price(m: ModelInfo): string {
   return `${f(m.cost.input)} / ${f(m.cost.output)}`;
 }
 
-/** Models matching every word of `filter` (in ref or name), current model first. */
-export function filterModels(models: readonly ModelInfo[], filter: string, current?: ModelRef): ModelInfo[] {
-  const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
-  const hits = models.filter((m) => {
-    const hay = `${m.ref} ${m.name}`.toLowerCase();
-    return words.every((w) => hay.includes(w));
+/** `128k`, `1M`, `200k`. */
+export function contextSize(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  return `${Math.round(n / 1000)}k`;
+}
+
+export function modelTags(m: ModelInfo): string[] {
+  const tags: string[] = [];
+  if (m.capabilities.vision) tags.push(t('model.tag.vision'));
+  if (m.capabilities.reasoning) tags.push(t('model.tag.reasoning'));
+  if (!m.capabilities.tools) tags.push(t('model.tag.chatOnly'));
+  return tags;
+}
+
+/**
+ * Picker rows: Favourites, Recent, then each provider. A model can be in several groups; ids are
+ * `<group>|<ref>` and `value` is the ref (searching shows each model once).
+ */
+export function modelItems(
+  models: readonly ModelInfo[],
+  prefs: ModelPrefs,
+  current: ModelRef | undefined,
+  providerName: (id: string) => string = (id) => id,
+): PickerItem[] {
+  const byRef = new Map(models.map((m) => [m.ref, m]));
+  const item = (group: string, m: ModelInfo): PickerItem => ({
+    id: `${group}|${m.ref}`,
+    value: m.ref,
+    label: m.ref,
+    search: m.name,
+    group,
+    detail: `${contextSize(m.context)}  ${price(m)}`,
+    tags: modelTags(m),
+    dim: !m.capabilities.tools,
+    marker: [prefs.favourites.includes(m.ref) ? '★' : '', m.ref === current ? `✓ ${t('model.current')}` : '']
+      .filter(Boolean)
+      .join(' '),
+    ...(m.name !== m.id ? { description: m.name } : {}),
   });
-  return [...hits.filter((m) => m.ref === current), ...hits.filter((m) => m.ref !== current)];
+  const pick = (refs: readonly ModelRef[]) => refs.map((r) => byRef.get(r)).filter((m): m is ModelInfo => !!m);
+  const fav = pick(prefs.favourites).map((m) => item(t('model.group.favourites'), m));
+  const recent = pick(prefs.recent).map((m) => item(t('model.group.recent'), m));
+  const providers = [...new Set(models.map((m) => m.provider))];
+  const rest = providers.flatMap((p) =>
+    models
+      .filter((m) => m.provider === p)
+      .sort((a, b) => Number(b.ref === current) - Number(a.ref === current) || a.ref.localeCompare(b.ref))
+      .map((m) => item(providerName(p), m)),
+  );
+  return [...fav, ...recent, ...rest];
 }
 
 export function ModelPicker(props: {
   load: () => Promise<ModelInfo[]>;
   current?: ModelRef;
   width: number;
+  prefs?: ModelPrefsStore;
   onSelect: (ref: ModelRef) => void;
   onClose: () => void;
 }) {
-  const { theme, glyphs } = useTheme();
-  const c = theme.color;
+  useTheme();
   const [models, setModels] = useState<ModelInfo[] | undefined>();
   const [error, setError] = useState<string | undefined>();
-  const [selected, setSelected] = useState(0);
+  const [prefs, setPrefs] = useState<ModelPrefs>({ favourites: [], recent: [] });
   // biome-ignore lint/correctness/useExhaustiveDependencies: load once when the picker opens
   useEffect(() => {
     props.load().then(setModels, (e: Error) => setError(e.message));
+    props.prefs
+      ?.load()
+      .then(setPrefs)
+      .catch(() => undefined);
   }, []);
-  const { buffer } = useTextInput({
-    isActive: true,
-    onSubmit: () => {
-      const m = list[selected];
-      if (m) props.onSelect(m.ref);
-    },
-    onKey: (_i, key) => {
-      if (key.escape) {
-        props.onClose();
-        return true;
-      }
-      if (key.upArrow) {
-        setSelected((s) => Math.max(0, s - 1));
-        return true;
-      }
-      if (key.downArrow) {
-        setSelected((s) => Math.min(Math.max(0, list.length - 1), s + 1));
-        return true;
-      }
-      if (key.pageDown) {
-        setSelected((s) => Math.min(Math.max(0, list.length - 1), s + ROWS));
-        return true;
-      }
-      if (key.pageUp) {
-        setSelected((s) => Math.max(0, s - ROWS));
-        return true;
-      }
-      return undefined;
-    },
-  });
-  const list = useMemo(
-    () => filterModels(models ?? [], buffer.text, props.current),
-    [models, buffer.text, props.current],
-  );
-  // Typing changes the list: keep the cursor on it.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset on every filter change
-  useEffect(() => setSelected(0), [buffer.text]);
-  const top = Math.max(0, Math.min(selected - Math.floor(ROWS / 2), list.length - ROWS));
-  const visible = list.slice(top, top + ROWS);
-  const nameWidth = Math.max(20, props.width - 30);
-  const [b, at, a] = split(buffer);
+  const items = models ? modelItems(models, prefs, props.current) : undefined;
   return (
-    <Box flexDirection="column" borderStyle="round" borderColor={c('borderFocus')} width={props.width} paddingX={1}>
-      <Text color={c('primary')} bold>
-        {t('model.title')}
-      </Text>
-      <Text color={c('text')}>
-        {glyphs.user} {b}
-        <Text inverse>{at}</Text>
-        {a}
-      </Text>
-      {error ? <Text color={c('danger')}>{error}</Text> : null}
-      {!models && !error ? <Text color={c('textMuted')}>{t('model.loading')}</Text> : null}
-      {models && list.length === 0 ? (
-        <Text color={c('textMuted')}>{t('model.empty', { filter: buffer.text })}</Text>
-      ) : null}
-      {visible.map((m, i) => {
-        const on = top + i === selected;
-        const ref = m.ref.length > nameWidth ? `${m.ref.slice(0, nameWidth - 1)}…` : m.ref.padEnd(nameWidth);
-        return (
-          <Text
-            key={m.ref}
-            {...(on ? { backgroundColor: c('bgSelected'), color: c('text'), bold: true } : { color: c('textMuted') })}
-          >
-            {on ? '› ' : '  '}
-            {ref} <Text color={m.free ? c('success') : c('textMuted')}>{price(m).padEnd(16)}</Text>
-            {m.ref === props.current ? (
-              <Text color={c('success')}>
-                {glyphs.toolDone} {t('model.current')}
-              </Text>
-            ) : null}
-          </Text>
-        );
-      })}
-      {list[selected] ? <Text color={c('textSubtle')}>ID: {list[selected]?.ref}</Text> : null}
-      <Text color={c('textSubtle')}>{t('model.filter')}</Text>
-    </Box>
+    <Picker
+      title={t('model.title')}
+      items={items}
+      width={props.width}
+      rows={12}
+      {...(error ? { error } : {})}
+      hint={t('model.keys')}
+      onClose={props.onClose}
+      onSelect={(i) => props.onSelect((i.value ?? i.id) as ModelRef)}
+      onKey={(_input, key, i) => {
+        if (!key.tab || !i) return undefined;
+        const next = toggleFavourite(prefs, (i.value ?? i.id) as ModelRef);
+        setPrefs(next);
+        void props.prefs?.save(next).catch(() => undefined);
+        return true;
+      }}
+    />
   );
 }

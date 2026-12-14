@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CoreAPI, ModelRef, SamCodeConfig } from '@samcode-code/core';
 import { render } from 'ink';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App, type AppProps } from './app.js';
 import { t } from './i18n/en.js';
 import type { NoteTone } from './state/reducer.js';
@@ -81,24 +81,36 @@ function themeValue(
 function Root(props: {
   client: CoreAPI;
   initial: ThemeContextValue;
+  config: SamCodeConfig;
   rebuild: (c: SamCodeConfig) => ThemeContextValue;
   app: AppProps;
 }) {
   const [value, setValue] = useState(props.initial);
+  const [preview, setPreview] = useState<ThemeContextValue | undefined>();
+  const config = useRef(props.config);
   useEffect(
     () =>
       props.client.subscribe({ types: ['config.changed'] }, (e) => {
         const keys = (e.data as { keys: string[] }).keys;
         if (!keys.includes('theme') && !keys.includes('ui')) return;
         props.client.getConfig().then(
-          (c) => setValue(props.rebuild(c as SamCodeConfig)),
+          (c) => {
+            config.current = c as SamCodeConfig;
+            setValue(props.rebuild(config.current));
+          },
           () => undefined,
         );
       }),
     [props.client, props.rebuild],
   );
+  const previewTheme = useCallback(
+    (name: string | undefined) =>
+      setPreview(name === undefined ? undefined : props.rebuild({ ...config.current, theme: name })),
+    [props.rebuild],
+  );
+  const shown = useMemo(() => ({ ...(preview ?? value), preview: previewTheme }), [preview, value, previewTheme]);
   return (
-    <ThemeProvider value={value}>
+    <ThemeProvider value={shown}>
       <App {...props.app} />
     </ThemeProvider>
   );
@@ -122,6 +134,7 @@ export async function launchTui(o: LaunchOptions): Promise<void> {
     <Root
       client={o.client}
       initial={value}
+      config={o.config}
       rebuild={(c) => themeValue(c, depth, background, plain, hyperlinks).value}
       app={{ ...app, startupNotes: notes }}
     />,

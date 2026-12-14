@@ -152,6 +152,39 @@ describe('App', () => {
     expect(plain(stdout.output)).toContain('Model set to openai/gpt-5.2');
   });
 
+  it('/agent explains that agents arrive later when core has none yet', async () => {
+    const client = new FakeClient();
+    const { stdout, stdin } = mount(client);
+    await tick();
+    stdin.write('/agent');
+    await tick(30);
+    stdin.write('\r');
+    await tick(80);
+    expect(plain(stdout.output)).toContain('Switching agents arrives');
+  });
+
+  it('Ctrl+O opens the model picker; /agent switches the agent shown in the status bar', async () => {
+    const client = new FakeClient();
+    (client as unknown as { listAgents: () => Promise<unknown[]> }).listAgents = async () => [
+      { name: 'build', description: 'b', mode: 'primary' },
+      { name: 'plan', description: 'p', mode: 'primary' },
+    ];
+    const { stdout, stdin } = mount(client);
+    await tick();
+    stdin.write('\u000f');
+    await tick(60);
+    expect(plain(stdout.output)).toContain('Select a model');
+    stdin.write('\u001b');
+    await tick(60);
+    stdin.write('/agent plan');
+    await tick(30);
+    stdin.write('\r');
+    await tick(80);
+    const out = plain(stdout.output);
+    expect(out).toContain('Agent set to plan');
+    expect(out.slice(out.lastIndexOf('╰'))).toContain(' plan · ');
+  });
+
   it('does not submit pasted text that ends with a newline (K9)', async () => {
     const client = new FakeClient();
     const { stdin } = mount(client);

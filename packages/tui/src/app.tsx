@@ -14,15 +14,14 @@ import { DoneItemView, LiveRegion } from './components/Messages.js';
 import { type PermissionModeName, StatusBar } from './components/StatusBar.js';
 import { DOCK_WIDTH, TodoPanel, todoDocked, todosOpen } from './components/TodoPanel.js';
 import type { WelcomeInfo } from './components/Welcome.js';
-import { AskUser } from './dialogs/AskUser.js';
-import { LoginDialog } from './dialogs/LoginDialog.js';
-import { ModelPicker } from './dialogs/ModelPicker.js';
-import { PermissionDialog } from './dialogs/PermissionDialog.js';
+import { DialogHost } from './DialogHost.js';
+import { type ModelPrefsStore, pushRecent } from './dialogs/ModelPicker.js';
 import { t } from './i18n/en.js';
 import { createNotifier, NOTIFY_AFTER_MS, type Notifier } from './notify.js';
 import { type DoneItem, initialState, type NoteTone, reducer } from './state/reducer.js';
 import { useStaticGate } from './state/static-gate.js';
 import { useTheme } from './theme/context.js';
+import { themeNames } from './theme/engine.js';
 
 export interface AppProps {
   client: CoreAPI;
@@ -50,6 +49,12 @@ export interface AppProps {
   welcome?: WelcomeInfo;
   /** `/login` and `/logout`; without it they explain how to log in from a terminal. */
   auth?: AuthBridge;
+  /** Favourite and recent models for the model picker. */
+  modelPrefs?: ModelPrefsStore;
+  /** Configured theme name (for the theme picker). */
+  theme?: string;
+  /** Persist a theme chosen with /theme (user config). */
+  saveTheme?: (name: string) => Promise<void>;
 }
 
 export function App(props: AppProps) {
@@ -65,6 +70,10 @@ export function App(props: AppProps) {
   const [todoHidden, setTodoHidden] = useState(false);
   const [contextWindow, setContextWindow] = useState<number | undefined>(undefined);
   const turnStart = useRef<number | undefined>(undefined);
+  const [agent, setAgentName] = useState(props.agent ?? 'build');
+  const agentRef = useRef(agent);
+  agentRef.current = agent;
+  const [themeName, setThemeName] = useState(props.theme);
   const sessionRef = useRef<string | undefined>(undefined);
   const modelRef = useRef<ModelRef | undefined>(props.model);
   modelRef.current = state.model;
@@ -118,7 +127,7 @@ export function App(props: AppProps) {
   const askedId = waitingFor && 'requestId' in waitingFor ? waitingFor.requestId : undefined;
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per permission request
   useEffect(() => {
-    if (!waitingFor || waitingFor.kind !== 'permission') return;
+    if (waitingFor?.kind !== 'permission') return;
     const start = turnStart.current;
     if (start !== undefined && Date.now() - start > NOTIFY_AFTER_MS)
       notifyRef.current('samcode', t('notify.permission', { tool: waitingFor.tool }));
@@ -135,15 +144,48 @@ export function App(props: AppProps) {
       note(t('model.none'), 'warning');
       return undefined;
     }
-    const s = await client.createSession({ cwd: props.cwd, model, ...(props.agent ? { agent: props.agent } : {}) });
+    const s = await client.createSession({ cwd: props.cwd, model, agent: agentRef.current });
     sessionRef.current = s.id;
     dispatch({ type: 'session', sessionId: s.id, model });
     return s.id;
-  }, [client, props.cwd, props.agent, note]);
+  }, [client, props.cwd, note]);
 
   const commands: CommandContext = {
     note: (text, tone) => note(text, tone),
     openModelPicker: () => dispatch({ type: 'openDialog', dialog: { kind: 'model' } }),
+    openPicker: async (kind) => {
+      // Agents come from core (Task 6.1); until then say so instead of opening an empty picker.
+      if (
+        kind === 'agent' &&
+        !(await Promise.resolve()
+          .then(() => client.listAgents())
+          .then(
+            () => true,
+            () => false,
+          ))
+      )
+        return note(t('agent.later'), 'info');
+      dispatch({ type: 'openDialog', dialog: { kind } });
+    },
+    setAgent: async (name) => {
+      const agents = await Promise.resolve()
+        .then(() => client.listAgents())
+        .catch(() => undefined);
+      if (!agents) return note(t('agent.later'), 'info');
+      if (!agents.some((a) => a.name === name && a.mode !== 'subagent'))
+        return note(t('agent.unknown', { agent: name }), 'error');
+      if (sessionRef.current) await client.setAgent(sessionRef.current, name);
+      setAgentName(name);
+      note(t('agent.set', { agent: name }), 'success');
+    },
+    setTheme: async (name) => {
+      if (!themeNames().includes(name)) return note(t('theme.unknown', { theme: name }), 'error');
+      setThemeName(name);
+      await (props.saveTheme ?? ((n: string) => client.updateConfig('user', { theme: n })))(name).catch((e: Error) =>
+        note(e.message, 'warning'),
+      );
+      note(t('theme.set', { theme: name }), 'success');
+    },
     openLogin: (mode, provider) => {
       if (!props.auth) return note(t('login.unavailable'), 'warning');
       dispatch({ type: 'openDialog', dialog: { kind: 'login', mode, ...(provider ? { provider } : {}) } });
@@ -153,6 +195,12 @@ export function App(props: AppProps) {
       dispatch({ type: 'model', model: ref });
       modelRef.current = ref;
       await props.saveModel?.(ref).catch((e: Error) => note(e.message, 'warning'));
+      const prefs = props.modelPrefs;
+      if (prefs)
+        void prefs.load().then(
+          (p) => prefs.save(pushRecent(p, ref)),
+          () => undefined,
+        );
       note(t('model.set', { model: ref }), 'success');
     },
     newSession: async () => {
@@ -202,6 +250,8 @@ export function App(props: AppProps) {
     }
     if (key.ctrl && input === 'e' && !dialog) return dispatch({ type: 'expandLastTool' });
     if (key.ctrl && input === 't') return setTodoHidden((h) => !h);
+    // Ctrl+M is Enter in most terminals, so the model picker is on Ctrl+O ([S03] §7 alternative).
+    if (key.ctrl && input === 'o' && !dialog) return dispatch({ type: 'openDialog', dialog: { kind: 'model' } });
     if (key.escape && state.busy && !dialog && !menuOpen && sessionRef.current)
       void client.interrupt(sessionRef.current);
   });
@@ -210,7 +260,7 @@ export function App(props: AppProps) {
     dispatch({ type: 'answered', requestId, answer });
     client.answerPermission(requestId, answer).catch((e: Error) => note(e.message, 'error'));
   };
-  const answerQuestion = (requestId: string, answer: string): void => {
+  const answerQuestion = (requestId: string, answer: string | string[]): void => {
     dispatch({ type: 'answered', requestId });
     client.answerQuestion(requestId, answer).catch((e: Error) => note(e.message, 'error'));
   };
@@ -226,7 +276,7 @@ export function App(props: AppProps) {
         cwd={props.cwd}
         header={{
           project: props.project,
-          agent: props.agent ?? 'build',
+          agent,
           width,
           ...(props.branch ? { branch: props.dirty ? `${props.branch} ●` : props.branch } : {}),
           ...(props.welcome ? { welcome: props.welcome } : {}),
@@ -269,45 +319,22 @@ export function App(props: AppProps) {
           </>
         )}
         <Box marginTop={1} flexDirection="column">
-          {dialog?.kind === 'permission' ? (
-            <PermissionDialog
-              key={dialog.requestId}
-              request={dialog}
-              width={width}
-              onAnswer={(a) => answerPermission(dialog.requestId, a)}
-            />
-          ) : dialog?.kind === 'question' ? (
-            <AskUser
-              key={dialog.requestId}
-              request={dialog}
-              width={width}
-              onAnswer={(a) => answerQuestion(dialog.requestId, a)}
-              onSkip={() => answerQuestion(dialog.requestId, 'The user skipped this question.')}
-            />
-          ) : dialog?.kind === 'login' && props.auth ? (
-            <LoginDialog
-              bridge={props.auth}
-              mode={dialog.mode}
-              width={width}
-              {...(dialog.provider ? { provider: dialog.provider } : {})}
-              onClose={() => dispatch({ type: 'closeDialog', kind: 'login' })}
-              onDone={(message) => {
-                dispatch({ type: 'closeDialog', kind: 'login' });
-                note(message, 'success');
-              }}
-            />
-          ) : dialog?.kind === 'model' ? (
-            <ModelPicker
-              width={width}
-              load={() => client.listModels()}
-              {...(state.model ? { current: state.model } : {})}
-              onClose={() => dispatch({ type: 'closeDialog', kind: 'model' })}
-              onSelect={(ref) => {
-                dispatch({ type: 'closeDialog', kind: 'model' });
-                void commands.setModel(ref);
-              }}
-            />
-          ) : (
+          {DialogHost({
+            dialog,
+            width,
+            client,
+            cwd: props.cwd,
+            agent,
+            commands,
+            note,
+            answerPermission,
+            answerQuestion,
+            close: (kind) => dispatch({ type: 'closeDialog', kind }),
+            ...(state.model ? { model: state.model } : {}),
+            ...(themeName ? { themeName } : {}),
+            ...(props.auth ? { auth: props.auth } : {}),
+            ...(props.modelPrefs ? { modelPrefs: props.modelPrefs } : {}),
+          }) ?? (
             <InputBox
               isActive={!dialog}
               busy={state.busy}
@@ -319,7 +346,7 @@ export function App(props: AppProps) {
           )}
         </Box>
         <StatusBar
-          agent={props.agent ?? 'build'}
+          agent={agent}
           width={width}
           {...(state.model ? { model: state.model } : {})}
           {...(state.cost ? { cost: state.cost } : {})}

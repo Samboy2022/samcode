@@ -1,4 +1,7 @@
-/** `ask_user` questions ([S08] §2.4): pick an option (1–9, ↑↓ ⏎) or type an answer; Esc skips. Full version: Task 4.7. */
+/**
+ * `ask_user` questions ([S08] §2.4, [S04] S6.5 AC3): pick an option (1–9, ↑↓ ⏎) or type an answer;
+ * with `multiple`, Space ticks options and ⏎ sends the ticked ones. Esc cancels (skips).
+ */
 import { Box, Text } from 'ink';
 import { useState } from 'react';
 import { split } from '../components/text-buffer.js';
@@ -12,17 +15,30 @@ type Question = Extract<Dialog, { kind: 'question' }>;
 export function AskUser(props: {
   request: Question;
   width: number;
-  onAnswer: (a: string) => void;
+  onAnswer: (a: string | string[]) => void;
   onSkip: () => void;
 }) {
-  const { theme } = useTheme();
+  const { theme, glyphs, plain } = useTheme();
   const c = theme.color;
   const options = props.request.options ?? [];
+  const multiple = props.request.multiple === true && options.length > 0;
   const [selected, setSelected] = useState(0);
+  const [ticked, setTicked] = useState<ReadonlySet<number>>(new Set());
+  const toggle = (i: number) =>
+    setTicked((s) => {
+      const n = new Set(s);
+      if (n.has(i)) n.delete(i);
+      else n.add(i);
+      return n;
+    });
   const { buffer } = useTextInput({
     isActive: true,
     onSubmit: (text) => {
       if (text.trim()) return props.onAnswer(text.trim());
+      if (multiple) {
+        const picked = options.filter((_, i) => ticked.has(i));
+        return props.onAnswer(picked.length ? picked : [options[selected] as string]);
+      }
       const o = options[selected];
       if (o !== undefined) props.onAnswer(o);
     },
@@ -39,9 +55,14 @@ export function AskUser(props: {
         setSelected((s) => Math.min(options.length - 1, s + 1));
         return true;
       }
+      if (multiple && buffer.text === '' && input === ' ') {
+        toggle(selected);
+        return true;
+      }
       const n = Number(input);
       if (buffer.text === '' && Number.isInteger(n) && n >= 1 && n <= options.length) {
-        props.onAnswer(options[n - 1] as string);
+        if (multiple) toggle(n - 1);
+        else props.onAnswer(options[n - 1] as string);
         return true;
       }
       return undefined;
@@ -49,7 +70,13 @@ export function AskUser(props: {
   });
   const [b, at, a] = split(buffer);
   return (
-    <Box flexDirection="column" borderStyle="round" borderColor={c('info')} width={props.width} paddingX={1}>
+    <Box
+      flexDirection="column"
+      borderStyle={plain ? undefined : 'round'}
+      borderColor={c('info')}
+      width={props.width}
+      paddingX={1}
+    >
       <Text color={c('info')} bold>
         {t('question.title')}
       </Text>
@@ -60,6 +87,7 @@ export function AskUser(props: {
           {...(i === selected ? { color: c('text'), backgroundColor: c('bgSelected') } : { color: c('textMuted') })}
         >
           {i === selected ? '› ' : '  '}
+          {multiple ? `${ticked.has(i) ? glyphs.todoDone : glyphs.todoPending} ` : ''}
           {i + 1}. {o}
         </Text>
       ))}
@@ -68,7 +96,7 @@ export function AskUser(props: {
         <Text inverse>{at}</Text>
         {a}
       </Text>
-      <Text color={c('textSubtle')}>{t('question.keys')}</Text>
+      <Text color={c('textSubtle')}>{t(multiple ? 'question.keysMultiple' : 'question.keys')}</Text>
     </Box>
   );
 }

@@ -233,7 +233,7 @@ Update this table whenever a task changes state (R10).
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
 | 2 — Providers & core loop | M1 | 10 | 6 | 🟨 | 2026-12-14 | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 12 | 🟨 (macOS done; 3-OS runs + CODEOWNERS approvals open, D16) | 2026-12-14 | |
-| 4 — TUI, themes & settings | M3 | 12 | 6 | 🟨 | 2026-12-14 | |
+| 4 — TUI, themes & settings | M3 | 12 | 7 | 🟨 | 2026-12-14 | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
 | 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
 | 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
@@ -946,17 +946,17 @@ Update this table whenever a task changes state (R10).
 **Meta:** P0 · 5 pts · Depends on 3.6, 4.2 · FRs FR-4.3 (UI), FR-5.4, FR-7.5
 📚 **Specs:** [S04] S6.5 · [S03] §6 (`PermissionDialog`, `Picker`) · [S11] §3 (dialog table) · [S08] §3.2 · [S09] §3 (picker columns)
 ♻️ **Prototype:** `ModelPicker` (↑/↓/Enter/Esc, price column, ✓ current) and the y/n approval box in `src/cli.tsx`.
-- [ ] `components/Picker.tsx`: shared fuzzy list (`fuzzysort`), secondary column, keyboard-only
-- [ ] `dialogs/PermissionDialog.tsx`: `⚠ Allow <tool>?`, diff/command/domain preview, options 1–5, editable session pattern, feedback input
-- [ ] `dialogs/ModelPicker.tsx`: search, groups Favourites / Recent / by provider, columns context + $ in/out + tags (vision, reasoning, free, chat only), Tab toggles favourite; Ctrl+M (alt Ctrl+O)
-- [ ] `dialogs/AgentPicker.tsx`, `dialogs/ThemePicker.tsx` (live preview), `dialogs/SessionPicker.tsx` (shell; data in Phase 5)
-- [ ] `dialogs/AskUser.tsx`: options or text; Esc cancels
-- [ ] Dialog queue from reducer (one at a time, request order)
-- [ ] AC tests 1–3
+- [x] `components/Picker.tsx`: shared fuzzy list (`fuzzysort`), secondary column, keyboard-only — 2026-12-14 · claude-code (`rankItems` dedupes rows sharing a value (a model in Favourites and its provider))
+- [x] `dialogs/PermissionDialog.tsx`: `⚠ Allow <tool>?`, diff/command/domain preview, options 1–5, editable session pattern, feedback input — 2026-12-14 · claude-code (preview via DiffView / domain / text; Tab edits the rule)
+- [x] `dialogs/ModelPicker.tsx`: search, groups Favourites / Recent / by provider, columns context + $ in/out + tags (vision, reasoning, free, chat only), Tab toggles favourite; Ctrl+M (alt Ctrl+O) — 2026-12-14 · claude-code (favourites/recent in `<state>/model-prefs.json`; Ctrl+O only, see D41)
+- [x] `dialogs/AgentPicker.tsx`, `dialogs/ThemePicker.tsx` (live preview), `dialogs/SessionPicker.tsx` (shell; data in Phase 5) — 2026-12-14 · claude-code (AgentPicker needs `CoreAPI.listAgents` (Task 6.1): until then `/agent` says so; SessionPicker selection says resume is Task 5.7)
+- [x] `dialogs/AskUser.tsx`: options or text; Esc cancels — 2026-12-14 · claude-code (multiple: Space / numbers tick)
+- [x] Dialog queue from reducer (one at a time, request order) — 2026-12-14 · claude-code
+- [x] AC tests 1–3 — 2026-12-14 · claude-code (`test/components/dialogs.test.tsx`)
 
 **Task DoD**
-- [ ] AC tests pass · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · changeset — 2026-12-14 · claude-code
+- [x] Tracker + Progress log updated — 2026-12-14 · claude-code
 
 ### Task 4.8 — S6.4 Input box, history, mentions and palette
 **Meta:** P0 · 8 pts · Depends on 4.2 · FRs FR-2.9, FR-6.2 (UI), FR-7.3, FR-7.4
@@ -1588,6 +1588,7 @@ Add a row whenever a spec is unclear, two specs conflict, or you deviate from th
 | D38 | 2026-12-14 | Welcome box (owner request) | [S03]/[S11] define no startup banner; the owner asked for a large logo with a boxed session summary. It uses only [S03] §1 brand elements (`✦`, Naija Green primary, Harmattan Sand accent) and sits in `<Static>`, so it is written once. The [S11] §2 header line (project · branch · agent badge) moves into the box; the live header and badge of Task 4.6 still apply. Values are the startup ones: after `/model` the status bar shows the new model. | claude-code | Task 4.2 follow-up |
 | D39 | 2026-12-14 | Syntax highlighting (Task 4.4) | (a) `shiki/core` with the JavaScript regex engine (no WASM) and an explicit list of 32 grammars, each a lazy chunk; `shiki/langs` (all ~200) is not used because the bundler would emit every grammar. Unknown fence labels stay plain. (b) No shiki themes: a generated theme maps TextMate scopes to placeholder colours that map back to `syntax.*` tokens, so all 13 themes and every colour depth work. (c) `<Static>` writes once, so a finished item whose code is not highlighted yet stays in the live region until it is (cap 1.5 s, then plain). (d) OSC 8 only on known terminals (`FORCE_HYPERLINK` overrides; off in tmux/screen/CI/Apple Terminal); elsewhere the URL follows the label. (e) Cost: npm bundle +2.6 MB (8.1 of 10 MB); revisit the grammar list if the budget gets tight. | claude-code | Task 4.4 |
 | D40 | 2026-12-14 | Ctrl+E and `<Static>` (Task 4.5) | Finished cards are in `<Static>` and cannot be redrawn, so Ctrl+E toggles the last card while it is still live and otherwise prints the last finished card again below, in full. Ctrl+E no longer moves to the line end in the input box (End does), because [S03] §7 gives it to expand. | claude-code | Task 4.5 |
+| D41 | 2026-12-14 | Model picker key and pick-lists (Task 4.7) | Ctrl+M sends the same byte as Enter (CR) in terminals without the kitty keyboard protocol, so the model picker opens with Ctrl+O, the alternative [S03] §7 names. Favourite and recent models live in `<state>/model-prefs.json` (written by the CLI), not in config, because they are usage history rather than settings. | claude-code | Task 4.7 |
 
 ## Progress log
 
@@ -1644,6 +1645,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 4.4 | claude-code | Completed: lazy shiki highlighting (`shiki/core` + JavaScript regex engine, 32 grammars as lazy chunks, colours from the theme's `syntax.*` via placeholder theme), Static gate (a finished reply with code waits in the live region until highlighted, ≤ 1.5 s), OSC 8 links with terminal detection, `ui.codeLineNumbers`, grapheme-safe wrapping; AC1 snapshots, AC2 lazy-import + no static shiki import, AC3 one block render per streamed chunk. npm bundle 5.5 → 8.1 MB (budget 10). Built bundle checked in a PTY | D39 |
 | 2026-12-14 | 4.5 | claude-code | Tool cards: one line with key arg, diff stat, exit badge, elapsed; DiffView unified/split (≥ 140 cols) with line numbers and word-level highlights; BashOutput live 10-line tail; cards grouped across the Static/live boundary; Ctrl+E (input box Ctrl+E end-of-line dropped, End stays). Fixed: failed tool errors (sent in `output`) were shown as just "failed". PTY: read → edit (diff) → bash exit 3 → Ctrl+E | D40 |
 | 2026-12-14 | 4.6 | claude-code | Status bar: agent · model, mode badge (YOLO/PLAN/EDITS), context meter from the last step’s input tokens / catalogue window, ↑↓ tokens, cost est.; < 100 cols no tokens, < 80 short model; `ui.showCost`/`showTokens`. Todo panel boxed, docked right ≥ 120 cols, Ctrl+T hides. Notifications (bell / OS) when a turn > 30 s ends or asks permission. `ui.diffStyle` honoured. Dirty `●` after the branch. CLI passes the permission mode instead of a YOLO badge | |
+| 2026-12-14 | 4.7 | claude-code | Shared fuzzy `Picker` (fuzzysort, groups, secondary column, tags, live `onMove`); ModelPicker groups Favourites/Recent/provider, context + price + tags, Tab ★ (prefs file in state dir), Ctrl+O; AgentPicker (graceful until Task 6.1); ThemePicker with live preview through the theme context, ⏎ saves to user config; SessionPicker shell; PermissionDialog DiffView/domain previews + editable rule; AskUser multiple; dialogs moved to `DialogHost.tsx` (app.tsx < 400 lines). PTY: /theme preview + save | D41 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

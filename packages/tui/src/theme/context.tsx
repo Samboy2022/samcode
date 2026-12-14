@@ -20,6 +20,8 @@ export interface ThemeContextValue {
   /** `ui.showCost` / `ui.showTokens` in the status bar (default on). */
   showCost: boolean;
   showTokens: boolean;
+  /** Live theme preview for the theme picker; undefined restores the configured theme. */
+  preview?: (name: string | undefined) => void;
 }
 
 export interface UiOptions {

@@ -45,6 +45,9 @@ export type Dialog =
   | ({ kind: 'permission' } & SamCodeEventDataMap['permission.asked'])
   | ({ kind: 'question' } & SamCodeEventDataMap['question.asked'])
   | { kind: 'model' }
+  | { kind: 'agent' }
+  | { kind: 'theme' }
+  | { kind: 'sessions' }
   | { kind: 'login'; mode: 'login' | 'logout'; provider?: string };
 
 export interface UiState {
@@ -89,7 +92,7 @@ export function initialState(o: { model?: ModelRef; banner?: boolean } = {}): Ui
 const OUTPUT_TAIL = 4000;
 
 /** Dialogs the user opened (not the agent): they stay open when a turn ends. */
-const userDialog = (d: Dialog): boolean => d.kind === 'model' || d.kind === 'login';
+const userDialog = (d: Dialog): boolean => d.kind !== 'permission' && d.kind !== 'question';
 const FINISHED: ReadonlySet<ToolCallPart['state']> = new Set(['completed', 'failed', 'denied', 'cancelled']);
 
 function textOf(m: Message): string {

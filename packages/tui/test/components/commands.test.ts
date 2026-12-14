@@ -8,6 +8,9 @@ function ctx() {
     openModelPicker: vi.fn(),
     openLogin: vi.fn(),
     setModel: vi.fn(async () => undefined),
+    openPicker: vi.fn(),
+    setAgent: vi.fn(async () => undefined),
+    setTheme: vi.fn(async () => undefined),
     newSession: vi.fn(async () => undefined),
     exit: vi.fn(),
   };
@@ -15,6 +18,20 @@ function ctx() {
 }
 
 describe('slash commands', () => {
+  it('/agent, /theme and /resume open pickers; with a name they switch', async () => {
+    const { c } = ctx();
+    await runSlashCommand('/agent', c);
+    await runSlashCommand('/theme', c);
+    await runSlashCommand('/resume', c);
+    expect(c.openPicker).toHaveBeenNthCalledWith(1, 'agent');
+    expect(c.openPicker).toHaveBeenNthCalledWith(2, 'theme');
+    expect(c.openPicker).toHaveBeenNthCalledWith(3, 'sessions');
+    await runSlashCommand('/agent plan', c);
+    await runSlashCommand('/theme nord', c);
+    expect(c.setAgent).toHaveBeenCalledWith('plan');
+    expect(c.setTheme).toHaveBeenCalledWith('nord');
+  });
+
   it('/model opens the picker; /model <ref> sets it; a bad ref is refused', async () => {
     const { c, notes } = ctx();
     await runSlashCommand('/model', c);
