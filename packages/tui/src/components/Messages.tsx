@@ -3,12 +3,11 @@
  * text for now; Markdown rendering replaces `AssistantText` in Task 4.4.
  */
 import { Box, Text } from 'ink';
-import { t } from '../i18n/en.js';
 import type { DoneItem, LiveMessage, NoteTone } from '../state/reducer.js';
 import { useTheme } from '../theme/context.js';
 import type { TokenName } from '../theme/tokens.js';
-import { Header } from './Header.js';
 import { ToolCard } from './ToolCard.js';
+import { Welcome, type WelcomeInfo } from './Welcome.js';
 
 const TONE: Record<NoteTone, TokenName> = {
   info: 'textMuted',
@@ -31,19 +30,22 @@ export interface HeaderInfo {
   branch?: string;
   agent: string;
   width: number;
+  welcome?: WelcomeInfo;
 }
 
-/** Top of the conversation: the [S11] §2 header, then where and with which model SamCode runs. */
+/** Top of the conversation: the welcome box with the session summary. */
 export function Banner(props: { model?: string; cwd: string; header: HeaderInfo }) {
-  const { theme } = useTheme();
-  const c = theme.color;
+  const { welcome, ...h } = props.header;
+  const info: WelcomeInfo = { ...welcome, ...(props.model && !welcome?.model ? { model: props.model } : {}) };
   return (
-    <Box flexDirection="column" marginBottom={1}>
-      <Header {...props.header} />
-      <Text color={c('textSubtle')}>
-        {props.cwd} · {props.model ?? t('status.noModel')}
-      </Text>
-    </Box>
+    <Welcome
+      info={info}
+      project={h.project}
+      cwd={props.cwd}
+      agent={h.agent}
+      width={h.width}
+      {...(h.branch ? { branch: h.branch } : {})}
+    />
   );
 }
 

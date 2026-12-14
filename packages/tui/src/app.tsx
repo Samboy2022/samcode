@@ -13,6 +13,7 @@ import { InputBox } from './components/InputBox.js';
 import { DoneItemView, LiveRegion } from './components/Messages.js';
 import { StatusBar } from './components/StatusBar.js';
 import { TodoPanel } from './components/TodoPanel.js';
+import type { WelcomeInfo } from './components/Welcome.js';
 import { AskUser } from './dialogs/AskUser.js';
 import { LoginDialog } from './dialogs/LoginDialog.js';
 import { ModelPicker } from './dialogs/ModelPicker.js';
@@ -39,6 +40,8 @@ export interface AppProps {
   frameMs?: number;
   /** Persist a model chosen with /model (user config). */
   saveModel?: (ref: ModelRef) => Promise<void>;
+  /** Summary for the welcome box (version, model and provider names, effort). */
+  welcome?: WelcomeInfo;
   /** `/login` and `/logout`; without it they explain how to log in from a terminal. */
   auth?: AuthBridge;
 }
@@ -176,6 +179,7 @@ export function App(props: AppProps) {
                 agent: props.agent ?? 'build',
                 width,
                 ...(props.branch ? { branch: props.branch } : {}),
+                ...(props.welcome ? { welcome: props.welcome } : {}),
               }}
               {...(state.model ? { model: state.model } : {})}
             />

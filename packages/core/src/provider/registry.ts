@@ -166,6 +166,11 @@ export class ProviderRegistry {
     return def.load(settings);
   }
 
+  /** Display name of a provider ("OpenRouter"), the id when unknown. No key lookups. */
+  providerName(id: string): string {
+    return this.#name(id);
+  }
+
   #name(id: string): string {
     if (id === SAMCODE_PROVIDER_ID) return 'SamCode Cloud';
     return this.#custom.get(id)?.name ?? this.#defs.get(id)?.name ?? id;

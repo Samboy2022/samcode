@@ -71,7 +71,9 @@ describe('App', () => {
     await tick(50);
     const out = plain(stdout.output);
     expect(count(out, 'FIRST-ANSWER done.')).toBe(1);
-    expect(count(out, 'samcode · demo · main')).toBe(1);
+    // The welcome box is static too.
+    expect(count(out, 'the open-source coding agent')).toBe(1);
+    expect(count(out, 'demo · main')).toBe(1);
     // The typed text also shows inside the input box (│ › …); the conversation line has no border.
     expect(out.split('\n').filter((l) => l === '› list files')).toHaveLength(1);
     expect(out).toContain('✓ list src');

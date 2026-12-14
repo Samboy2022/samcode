@@ -9,6 +9,7 @@ import { launchTui, readGitBranch } from '@samcode-code/tui';
 import { createAuthBridge } from '../auth-bridge.js';
 import type { CliContext } from '../core.js';
 import { buildSessionCore, findProjectRoot } from '../session-core.js';
+import { samcodeVersion } from '../version.js';
 
 export interface InteractiveOptions {
   prompt: string[];
@@ -42,6 +43,15 @@ export async function startInteractive(opts: InteractiveOptions, ctx: CliContext
   const watcher = new AbortController();
   core.configService.watch(watcher.signal);
   const branch = readGitBranch(projectDir);
+  const provider = core.model?.split('/')[0];
+  const modelName = core.model ? core.catalog.get(core.model)?.name : undefined;
+  const welcome = {
+    version: samcodeVersion(),
+    ...(core.model ? { model: core.model } : {}),
+    ...(modelName ? { modelName } : {}),
+    ...(provider ? { provider: core.registry.providerName(provider) } : {}),
+    ...(core.config.reasoning?.effort ? { effort: core.config.reasoning.effort } : {}),
+  };
   try {
     await launchTui({
       client: core.client,
@@ -56,6 +66,7 @@ export async function startInteractive(opts: InteractiveOptions, ctx: CliContext
       ...(opts.plain ? { plain: true } : {}),
       ...(core.permissionMode === 'auto' ? { badge: 'YOLO' } : {}),
       // /model choices are remembered in the user config (prototype check #14).
+      welcome,
       saveModel: (ref) => core.client.updateConfig('user', { model: ref }),
       auth: createAuthBridge({
         auth: core.auth,
