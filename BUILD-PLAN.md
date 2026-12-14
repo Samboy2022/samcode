@@ -479,13 +479,13 @@ Update this table whenever a task changes state (R10).
 ### Task 2.3 — S2.2 OpenAI-compatible custom providers
 **Meta:** P0 · 3 pts · Depends on 2.2 · FRs FR-5.1
 📚 **Specs:** [S04] S2.2 · [S09] §2.1 · [S10] §2 (`provider` key)
-- [ ] Minimal Zod schema for the `provider` block in `core/src/config/schema.ts` (full ConfigService comes in Task 4.1; for now load user config read-only)
-- [ ] `{env:NAME}` and `{file:path}` substitution helper (shared later by ConfigService)
-- [ ] Custom `headers` passed through; `apiKey` optional
-- [ ] Models declared in config become `ModelInfo` entries with their prices
-- [ ] AC1 test: config from [S09] §2.1 resolves, including env substitution and headers (mock HTTP)
-- [ ] AC2: manual smoke against LM Studio and vLLM (record in Progress log)
-- [ ] AC3 test: configured models appear in `listModels()` with given prices
+- [x] Minimal Zod schema for the `provider` block in `core/src/config/schema.ts` (full ConfigService comes in Task 4.1; for now load user config read-only) (`config/schema.ts` (Phase 2 keys only, `looseObject`); `config/load.ts` reads the user layer only: project config could redirect keys before folder trust exists (D18)) — 2026-12-14 · claude-code
+- [x] `{env:NAME}` and `{file:path}` substitution helper (shared later by ConfigService) (`config/substitute.ts`) — 2026-12-14 · claude-code
+- [x] Custom `headers` passed through; `apiKey` optional — 2026-12-14 · claude-code
+- [x] Models declared in config become `ModelInfo` entries with their prices (`provider/custom.ts`; no `cost` → price unknown (D18)) — 2026-12-14 · claude-code
+- [x] AC1 test: config from [S09] §2.1 resolves, including env substitution and headers (mock HTTP) (real HTTP round-trip to a local server checks `Authorization` + `X-Team`) — 2026-12-14 · claude-code
+- [ ] AC2: manual smoke against LM Studio and vLLM (record in Progress log) ⛔ owner — neither is installed on the dev Mac (2026-12-14); adapter path covered by the AC1 HTTP test
+- [ ] AC3 test: configured models appear in `listModels()` with given prices (in progress — conversion tested; `listModels()` lands with the catalogue in Task 2.5)
 
 **Task DoD**
 - [ ] AC tests pass · docs "Custom providers" stub · changeset
@@ -1565,6 +1565,7 @@ Add a row whenever a spec is unclear, two specs conflict, or you deviate from th
 | D15 | 2026-12-10 | GitHub Actions: every run ends in `startup_failure` before any job starts, even a one-step `echo hello` probe | Account-level problem (most likely Actions billing for private repos: payment method / spending limit / minutes, or a locked account), not the workflow (actionlint clean). **Owner to check github.com/settings/billing**, or make the repo public. Tasks 1.4 (AC2/AC3), 1.5 and the Phase 1 exit gate wait on this. **Re-checked 2026-12-14:** still failing (runs on aa2f6aa, 2026-12-12). `GET /actions/workflows` returns `total_count: 0` and every run is bound to a placeholder workflow `path: "BuildFailed"`, `state: deleted`, so GitHub never parses `ci.yml`. Repo Actions permissions are fine (`enabled: true`, `allowed_actions: all`). Billing can't be read with the current token (needs `gh auth refresh -s user`). **Cause confirmed 2026-12-14:** repo made public; `ci.yml` now registers, but every job is annotated "The job was not started because your account is locked due to a billing issue." Owner must clear the lock at github.com/settings/billing (public repos then run free). | owner (pending) | Phase 1 |
 | D16 | 2026-12-14 | Phase 1 can't close: CI can't run while the GitHub account is billing-locked (D15) | **Owner decision: Mac first.** Phase 1 is closed except its CI-dependent items (1.4 AC2/AC3, all of 1.5, branch protection, DCO, PR #2 merge), which stay open. Phase 2 starts now (R6 waiver). Until CI runs, every task is verified on macOS only (`bun run typecheck && bun run lint && bun run test`) and its Windows/Linux checks are marked "pending D16". Code must still be written Windows-safe (golden rule 8). The owner tests Windows and Linux after the implementations. Close before public beta (Phase 5) at the latest. | owner (samboy) | Phase 1 → 2 |
 | D17 | 2026-12-14 | [S05] §4 uses types the specs never define (`SessionDetail`, `UserInput`, `TurnHandle`, `PermissionAnswer`, `CostTotals`, `FinishReason`, `EventFilter`, `ProviderInfo`, `AgentInfo`, `CommandInfo`, `ResolvedConfig`, `ConfigScope`, `McpServerStatus`), and event `data` shapes are not specified | Follow [S14] §2–§3 wherever it shows a wire shape (`PermissionAnswer = { answer: once\|session\|project\|deny, pattern?, feedback? }`, `UserInput = { parts, agent?, model? }`, `TurnHandle = { sessionId, turnId }`, `permission.asked.data.requestId`, `message.part.delta.data.text`). Everything else is minimal and grows with its owning task; `FinishReason` mirrors the AI SDK; `ConfigScope = user\|project\|local` ([S10] §1 layers 6/5/4); `ResolvedConfig` is a placeholder until Task 4.1. New error codes `NOT_IMPLEMENTED`, `INTERNAL`. Open for Task 2.8/3.11: [S05] §7.1 has no edge for ending a turn from `tool_running` (repetition stop, `maxSteps` reached); add one then. | claude-code | Task 2.1 |
+| D18 | 2026-12-14 | Config details Phase 2 needs before `ConfigService` (Task 4.1) | (a) Only the **user** config layer is loaded until folder trust exists: a project `.samcode/config.jsonc` could set a provider `baseURL` and receive the user's key ([S16] T4). (b) `{env:X}` unset / `{file:p}` unreadable → empty string + warning, not a hard error; an empty `apiKey` counts as unset. (c) `ModelInfo.cost` is required by [S09] §3, so "price unknown" ([S09] §8 `—`) = input and output both 0 and not `free: true`. (d) Config model defaults: context 128,000, maxOutput 8,192, tools true. (e) `provider.<built-in id>` without `type` = overrides (`baseURL`, `headers`, `apiKey`); unknown id without `type` → `CONFIG_INVALID`; `provider.samcode` refused. | claude-code | Task 2.3 |
 
 ## Progress log
 
@@ -1589,6 +1590,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | Phase 1→2 | claude-code | D16 recorded (owner): Mac-first; Phase 1 closed except CI items; Phase 2 started | Windows/Linux checks pending D16 |
 | 2026-12-14 | 2.1 | claude-code | `SamCodeEvent` (22 names, spec-checked) + `EventBus` (filters, ordered re-entrant delivery, listener isolation); [S05] §5 types + Zod schemas (type-equality tested); `CoreAPI` + `InProcessCoreClient` stubs; `TurnStateMachine`; 166 tests, core 100 % lines (macOS) | D17; Windows/Linux pending D16. Next: Task 2.2 |
 | 2026-12-14 | 2.2 | claude-code | `ProviderRegistry` on AI SDK 7.1.5: 16 lazy adapters (factory per provider, cached, retried after a failed load), `samcode` reserved (cloud token only), `disabledProviders`/`enabledProviders`, `AUTH_FAILED` for missing keys, `CredentialSource` seam for Task 2.4; nightly.yml stub; 201 tests (macOS) | AC1 real-key run is Task 2.6 + owner secrets |
+| 2026-12-14 | 2.3 (partial) | claude-code | JSONC user-config loader with file:line errors, `{env:}`/`{file:}` substitution, minimal schema, custom OpenAI-compatible providers + built-in overrides, config models → `ModelInfo`; AC1 proven over real HTTP; 214 tests (macOS) | AC2 needs LM Studio + vLLM (owner); AC3 completes in 2.5 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

@@ -16,6 +16,22 @@ export {
   type SamCodeEventType,
   type Unsubscribe,
 } from './bus/events.js';
+export { type LoadedConfig, loadUserConfig, parseConfig } from './config/load.js';
+export {
+  ConfigSchema,
+  type ProviderConfig,
+  type ProviderModelConfig,
+  type ReasoningEffort,
+  type SamCodeConfig,
+} from './config/schema.js';
+export { type SubstituteContext, substitute } from './config/substitute.js';
+export {
+  configModelInfo,
+  guessFamily,
+  isPriceUnknown,
+  type ResolvedProviderConfig,
+  resolveProviderConfig,
+} from './provider/custom.js';
 export { isModelRef, parseModelRef } from './provider/model-ref.js';
 export {
   BUILT_IN_PROVIDERS,
