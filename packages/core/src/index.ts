@@ -56,6 +56,7 @@ export {
   type ResolvedProviderConfig,
   resolveProviderConfig,
 } from './provider/custom.js';
+export { loadMockScript, MockScriptFileSchema, testModelOverride } from './provider/mock/script-file.js';
 export { isModelRef, parseModelRef } from './provider/model-ref.js';
 export {
   BUILT_IN_PROVIDERS,

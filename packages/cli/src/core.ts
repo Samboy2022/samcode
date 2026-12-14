@@ -14,6 +14,7 @@ import {
   type SamCodeConfig,
   type SamCodePaths,
   type SecretBackend,
+  testModelOverride,
 } from '@samcode-code/core';
 import { openInBrowser, type Prompter, terminalPrompter } from './prompt.js';
 
@@ -63,9 +64,11 @@ export function loadCliCore(ctx: CliContext): CliCore {
     ...(ctx.secretBackend ? { backend: ctx.secretBackend } : {}),
     onWarning: (m) => ctx.warn?.(`warning: ${m}\n`),
   });
+  const modelOverride = testModelOverride(ctx.env); // SAMCODE_TEST_MODEL=mock:<file> ([S15] §2)
   const registry = new ProviderRegistry({
     env: ctx.env,
     credentials: auth,
+    ...(modelOverride ? { modelOverride } : {}),
     custom: resolved.custom,
     overrides: resolved.overrides,
     disabled: config.disabledProviders ?? [],

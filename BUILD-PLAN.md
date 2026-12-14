@@ -533,15 +533,15 @@ Update this table whenever a task changes state (R10).
 ### Task 2.6 — Mock model and test harness
 **Meta:** P0 · 3 pts · Depends on 2.2 · (enabler for every loop test)
 📚 **Specs:** [S15] §2 (script API, simulations), §1 (layers) · [S04] S1.4 (`SAMCODE_TEST_MODEL`)
-- [ ] `core/test/mock-model.ts`: `MockLanguageModel` implementing the AI SDK model interface
-- [ ] Script helpers `script([...])`, `toolCall(name, input)`, `text(str)`, `reasoning(str)`
-- [ ] Simulations: chunked streaming, 429 then success, context-length error, malformed tool JSON, reasoning parts
-- [ ] `SAMCODE_TEST_MODEL=mock:<script-file>` makes `ProviderRegistry` return the mock
-- [ ] Temp-dir fixture helper for tool tests
-- [ ] Wire the nightly provider smoke job from Task 2.2 (3-step tool task, opens an issue on failure)
+- [x] `core/test/mock-model.ts`: `MockLanguageModel` implementing the AI SDK model interface (implementation in `src/provider/mock/` so the built CLI can use it; `test/mock-model.ts` re-exports) — 2026-12-14 · claude-code
+- [x] Script helpers `script([...])`, `toolCall(name, input)`, `text(str)`, `reasoning(str)` (plus `step()`, `malformedToolCall()`, `rateLimited()`, `contextLengthExceeded()`, `hang()`) — 2026-12-14 · claude-code
+- [x] Simulations: chunked streaming, 429 then success, context-length error, malformed tool JSON, reasoning parts (verified through the real `streamText`) — 2026-12-14 · claude-code
+- [x] `SAMCODE_TEST_MODEL=mock:<script-file>` makes `ProviderRegistry` return the mock (JSON script format documented in `script-file.ts`; wired in `loadCliCore`) — 2026-12-14 · claude-code
+- [x] Temp-dir fixture helper for tool tests (`test/fixtures.ts`) — 2026-12-14 · claude-code
+- [ ] Wire the nightly provider smoke job from Task 2.2 (3-step tool task, opens an issue on failure) (in progress — needs `samcode run`, wired with Task 2.10)
 
 **Task DoD**
-- [ ] Mock used by at least one passing test · changeset (internal)
+- [x] Mock used by at least one passing test · changeset (internal) (macOS only, D16) — 2026-12-14 · claude-code
 - [ ] Tracker + Progress log updated
 
 ### Task 2.7 — S3.1 Session model and storage
@@ -1593,6 +1593,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 2.3 (partial) | claude-code | JSONC user-config loader with file:line errors, `{env:}`/`{file:}` substitution, minimal schema, custom OpenAI-compatible providers + built-in overrides, config models → `ModelInfo`; AC1 proven over real HTTP; 214 tests (macOS) | AC2 needs LM Studio + vLLM (owner); AC3 completes in 2.5 |
 | 2026-12-14 | 2.5 | claude-code | `@samcode-code/models` (models.dev/OpenRouter/Ollama mappers, generator, 976-model snapshot), `ModelCatalog` (4 layers, disk-only load, silent daily refresh, shared concurrent refresh, atomic cache write), `CoreAPI.listModels/listProviders`, `samcode models`; closes 2.3 AC3; 231 tests (macOS) | 2.3 still open on AC2 (owner) |
 | 2026-12-14 | 2.4 (partial) | claude-code | `AuthStore` (flag→env→config→keychain, lazy backend), keychain + AES-GCM file fallback, `verifyKey` probes, OpenRouter OAuth PKCE, `DeviceFlowAuth`, `samcode auth login/logout/list`, prototype `.env` loading removed; real keychain round-trip OK on macOS; 252 tests | Owner: AC3 browser login, security review (CODEOWNERS) |
+| 2026-12-14 | 2.6 (partial) | claude-code | `MockLanguageModel` (LanguageModelV4) + JSON script files via `SAMCODE_TEST_MODEL`, fixtures; all simulations checked through real `streamText` | Nightly wiring after 2.10 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md
