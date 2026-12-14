@@ -22,7 +22,8 @@ export interface ToolContext {
   cwd: string;
   signal: AbortSignal;
   onOutput(chunk: string): void;
-  ask(q: Question): Promise<string>;
+  /** Ask the user (`ask_user`); a list when `multiple`. Headless: a "no user available" text. */
+  ask(q: Question): Promise<string | string[]>;
 }
 
 export interface ToolResult {

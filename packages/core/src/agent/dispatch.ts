@@ -9,6 +9,7 @@ import type { EventBus } from '../bus/bus.js';
 import type { CheckpointStore } from '../checkpoint/store.js';
 import type { PermissionEngine } from '../permission/engine.js';
 import type { Session } from '../session/session.js';
+import { NO_USER_ANSWER } from '../tool/ask_user/index.js';
 import { shellCwd } from '../tool/bash/background.js';
 import type { ToolRegistry } from '../tool/registry.js';
 import { resolvePath } from '../tool/shared/paths.js';
@@ -16,6 +17,7 @@ import { truncateOutput } from '../tool/truncate.js';
 import type { PermissionSubject, Question, ToolDef } from '../tool/types.js';
 import { ERROR_CODES } from '../util/errors.js';
 import { newId } from '../util/id.js';
+import type { QuestionRequest } from './question-broker.js';
 
 export const MAX_PARALLEL = 8;
 
@@ -51,7 +53,10 @@ export interface DispatchContext {
   }) => Promise<PermissionAnswer>;
   /** Drop a pending ask whose turn was interrupted (the broker's `cancel`). */
   cancelAsk?: (requestId: string) => void;
-  askUser?: (q: Question) => Promise<string>;
+  /** Answers an `ask_user` question; without it the tool gets NO_USER_ANSWER (headless). */
+  askUser?: (q: QuestionRequest) => Promise<string | string[]>;
+  /** Drop a pending question whose turn was interrupted (the broker's `cancel`). */
+  cancelQuestion?: (requestId: string) => void;
   truncateDir?: string;
   now?: () => Date;
   /** Called once when the first permission ask of the step starts (turn → tool_pending_permission). */
@@ -251,6 +256,31 @@ async function checkpoint(ctx: DispatchContext, p: Prepared, tool: ToolDef): Pro
   }
 }
 
+/** `ask_user` ([S08] §2): `question.asked`, then wait for `answerQuestion`, one dialog at a time. */
+function askQuestion(ctx: DispatchContext, q: Question): Promise<string | string[]> {
+  const askUser = ctx.askUser;
+  if (askUser === undefined) return Promise.resolve(NO_USER_ANSWER);
+  return inAskQueue(ctx.session, async () => {
+    if (ctx.signal.aborted) throw ctx.signal.reason ?? new DOMException('Interrupted', 'AbortError');
+    const requestId = newId('req');
+    // The turn stays tool_running ([S05] §7.1 has no question state); the dialog comes from the event.
+    ctx.bus?.emit('question.asked', { requestId, ...q }, { sessionId: ctx.session.id });
+    let onAbort: (() => void) | undefined;
+    const aborted = new Promise<never>((_, reject) => {
+      onAbort = () => {
+        ctx.cancelQuestion?.(requestId);
+        reject(ctx.signal.reason ?? new DOMException('Interrupted', 'AbortError'));
+      };
+      ctx.signal.addEventListener('abort', onAbort, { once: true });
+    });
+    try {
+      return await Promise.race([askUser({ requestId, ...q }), aborted]);
+    } finally {
+      if (onAbort) ctx.signal.removeEventListener('abort', onAbort);
+    }
+  });
+}
+
 async function execute(ctx: DispatchContext, p: Prepared): Promise<void> {
   const tool = p.tool as ToolDef;
   Object.assign(p.part, { state: 'running', startedAt: (ctx.now?.() ?? new Date()).toISOString() });
@@ -264,7 +294,7 @@ async function execute(ctx: DispatchContext, p: Prepared): Promise<void> {
       signal: ctx.signal,
       onOutput: (text) =>
         ctx.bus?.emit('tool.output', { callId: p.call.callId, stream: 'stdout', text }, { sessionId: ctx.session.id }),
-      ask: ctx.askUser ?? (async () => 'No user is available to answer.'),
+      ask: (q) => askQuestion(ctx, q),
     });
     if (ctx.signal.aborted) return finish(ctx, p, { state: 'cancelled', output: result.output });
     const { output, truncatedPath } = truncateOutput(result.output, p.call.callId, ctx.truncateDir);

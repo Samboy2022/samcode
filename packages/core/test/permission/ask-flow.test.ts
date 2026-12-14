@@ -190,9 +190,9 @@ posix('ask details', () => {
     expect(t.broker.pending).toEqual([]);
     expect(t.calls().map((c) => c.type === 'tool_call' && c.state)).toEqual(['cancelled']);
     await expect(t.client.answerPermission(requestId, { answer: 'once' })).rejects.toMatchObject({
-      code: 'PERMISSION_REQUEST_NOT_FOUND',
+      code: 'REQUEST_NOT_FOUND',
     });
-    expect(new SamCodeError('PERMISSION_REQUEST_NOT_FOUND', 'x').hint).toMatch(/^Answer the request/);
+    expect(new SamCodeError('REQUEST_NOT_FOUND', 'x').hint).toMatch(/^Answer the request/);
     expect(existsSync(join(t.h.project.dir, '.samcode'))).toBe(false);
   });
 });

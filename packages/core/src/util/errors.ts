@@ -60,8 +60,8 @@ export const ERROR_CODES = {
     summary: 'No session with that id exists in this project.',
     hint: "Run `samcode sessions` to list this project's sessions.",
   },
-  PERMISSION_REQUEST_NOT_FOUND: {
-    summary: 'The permission request was already answered, cancelled or never existed.',
+  REQUEST_NOT_FOUND: {
+    summary: 'The permission or question request was already answered, cancelled or never existed.',
     hint: 'Answer the request shown now; a cancelled turn drops its pending requests.',
   },
   AUTO_MODE_REFUSED: {

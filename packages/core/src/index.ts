@@ -1,6 +1,7 @@
 /** Package name, used in diagnostics and by the scaffold test. */
 export const PACKAGE_NAME = '@samcode-code/core';
 
+export { QuestionBroker, type QuestionRequest } from './agent/question-broker.js';
 export { AgentRunner, type AgentRunnerOptions, DEFAULT_MAX_STEPS, type TurnResult } from './agent/runner.js';
 export { type CoreAPI, InProcessCoreClient, type InProcessCoreClientOptions } from './api/core-api.js';
 export * from './api/schemas.js';
@@ -135,7 +136,9 @@ export {
   TurnStateMachine,
 } from './session/turn-state.js';
 export { JsonlWriter, readJsonl } from './storage/jsonl.js';
+export { askUserTool, NO_USER_ANSWER } from './tool/ask_user/index.js';
 export { defaultTools, ToolRegistry } from './tool/registry.js';
+export { formatTodos, todoReadTool, todoWriteTool } from './tool/todo/index.js';
 export { truncateOutput } from './tool/truncate.js';
 export {
   defineTool,
@@ -158,3 +161,4 @@ export {
 } from './util/logger.js';
 export { type PathContext, projectDataDir, projectHash, resolvePaths, type SamCodePaths } from './util/paths.js';
 export { isSecretKey, REDACTED, redact, redactString } from './util/redact.js';
+export { RequestBroker } from './util/request-broker.js';

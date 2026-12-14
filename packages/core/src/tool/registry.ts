@@ -2,10 +2,12 @@
  * `ToolRegistry` ([S05] §4, [S08] §1): tool definitions, their provider-facing JSON schemas and
  * renderer metadata. `register` checks each tool against the contract.
  */
+
 import { z } from 'zod';
 import type { ModelRef } from '../api/types.js';
 import { applySchemaQuirks, type JsonSchema, QUIRKS, type Quirk } from '../provider/quirks.js';
 import { SamCodeError } from '../util/errors.js';
+import { askUserTool } from './ask_user/index.js';
 import { createBashTool } from './bash/index.js';
 import { bashKillTool } from './bash_kill/index.js';
 import { bashOutputTool } from './bash_output/index.js';
@@ -16,6 +18,7 @@ import { createListTool } from './list/index.js';
 import { multiEditTool } from './multi_edit/index.js';
 import { readTool } from './read/index.js';
 import type { ToolOptions } from './shared/options.js';
+import { todoReadTool, todoWriteTool } from './todo/index.js';
 import type { ToolCategory, ToolDef } from './types.js';
 import { writeTool } from './write/index.js';
 
@@ -91,5 +94,8 @@ export function defaultTools(options: ToolOptions = {}): ToolDef[] {
     createBashTool(options),
     bashOutputTool,
     bashKillTool,
+    todoWriteTool,
+    todoReadTool,
+    askUserTool,
   ];
 }

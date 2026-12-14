@@ -68,6 +68,8 @@ describe('ToolRegistry ([S08] §1)', () => {
             pattern: 'x',
             edits: [{ old_string: 'a', new_string: 'b' }],
             id: 'bash_1',
+            todos: [],
+            question: 'q?',
           };
       const key = t.permissionKey(
         t.input.parse(

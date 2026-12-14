@@ -24,7 +24,7 @@ The message and hint are optional; if you leave them out, the catalogue's summar
 | `CONTEXT_TOO_LONG` | The conversation no longer fits in the model's context window. | Run `/compact`, start a new session with `/new`, or switch to a model with a larger context. |
 | `TURN_IN_PROGRESS` | A prompt was sent while the session was still running a turn. | Wait for the turn to finish, or interrupt it (Esc) first. |
 | `SESSION_NOT_FOUND` | No session with that id exists in this project. | Run `samcode sessions` to list this project's sessions. |
-| `PERMISSION_REQUEST_NOT_FOUND` | The permission request was already answered, cancelled or never existed. | Answer the request shown now; a cancelled turn drops its pending requests. |
+| `REQUEST_NOT_FOUND` | The permission or question request was already answered, cancelled or never existed. | Answer the request shown now; a cancelled turn drops its pending requests. |
 | `AUTO_MODE_REFUSED` | Auto mode (--yolo) was asked for in a folder that is not trusted. | Trust the folder first, or turn the sandbox on, or use acceptEdits mode. |
 | `CHECKPOINT_FAILED` | SamCode could not snapshot the files before a change, so it cannot be undone. | Check free disk space and that git works (`git --version`); the change itself still ran. |
 | `NOT_IMPLEMENTED` | This feature is not built yet in this version of SamCode. | Check the release notes for when it arrives, or use another command for now. |

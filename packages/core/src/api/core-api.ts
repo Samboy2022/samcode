@@ -6,6 +6,7 @@
  * throw `NOT_IMPLEMENTED` until the task named in the message fills them in; `subscribe` already
  * works because the `EventBus` exists.
  */
+import type { QuestionBroker } from '../agent/question-broker.js';
 import type { AgentRunner, TurnResult } from '../agent/runner.js';
 import { EventBus } from '../bus/bus.js';
 import type { EventFilter, SamCodeEvent, Unsubscribe } from '../bus/events.js';
@@ -80,6 +81,8 @@ export interface InProcessCoreClientOptions {
   permissionBroker?: PermissionBroker;
   /** Folder trust decisions (Task 3.8). */
   trust?: TrustStore;
+  /** Pending `ask_user` questions (Task 3.10); pass its `ask`/`cancel` to the runner too. */
+  questionBroker?: QuestionBroker;
 }
 
 function notImplemented(method: string, task: string): never {
@@ -174,8 +177,10 @@ export class InProcessCoreClient implements CoreAPI {
   async revokeTrust(cwd: string): Promise<string | undefined> {
     return this.#trust('revokeTrust').revoke(cwd);
   }
-  async answerQuestion(_requestId: string, _answer: string | string[]): Promise<void> {
-    return notImplemented('answerQuestion', '3.10');
+  /** Answers a `question.asked` event. Unknown or already answered ids throw `REQUEST_NOT_FOUND`. */
+  async answerQuestion(requestId: string, answer: string | string[]): Promise<void> {
+    const broker = this.#o.questionBroker ?? notImplemented('answerQuestion', '3.10');
+    broker.answer(requestId, answer);
   }
   async undo(_sessionId: string): Promise<void> {
     return notImplemented('undo', '5.8');

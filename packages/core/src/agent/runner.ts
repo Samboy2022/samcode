@@ -17,11 +17,11 @@ import { type ReasoningEffort, reasoningOptions } from '../provider/reasoning.js
 import { classifyError, type RetryOptions, withRetry } from '../provider/retry.js';
 import type { Session } from '../session/session.js';
 import { defaultTools, ToolRegistry } from '../tool/registry.js';
-import type { Question } from '../tool/types.js';
 import { isSamCodeError, SamCodeError } from '../util/errors.js';
 import { newId } from '../util/id.js';
 import { dispatchTools } from './dispatch.js';
 import { systemPrompt } from './prompts/system.js';
+import type { QuestionRequest } from './question-broker.js';
 import { runStep, type StepResult } from './step.js';
 
 export const DEFAULT_MAX_STEPS = 100;
@@ -49,7 +49,8 @@ export interface AgentRunnerOptions {
   }) => Promise<PermissionAnswer>;
   /** Drop a pending ask whose turn was interrupted (the broker's `cancel`). */
   cancelAsk?: (requestId: string) => void;
-  askUser?: (q: Question) => Promise<string>;
+  askUser?: (q: QuestionRequest) => Promise<string | string[]>;
+  cancelQuestion?: (requestId: string) => void;
   truncateDir?: string;
   now?: () => Date;
   /** Prices each step and records it in the usage file ([S09] §8). */
@@ -227,6 +228,7 @@ export class AgentRunner {
               ...(o.askPermission ? { askPermission: o.askPermission } : {}),
               ...(o.cancelAsk ? { cancelAsk: o.cancelAsk } : {}),
               ...(o.askUser ? { askUser: o.askUser } : {}),
+              ...(o.cancelQuestion ? { cancelQuestion: o.cancelQuestion } : {}),
               ...(o.truncateDir ? { truncateDir: o.truncateDir } : {}),
               ...(o.now ? { now: o.now } : {}),
               ...(o.checkpoints ? { checkpoints: o.checkpoints } : {}),

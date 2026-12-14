@@ -3,7 +3,7 @@
  * waits here until a client answers by request id. Dispatch shows asks one at a time per session.
  */
 import type { PermissionAnswer } from '../api/types.js';
-import { SamCodeError } from '../util/errors.js';
+import { RequestBroker } from '../util/request-broker.js';
 
 export interface AskRequest {
   requestId: string;
@@ -13,32 +13,15 @@ export interface AskRequest {
   suggestedPattern?: string;
 }
 
-export class PermissionBroker {
-  readonly #pending = new Map<string, (answer: PermissionAnswer) => void>();
+export class PermissionBroker extends RequestBroker<PermissionAnswer> {
+  constructor() {
+    super('permission');
+  }
 
   /** For the runner's `askPermission` option. */
-  readonly ask = (req: AskRequest): Promise<PermissionAnswer> =>
-    new Promise((resolve) => {
-      this.#pending.set(req.requestId, resolve);
-    });
+  readonly ask = (req: AskRequest): Promise<PermissionAnswer> => this.wait(req.requestId);
 
-  answer(requestId: string, answer: PermissionAnswer): void {
-    const resolve = this.#pending.get(requestId);
-    if (resolve === undefined) {
-      throw new SamCodeError('PERMISSION_REQUEST_NOT_FOUND', `No pending permission request ${requestId}.`);
-    }
-    this.#pending.delete(requestId);
-    resolve(answer);
-  }
-
-  /** Drop a request whose turn was interrupted (it is answered with a denial nobody sees). */
-  cancel(requestId: string): void {
-    const resolve = this.#pending.get(requestId);
-    this.#pending.delete(requestId);
-    resolve?.({ answer: 'deny' });
-  }
-
-  get pending(): string[] {
-    return [...this.#pending.keys()];
+  override cancel(requestId: string): void {
+    super.cancel(requestId, { answer: 'deny' });
   }
 }
