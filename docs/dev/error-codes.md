@@ -19,6 +19,7 @@ The message and hint are optional; if you leave them out, the catalogue's summar
 | `FILE_STALE` | A file changed on disk after it was last read, so editing it could lose changes. | Read the file again, then retry the edit. |
 | `PERMISSION_DENIED` | A permission rule or the user denied this action. | Change the permission rules in settings, or approve the action when asked. |
 | `BUDGET_EXCEEDED` | A token, cost or step budget for the session or turn was reached. | Raise the limit in settings (`limits.*`) or start a new session. |
+| `SESSION_NOT_FOUND` | No session with that id exists in this project. | Run `samcode sessions` to list this project's sessions. |
 | `NOT_IMPLEMENTED` | This feature is not built yet in this version of SamCode. | Check the release notes for when it arrives, or use another command for now. |
 | `INTERNAL` | SamCode reached a state that should be impossible (a bug). | Please report it at https://github.com/Samboy2022/samcode/issues with the steps that led to it. |
 

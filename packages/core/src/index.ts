@@ -73,6 +73,9 @@ export {
   ProviderRegistry,
   type ProviderRegistryOptions,
 } from './provider/registry.js';
+export { SessionManager, type SessionManagerOptions } from './session/manager.js';
+export { type HeaderRecord, RECORD_VERSION, type SessionRecord, SessionRecordSchema } from './session/records.js';
+export { Session, type SessionDeps } from './session/session.js';
 export {
   ACTIVE_TURN_STATES,
   canTransition,
@@ -82,7 +85,9 @@ export {
   type TurnStateListener,
   TurnStateMachine,
 } from './session/turn-state.js';
+export { JsonlWriter, readJsonl } from './storage/jsonl.js';
 export { ERROR_CODES, type ErrorCode, type ErrorCodeInfo, isSamCodeError, SamCodeError } from './util/errors.js';
+export { ID_PATTERN, type IdPrefix, newId, ulid } from './util/id.js';
 export {
   createLogger,
   type LogFields,

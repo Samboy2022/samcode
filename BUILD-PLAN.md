@@ -231,7 +231,7 @@ Update this table whenever a task changes state (R10).
 |---|---|---|---|---|---|---|
 | 0 — Baseline & migration prep | — | 5 | 5 | ✅ | 2026-12-09 | 2026-12-10 |
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
-| 2 — Providers & core loop | M1 | 10 | 3 | 🟨 | 2026-12-14 | |
+| 2 — Providers & core loop | M1 | 10 | 4 | 🟨 | 2026-12-14 | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 0 | ⬜ | | |
 | 4 — TUI, themes & settings | M3 | 12 | 0 | ⬜ | | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
@@ -548,20 +548,20 @@ Update this table whenever a task changes state (R10).
 **Meta:** P0 · 5 pts · Depends on 1.2, 2.1 · FRs FR-9.1, FR-15.3, NFR-3
 📚 **Specs:** [S04] S3.1 · [S13] §1 (JSONL format, IDs, index) · [S05] §4 (`SessionManager`, `Session`), §5, §5.1
 ♻️ **Prototype:** replaces the in-memory `history` ref in `src/cli.tsx`.
-- [ ] `core/src/storage/jsonl.ts`: append-only writer, `fsync` per step, versioned records (`v:1`)
-- [ ] Record kinds: `header`, `message`, `part.update`, `meta`, `usage`, `compaction`, `rewind`
-- [ ] ULID ids with prefixes `ses_`, `msg_`, `call_`, `ckp_`
-- [ ] `core/src/session/session.ts`: `Session` (messages, parts, state machine, agent, model, todos, cost totals)
-- [ ] `core/src/session/manager.ts`: `SessionManager` create/load/list; replay records → state
-- [ ] `sessions/index.json` cache; rebuild when missing
-- [ ] Streaming deltas are **not** persisted, only completed parts
-- [ ] AC1 test: write → replay → deep-equal state
-- [ ] AC2 test: truncated last line ignored with warning
-- [ ] AC3 test: delete `index.json` → rebuilt
+- [x] `core/src/storage/jsonl.ts`: append-only writer, `fsync` per step, versioned records (`v:1`) (one `write()` per record, files 0600) — 2026-12-14 · claude-code
+- [x] Record kinds: `header`, `message`, `part.update`, `meta`, `usage`, `compaction`, `rewind` (Zod schemas in `session/records.ts`) — 2026-12-14 · claude-code
+- [x] ULID ids with prefixes `ses_`, `msg_`, `call_`, `ckp_` (`util/id.ts`, monotonic within a millisecond; `turn_`/`req_` added (D19)) — 2026-12-14 · claude-code
+- [x] `core/src/session/session.ts`: `Session` (messages, parts, state machine, agent, model, todos, cost totals) (live changes and replay share one `#apply`) — 2026-12-14 · claude-code
+- [x] `core/src/session/manager.ts`: `SessionManager` create/load/list; replay records → state — 2026-12-14 · claude-code
+- [x] `sessions/index.json` cache; rebuild when missing (atomic write; also rebuilt when invalid) — 2026-12-14 · claude-code
+- [x] Streaming deltas are **not** persisted, only completed parts (`setPart(…, { persist: false })` for in-progress parts; tested on the file contents) — 2026-12-14 · claude-code
+- [x] AC1 test: write → replay → deep-equal state — 2026-12-14 · claude-code
+- [x] AC2 test: truncated last line ignored with warning — 2026-12-14 · claude-code
+- [x] AC3 test: delete `index.json` → rebuilt — 2026-12-14 · claude-code
 
 **Task DoD**
-- [ ] AC tests pass · format documented in `docs/dev/session-format.md` · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · format documented in `docs/dev/session-format.md` · changeset (macOS only, D16) — 2026-12-14 · claude-code
+- [x] Tracker + Progress log updated — 2026-12-14 · claude-code
 
 ### Task 2.8 — S3.2 AgentRunner loop (+ S2.6 retries & fallbacks)
 **Meta:** P0 · 8 + 3 pts · Depends on 2.6, 2.7 · FRs FR-2.1, FR-2.2, FR-5.7, FR-5.8
@@ -1566,6 +1566,7 @@ Add a row whenever a spec is unclear, two specs conflict, or you deviate from th
 | D16 | 2026-12-14 | Phase 1 can't close: CI can't run while the GitHub account is billing-locked (D15) | **Owner decision: Mac first.** Phase 1 is closed except its CI-dependent items (1.4 AC2/AC3, all of 1.5, branch protection, DCO, PR #2 merge), which stay open. Phase 2 starts now (R6 waiver). Until CI runs, every task is verified on macOS only (`bun run typecheck && bun run lint && bun run test`) and its Windows/Linux checks are marked "pending D16". Code must still be written Windows-safe (golden rule 8). The owner tests Windows and Linux after the implementations. Close before public beta (Phase 5) at the latest. | owner (samboy) | Phase 1 → 2 |
 | D17 | 2026-12-14 | [S05] §4 uses types the specs never define (`SessionDetail`, `UserInput`, `TurnHandle`, `PermissionAnswer`, `CostTotals`, `FinishReason`, `EventFilter`, `ProviderInfo`, `AgentInfo`, `CommandInfo`, `ResolvedConfig`, `ConfigScope`, `McpServerStatus`), and event `data` shapes are not specified | Follow [S14] §2–§3 wherever it shows a wire shape (`PermissionAnswer = { answer: once\|session\|project\|deny, pattern?, feedback? }`, `UserInput = { parts, agent?, model? }`, `TurnHandle = { sessionId, turnId }`, `permission.asked.data.requestId`, `message.part.delta.data.text`). Everything else is minimal and grows with its owning task; `FinishReason` mirrors the AI SDK; `ConfigScope = user\|project\|local` ([S10] §1 layers 6/5/4); `ResolvedConfig` is a placeholder until Task 4.1. New error codes `NOT_IMPLEMENTED`, `INTERNAL`. Open for Task 2.8/3.11: [S05] §7.1 has no edge for ending a turn from `tool_running` (repetition stop, `maxSteps` reached); add one then. | claude-code | Task 2.1 |
 | D18 | 2026-12-14 | Config details Phase 2 needs before `ConfigService` (Task 4.1) | (a) Only the **user** config layer is loaded until folder trust exists: a project `.samcode/config.jsonc` could set a provider `baseURL` and receive the user's key ([S16] T4). (b) `{env:X}` unset / `{file:p}` unreadable → empty string + warning, not a hard error; an empty `apiKey` counts as unset. (c) `ModelInfo.cost` is required by [S09] §3, so "price unknown" ([S09] §8 `—`) = input and output both 0 and not `free: true`. (d) Config model defaults: context 128,000, maxOutput 8,192, tools true. (e) `provider.<built-in id>` without `type` = overrides (`baseURL`, `headers`, `apiKey`); unknown id without `type` → `CONFIG_INVALID`; `provider.samcode` refused. | claude-code | Task 2.3 |
+| D19 | 2026-12-14 | Ids and errors not named in the specs for sessions | Turn and request ids ([S05] §5 `TurnHandle`, permission requests) use the same prefixed ULIDs as [S13] §1, with prefixes `turn_` and `req_`. Loading an unknown session raises a new catalogue code `SESSION_NOT_FOUND` ([S05] §9 names none). | claude-code | Task 2.7 |
 
 ## Progress log
 
@@ -1594,6 +1595,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 2.5 | claude-code | `@samcode-code/models` (models.dev/OpenRouter/Ollama mappers, generator, 976-model snapshot), `ModelCatalog` (4 layers, disk-only load, silent daily refresh, shared concurrent refresh, atomic cache write), `CoreAPI.listModels/listProviders`, `samcode models`; closes 2.3 AC3; 231 tests (macOS) | 2.3 still open on AC2 (owner) |
 | 2026-12-14 | 2.4 (partial) | claude-code | `AuthStore` (flag→env→config→keychain, lazy backend), keychain + AES-GCM file fallback, `verifyKey` probes, OpenRouter OAuth PKCE, `DeviceFlowAuth`, `samcode auth login/logout/list`, prototype `.env` loading removed; real keychain round-trip OK on macOS; 252 tests | Owner: AC3 browser login, security review (CODEOWNERS) |
 | 2026-12-14 | 2.6 (partial) | claude-code | `MockLanguageModel` (LanguageModelV4) + JSON script files via `SAMCODE_TEST_MODEL`, fixtures; all simulations checked through real `streamText` | Nightly wiring after 2.10 |
+| 2026-12-14 | 2.7 | claude-code | JSONL session storage (7 record kinds, v1, fsync per step), prefixed ULIDs, `Session` (replay = live path), `SessionManager` + rebuildable `index.json`, `docs/dev/session-format.md`; 270 tests (macOS) | D19. Next: Task 2.8 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

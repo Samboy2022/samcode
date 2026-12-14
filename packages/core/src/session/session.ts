@@ -1,0 +1,218 @@
+/**
+ * `Session` ([S05] §4): messages, parts, turn state machine (§7.1), agent, model, todos, cost totals.
+ *
+ * Every change goes through `#apply(record)`, which both live code and replay use, so a replayed
+ * session equals the live one ([S04] S3.1 AC1). Live changes are also appended to the session file.
+ * Streaming deltas are never written: only whole messages and completed parts ([S13] §1).
+ */
+import type {
+  CostTotals,
+  Message,
+  ModelRef,
+  Part,
+  SessionDetail,
+  SessionInfo,
+  TodoItem,
+  TurnState,
+  Usage,
+} from '../api/types.js';
+import type { EventBus } from '../bus/bus.js';
+import type { JsonlWriter } from '../storage/jsonl.js';
+import { SamCodeError } from '../util/errors.js';
+import { type HeaderRecord, RECORD_VERSION, type SessionRecord } from './records.js';
+import { TurnStateMachine } from './turn-state.js';
+
+export interface SessionDeps {
+  writer?: JsonlWriter;
+  bus?: EventBus;
+  now?: () => Date;
+  /** Called after `sync()` (once per step): the manager refreshes `index.json`. */
+  onSync?: (session: Session) => void;
+}
+
+export const zeroCost = (): CostTotals => ({
+  input: 0,
+  output: 0,
+  cacheRead: 0,
+  cacheWrite: 0,
+  reasoning: 0,
+  costUsd: 0,
+});
+
+type Body<R> = R extends unknown ? Omit<R, 'v'> : never;
+
+export class Session {
+  readonly id: string;
+  readonly cwd: string;
+  readonly createdAt: string;
+  readonly parentId: string | undefined;
+  title = '';
+  agent = 'build';
+  model: ModelRef = 'unknown/unknown';
+  archived = false;
+  updatedAt: string;
+  messages: Message[] = [];
+  todos: TodoItem[] = [];
+  cost: CostTotals = zeroCost();
+  readonly turn: TurnStateMachine;
+  readonly #deps: SessionDeps;
+
+  private constructor(header: HeaderRecord, deps: SessionDeps) {
+    this.id = header.id;
+    this.cwd = header.cwd;
+    this.createdAt = header.createdAt;
+    this.parentId = header.parentId;
+    this.updatedAt = header.createdAt;
+    this.#deps = deps;
+    this.turn = new TurnStateMachine(() => {
+      if (deps.bus) deps.bus.emit('session.updated', { session: this.info() }, { sessionId: this.id });
+    });
+  }
+
+  /** A new session: writes the header and first meta record. */
+  static create(
+    header: Omit<HeaderRecord, 'v' | 'kind'>,
+    meta: { agent: string; model: ModelRef; title?: string },
+    deps: SessionDeps,
+  ): Session {
+    const h: HeaderRecord = { v: RECORD_VERSION, kind: 'header', ...header };
+    const s = new Session(h, deps);
+    deps.writer?.append(h);
+    s.#record({ kind: 'meta', at: h.createdAt, ...meta });
+    s.sync();
+    deps.bus?.emit('session.created', { session: s.info() }, { sessionId: s.id });
+    return s;
+  }
+
+  /** Rebuild from records (first must be the header). Nothing is written. */
+  static replay(records: readonly SessionRecord[], deps: SessionDeps = {}): Session {
+    const [header, ...rest] = records;
+    if (header?.kind !== 'header') throw new SamCodeError('INTERNAL', 'Session file does not start with a header.');
+    const s = new Session(header, deps);
+    for (const r of rest) s.#apply(r);
+    return s;
+  }
+
+  get turnState(): TurnState {
+    return this.turn.state;
+  }
+
+  info(): SessionInfo {
+    const info: SessionInfo = {
+      id: this.id,
+      title: this.title,
+      cwd: this.cwd,
+      createdAt: this.createdAt,
+      updatedAt: this.updatedAt,
+      agent: this.agent,
+      model: this.model,
+      status: this.archived ? 'archived' : this.turn.active ? 'active' : 'idle',
+      cost: { ...this.cost },
+    };
+    if (this.parentId !== undefined) info.parentId = this.parentId;
+    return info;
+  }
+
+  detail(): SessionDetail {
+    return { ...this.info(), messages: structuredClone(this.messages), turnState: this.turn.state };
+  }
+
+  message(id: string): Message | undefined {
+    return this.messages.find((m) => m.id === id);
+  }
+
+  /** Add a whole message (user message, or an assistant message as it starts). Emits `message.created`. */
+  addMessage(message: Message): void {
+    this.#record({ kind: 'message', message: structuredClone(message) });
+    this.#deps.bus?.emit('message.created', { message: structuredClone(message) }, { sessionId: this.id });
+  }
+
+  /**
+   * Set part `index` of a message. `persist: false` for in-progress parts (streaming text, a tool
+   * call that is still running); persist once the part is complete.
+   */
+  setPart(messageId: string, index: number, part: Part, options: { persist: boolean }): void {
+    const record = { kind: 'part.update', messageId, index, part: structuredClone(part) } as const;
+    if (options.persist) this.#record(record);
+    else this.#apply({ v: RECORD_VERSION, ...record });
+  }
+
+  /** Usage and finish reason of an assistant message; adds to the session's cost totals. */
+  recordUsage(messageId: string, usage: Usage, finish?: Message['finish']): void {
+    this.#record({ kind: 'usage', messageId, usage, ...(finish ? { finish } : {}) } as Body<SessionRecord>);
+  }
+
+  setMeta(meta: { title?: string; model?: ModelRef; agent?: string; archived?: boolean }): void {
+    this.#record({ kind: 'meta', at: this.#now(), ...meta });
+    this.#deps.bus?.emit('session.updated', { session: this.info() }, { sessionId: this.id });
+  }
+
+  setTodos(todos: TodoItem[]): void {
+    this.todos = structuredClone(todos);
+    this.#deps.bus?.emit('todo.updated', { todos: structuredClone(todos) }, { sessionId: this.id });
+  }
+
+  /** fsync the session file (once per step) and let the manager update the index. */
+  sync(): void {
+    this.#deps.writer?.sync();
+    this.#deps.onSync?.(this);
+  }
+
+  close(): void {
+    this.#deps.writer?.close();
+  }
+
+  #now(): string {
+    return (this.#deps.now?.() ?? new Date()).toISOString();
+  }
+
+  #record(body: Body<SessionRecord>): void {
+    const record = { v: RECORD_VERSION, ...body } as SessionRecord;
+    this.#deps.writer?.append(record);
+    this.#apply(record);
+  }
+
+  #apply(r: SessionRecord): void {
+    switch (r.kind) {
+      case 'header':
+        throw new SamCodeError('INTERNAL', 'A session file has a second header.');
+      case 'message':
+        this.messages.push(structuredClone(r.message));
+        this.updatedAt = maxIso(this.updatedAt, r.message.createdAt);
+        return;
+      case 'part.update': {
+        const m = this.message(r.messageId);
+        if (m === undefined) return; // part of a message dropped by a rewind
+        m.parts[r.index] = structuredClone(r.part);
+        return;
+      }
+      case 'usage': {
+        const m = this.message(r.messageId);
+        if (m !== undefined) {
+          m.usage = { ...r.usage };
+          if (r.finish !== undefined) m.finish = r.finish;
+        }
+        for (const k of Object.keys(this.cost) as (keyof CostTotals)[]) this.cost[k] += r.usage[k];
+        return;
+      }
+      case 'meta':
+        if (r.title !== undefined) this.title = r.title;
+        if (r.model !== undefined) this.model = r.model;
+        if (r.agent !== undefined) this.agent = r.agent;
+        if (r.archived !== undefined) this.archived = r.archived;
+        if (r.at !== undefined) this.updatedAt = maxIso(this.updatedAt, r.at);
+        return;
+      case 'compaction':
+        return; // applied by the Compactor (Task 5.5); kept in the file for history
+      case 'rewind': {
+        const i = this.messages.findIndex((m) => m.id === r.toMessageId);
+        if (i !== -1) this.messages = this.messages.slice(0, i + 1);
+        return;
+      }
+    }
+  }
+}
+
+function maxIso(a: string, b: string): string {
+  return a > b ? a : b;
+}

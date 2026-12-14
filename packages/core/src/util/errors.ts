@@ -40,6 +40,10 @@ export const ERROR_CODES = {
     summary: 'A token, cost or step budget for the session or turn was reached.',
     hint: 'Raise the limit in settings (`limits.*`) or start a new session.',
   },
+  SESSION_NOT_FOUND: {
+    summary: 'No session with that id exists in this project.',
+    hint: "Run `samcode sessions` to list this project's sessions.",
+  },
   NOT_IMPLEMENTED: {
     summary: 'This feature is not built yet in this version of SamCode.',
     hint: 'Check the release notes for when it arrives, or use another command for now.',
