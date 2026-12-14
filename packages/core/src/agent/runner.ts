@@ -7,6 +7,7 @@
 import type { LanguageModel } from 'ai';
 import type { Message, ModelInfo, ModelRef, PermissionAnswer, Usage, UserInput } from '../api/types.js';
 import type { EventBus } from '../bus/bus.js';
+import type { CostTracker } from '../cost/tracker.js';
 import type { PermissionEngine } from '../permission/engine.js';
 import { parseModelRef } from '../provider/model-ref.js';
 import { applyQuirks } from '../provider/quirks.js';
@@ -47,6 +48,8 @@ export interface AgentRunnerOptions {
   askUser?: (q: Question) => Promise<string>;
   truncateDir?: string;
   now?: () => Date;
+  /** Prices each step and records it in the usage file ([S09] §8). */
+  cost?: CostTracker;
 }
 
 export interface TurnResult {
@@ -69,11 +72,17 @@ export class AgentRunner {
     this.#tools = options.tools ?? new ToolRegistry(defaultTools());
   }
 
-  async runTurn(session: Session, input: UserInput, signal: AbortSignal): Promise<TurnResult> {
+  async runTurn(
+    session: Session,
+    input: UserInput,
+    signal: AbortSignal,
+    turnId: string = newId('turn'),
+  ): Promise<TurnResult> {
     const o = this.#o;
     const emit = o.bus ? o.bus.emit.bind(o.bus) : () => {};
     const sid = { sessionId: session.id };
-    const turnId = newId('turn');
+    // The step being streamed, so an interrupt can mark its message.
+    let current: { messageId: string; added: () => boolean } | undefined;
     const agent = input.agent ?? session.agent;
     const usage = zeroUsage();
     let model: ModelRef = input.model ?? session.model;
@@ -123,6 +132,7 @@ export class AgentRunner {
             parts: [],
           });
         };
+        current = { messageId, added: () => added };
 
         let contextRetried = false;
         let result: StepResult | undefined;
@@ -168,6 +178,7 @@ export class AgentRunner {
               if (added) {
                 messageId = newId('msg'); // the failed model's partial message stays empty
                 added = false;
+                current = { messageId, added: () => added };
               }
               session.note(`Switched to fallback model ${next} (${ref} kept failing).`, newId('msg'), agent);
               continue;
@@ -178,8 +189,19 @@ export class AgentRunner {
           }
         }
 
-        session.recordUsage(messageId, result.usage, result.finish);
-        for (const k of Object.keys(usage) as (keyof Usage)[]) usage[k] += result.usage[k];
+        let stepUsage: Usage = result.usage;
+        if (o.cost) {
+          const { priced: _priced, ...priced } = o.cost.record({
+            sessionId: session.id,
+            turnId,
+            model,
+            usage: result.usage,
+          });
+          stepUsage = priced;
+        }
+        session.recordUsage(messageId, stepUsage, result.finish);
+        for (const k of Object.keys(usage) as (keyof Usage)[]) usage[k] += stepUsage[k];
+        current = undefined;
 
         if (result.calls.length > 0) {
           let asked = false;
@@ -217,7 +239,14 @@ export class AgentRunner {
         session.turn.transition('streaming');
       }
     } catch (err) {
-      if (signal.aborted) return finishTurn('interrupted');
+      if (signal.aborted) {
+        // The step kept the partial text; mark its message as interrupted ([S04] S3.3 AC2).
+        if (current?.added()) {
+          session.recordUsage(current.messageId, zeroUsage(), 'interrupted');
+          emit('message.completed', { message: structuredClone(session.message(current.messageId) as Message) }, sid);
+        }
+        return finishTurn('interrupted');
+      }
       const error = isSamCodeError(err)
         ? err
         : new SamCodeError('INTERNAL', (err as Error).message ?? String(err), { cause: err });

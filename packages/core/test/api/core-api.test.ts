@@ -44,14 +44,24 @@ describe('CoreAPI ([S05] §4)', () => {
     for (const name of fromSpec) expect(typeof (client as unknown as Record<string, unknown>)[name]).toBe('function');
   });
 
-  it.each(Object.entries(calls))('%s rejects with NOT_IMPLEMENTED naming its task', async (name, call) => {
-    const err = await call(new InProcessCoreClient()).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(SamCodeError);
-    expect((err as SamCodeError).code).toBe('NOT_IMPLEMENTED');
-    expect((err as SamCodeError).message).toMatch(
-      new RegExp(`^CoreAPI\\.${name} is not implemented yet \\(Build Plan Task \\d+\\.\\d+\\)\\.$`),
-    );
+  /** Methods that work without engine parts: `interrupt` with no running turn is a no-op. */
+  const worksUnwired = ['interrupt'];
+
+  it('interrupt with no running turn resolves', async () => {
+    await expect(new InProcessCoreClient().interrupt('ses_1')).resolves.toBeUndefined();
   });
+
+  it.each(Object.entries(calls).filter(([n]) => !worksUnwired.includes(n)))(
+    '%s rejects with NOT_IMPLEMENTED naming its task',
+    async (name, call) => {
+      const err = await call(new InProcessCoreClient()).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(SamCodeError);
+      expect((err as SamCodeError).code).toBe('NOT_IMPLEMENTED');
+      expect((err as SamCodeError).message).toMatch(
+        new RegExp(`^CoreAPI\\.${name} is not implemented yet \\(Build Plan Task \\d+\\.\\d+\\)\\.$`),
+      );
+    },
+  );
 
   it('subscribe delivers events from the shared bus', () => {
     const bus = new EventBus();

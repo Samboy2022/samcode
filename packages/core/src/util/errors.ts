@@ -52,6 +52,10 @@ export const ERROR_CODES = {
     summary: "The conversation no longer fits in the model's context window.",
     hint: 'Run `/compact`, start a new session with `/new`, or switch to a model with a larger context.',
   },
+  TURN_IN_PROGRESS: {
+    summary: 'A prompt was sent while the session was still running a turn.',
+    hint: 'Wait for the turn to finish, or interrupt it (Esc) first.',
+  },
   SESSION_NOT_FOUND: {
     summary: 'No session with that id exists in this project.',
     hint: "Run `samcode sessions` to list this project's sessions.",

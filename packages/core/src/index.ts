@@ -26,6 +26,15 @@ export {
   type SamCodeConfig,
 } from './config/schema.js';
 export { type SubstituteContext, substitute } from './config/substitute.js';
+export { type CurrencySetting, formatCost } from './cost/format.js';
+export {
+  type CostTotals as UsageTotals,
+  CostTracker,
+  type CostTrackerOptions,
+  type Price,
+  stepCostUsd,
+  type UsageLine,
+} from './cost/tracker.js';
 export {
   type PermissionCheck,
   type PermissionDecision,

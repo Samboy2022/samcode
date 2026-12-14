@@ -231,7 +231,7 @@ Update this table whenever a task changes state (R10).
 |---|---|---|---|---|---|---|
 | 0 — Baseline & migration prep | — | 5 | 5 | ✅ | 2026-12-09 | 2026-12-10 |
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
-| 2 — Providers & core loop | M1 | 10 | 5 | 🟨 | 2026-12-14 | |
+| 2 — Providers & core loop | M1 | 10 | 6 | 🟨 | 2026-12-14 | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 0 | ⬜ | | |
 | 4 — TUI, themes & settings | M3 | 12 | 0 | ⬜ | | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
@@ -596,19 +596,19 @@ Update this table whenever a task changes state (R10).
 ### Task 2.9 — S3.3 Interrupts and cancellation · S3.6 Cost tracking
 **Meta:** P0 · 3 + 3 pts · Depends on 2.8, 2.5 · FRs FR-2.8, FR-12.1, FR-12.3
 📚 **Specs:** [S04] S3.3, S3.6 · [S05] §9 (cancellation) · [S09] §8 (cost) · [S07] §1
-- [ ] One `AbortController` per turn; signal passed to model, tools, (later) MCP and hooks
-- [ ] `CoreAPI.interrupt()` aborts within 200 ms; kills running child processes
-- [ ] Partial assistant text kept and marked interrupted; next prompt works
-- [ ] S3.3 AC tests: abort timing, child killed, partial text kept, next prompt OK
-- [ ] `core/src/cost/tracker.ts`: per-step cost = usage × catalogue price incl. cache read/write; unknown price → `—`
-- [ ] Aggregates per turn/session/day/model; persist to `~/.local/state/samcode/usage-YYYY-MM.jsonl`
-- [ ] `cost.updated` events
-- [ ] Currency formatting with `Intl.NumberFormat`; NGN manual rate from config
-- [ ] S3.6 AC tests: cost maths incl. cache; totals persisted; NGN display
+- [x] One `AbortController` per turn; signal passed to model, tools, (later) MCP and hooks (`InProcessCoreClient.prompt()`; the signal reaches the model call and tools (MCP/hooks don't exist yet)) — 2026-12-14 · claude-code
+- [x] `CoreAPI.interrupt()` aborts within 200 ms; kills running child processes (bash runs in its own process group, which is SIGKILLed (D21c)) — 2026-12-14 · claude-code
+- [x] Partial assistant text kept and marked interrupted; next prompt works (`finish: 'interrupted'`, persisted (D21b)) — 2026-12-14 · claude-code
+- [x] S3.3 AC tests: abort timing, child killed, partial text kept, next prompt OK (`test/agent/interrupt.test.ts`; stable over repeated runs) — 2026-12-14 · claude-code
+- [x] `core/src/cost/tracker.ts`: per-step cost = usage × catalogue price incl. cache read/write; unknown price → `—` (unknown price → `null` cost, `formatCost(undefined)` = `—` (D21d)) — 2026-12-14 · claude-code
+- [x] Aggregates per turn/session/day/model; persist to `~/.local/state/samcode/usage-YYYY-MM.jsonl` (`<state>/usage-YYYY-MM.jsonl`; the CLI wires `paths.state` in Task 2.10) — 2026-12-14 · claude-code
+- [x] `cost.updated` events — 2026-12-14 · claude-code
+- [x] Currency formatting with `Intl.NumberFormat`; NGN manual rate from config (`cost/format.ts`) — 2026-12-14 · claude-code
+- [x] S3.6 AC tests: cost maths incl. cache; totals persisted; NGN display — 2026-12-14 · claude-code
 
 **Task DoD**
-- [ ] AC tests pass · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · changeset (macOS only, D16) — 2026-12-14 · claude-code
+- [x] Tracker + Progress log updated — 2026-12-14 · claude-code
 
 ### Task 2.10 — S3.5 (part A) Minimal headless `samcode run`
 **Meta:** P0 · 2 pts · Depends on 2.8, 2.9 · FRs FR-1.3 · Decision D4
@@ -1568,6 +1568,7 @@ Add a row whenever a spec is unclear, two specs conflict, or you deviate from th
 | D18 | 2026-12-14 | Config details Phase 2 needs before `ConfigService` (Task 4.1) | (a) Only the **user** config layer is loaded until folder trust exists: a project `.samcode/config.jsonc` could set a provider `baseURL` and receive the user's key ([S16] T4). (b) `{env:X}` unset / `{file:p}` unreadable → empty string + warning, not a hard error; an empty `apiKey` counts as unset. (c) `ModelInfo.cost` is required by [S09] §3, so "price unknown" ([S09] §8 `—`) = input and output both 0 and not `free: true`. (d) Config model defaults: context 128,000, maxOutput 8,192, tools true. (e) `provider.<built-in id>` without `type` = overrides (`baseURL`, `headers`, `apiKey`); unknown id without `type` → `CONFIG_INVALID`; `provider.samcode` refused. | claude-code | Task 2.3 |
 | D19 | 2026-12-14 | Ids and errors not named in the specs for sessions | Turn and request ids ([S05] §5 `TurnHandle`, permission requests) use the same prefixed ULIDs as [S13] §1, with prefixes `turn_` and `req_`. Loading an unknown session raises a new catalogue code `SESSION_NOT_FOUND` ([S05] §9 names none). | claude-code | Task 2.7 |
 | D20 | 2026-12-14 | Loop details the specs leave open (Task 2.8) | (a) D17's open item: [S05] §7.1 gains `tool_running → done` (turn stops after tools: `maxSteps`, repetition detector). (b) `Retrying (n/4)…` status has no event in [S05] §6, so it is an `error` event with code `PROVIDER_RETRY` (non-fatal). New catalogue codes `PROVIDER_ERROR` (retries and fallbacks exhausted) and `CONTEXT_TOO_LONG`. (c) Fallback switches, the `maxSteps` stop and the unsupported-reasoning notice are `system_note` messages (persisted, never sent to the model). (d) The assistant message is created on its first content, so it records the model that answered. (e) Reasoning budgets: low 4,000 / medium 16,000 / high 32,000 tokens; unsupported = provider without a mapping or `capabilities.reasoning: false`; notice once per session and model. (f) Retry jitter is up to +25 %; `retry-after` is capped at 60 s. | claude-code | Task 2.8 |
+| D21 | 2026-12-14 | Interrupt and cost details (Task 2.9) | (a) `prompt()` on a session with a running turn is refused with new code `TURN_IN_PROGRESS` until queued messages (FR-2.9) arrive. (b) On interrupt, streamed text and reasoning are kept, tool calls that never ran are `cancelled`, and the message's `finish` is `interrupted` with zero usage (the provider sends none). (c) `bash` runs in its own process group and an interrupt or timeout sends SIGKILL to the group (`taskkill /T /F` on Windows, untested until D16). (d) Cost: AI SDK `inputTokens` includes cache reads/writes, so fresh = input − cacheRead − cacheWrite; cache prices fall back to the input price; reasoning is inside output. Unknown price (D18c) → `costUsd: null` in the usage file, 0 in session totals, and the model listed as `unpriced`. (e) A non-USD currency without a `rate` is shown in USD. | claude-code | Task 2.9 |
 
 ## Progress log
 
@@ -1597,7 +1598,8 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 2.4 (partial) | claude-code | `AuthStore` (flag→env→config→keychain, lazy backend), keychain + AES-GCM file fallback, `verifyKey` probes, OpenRouter OAuth PKCE, `DeviceFlowAuth`, `samcode auth login/logout/list`, prototype `.env` loading removed; real keychain round-trip OK on macOS; 252 tests | Owner: AC3 browser login, security review (CODEOWNERS) |
 | 2026-12-14 | 2.6 (partial) | claude-code | `MockLanguageModel` (LanguageModelV4) + JSON script files via `SAMCODE_TEST_MODEL`, fixtures; all simulations checked through real `streamText` | Nightly wiring after 2.10 |
 | 2026-12-14 | 2.7 | claude-code | JSONL session storage (7 record kinds, v1, fsync per step), prefixed ULIDs, `Session` (replay = live path), `SessionManager` + rebuildable `index.json`, `docs/dev/session-format.md`; 270 tests (macOS) | D19. Next: Task 2.8 |
-| 2026-12-14 | 2.8 | claude-code | `AgentRunner` (one `streamText` per step), dispatch via `PermissionEngine.check()` (stub), Zod validation, parallel read-only (8), truncation, maxSteps, retries/backoff/`retry-after`, fallbacks, context-length hook, reasoning mapping, quirks registry, temp `read`/`edit`/`bash`; 298 tests, agent/ ≥ 86 % lines (macOS) | D20; prompt eval pending. Next: Task 2.9 |
+| 2026-12-14 | 2.8 | claude-code | `AgentRunner` (one `streamText` per step), dispatch via `PermissionEngine.check()` (stub), Zod validation, parallel read-only (8), truncation, maxSteps, retries/backoff/`retry-after`, fallbacks, context-length hook, reasoning mapping, quirks registry, temp `read`/`edit`/`bash`; 295 tests, agent/ ≥ 86 % lines (macOS) | D20; prompt eval pending. Next: Task 2.9 |
+| 2026-12-14 | 2.9 | claude-code | `CoreAPI` createSession/listSessions/getSession/prompt/interrupt in-process; interrupt < 200 ms incl. killing the bash process group; partial text kept + `interrupted`; `CostTracker` (cache-aware pricing, monthly usage JSONL, turn/session/day/model totals), `formatCost` (NGN manual rate); 302 tests (macOS) | D21. Next: Task 2.10 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

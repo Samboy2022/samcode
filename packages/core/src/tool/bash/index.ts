@@ -1,9 +1,21 @@
 /** `bash` (temporary Phase 2 port of the prototype's `run_command`; full version in Phase 3, [S08] §2.2). */
-import { spawn } from 'node:child_process';
+import { type ChildProcess, spawn } from 'node:child_process';
 import { z } from 'zod';
 import { defineTool } from '../types.js';
 
 const DEFAULT_TIMEOUT_MS = 120_000;
+const WINDOWS = process.platform === 'win32';
+
+/** Kill the command and everything it started (process group on POSIX, `taskkill /T` on Windows). */
+export function killTree(child: ChildProcess): void {
+  if (child.pid === undefined || child.exitCode !== null) return;
+  try {
+    if (WINDOWS) spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }).on('error', () => {});
+    else process.kill(-child.pid, 'SIGKILL');
+  } catch {
+    child.kill('SIGKILL');
+  }
+}
 
 export const bashTool = defineTool({
   name: 'bash',
@@ -18,13 +30,16 @@ export const bashTool = defineTool({
   permissionKey: (i) => ({ tool: 'bash', value: i.command }),
   execute(i, ctx) {
     return new Promise((done) => {
+      if (ctx.signal.aborted) return done({ output: 'Cancelled by the user.', isError: true });
+      // Own process group (POSIX), so an interrupt or timeout kills grandchildren too.
       const child = spawn(i.command, {
         cwd: ctx.cwd,
         shell: true,
         stdio: ['ignore', 'pipe', 'pipe'],
-        signal: ctx.signal,
+        detached: !WINDOWS,
       });
       let out = '';
+      let stopped: 'timeout' | 'interrupt' | undefined;
       const onData = (b: Buffer) => {
         const text = b.toString('utf8');
         out += text;
@@ -32,15 +47,39 @@ export const bashTool = defineTool({
       };
       child.stdout.on('data', onData);
       child.stderr.on('data', onData);
-      const timer = setTimeout(() => child.kill('SIGTERM'), i.timeout_ms ?? DEFAULT_TIMEOUT_MS);
-      child.on('error', (err) => {
+      const onAbort = () => {
+        stopped = 'interrupt';
+        killTree(child);
+      };
+      ctx.signal.addEventListener('abort', onAbort, { once: true });
+      const timeoutMs = i.timeout_ms ?? DEFAULT_TIMEOUT_MS;
+      const timer = setTimeout(() => {
+        stopped = 'timeout';
+        killTree(child);
+      }, timeoutMs);
+      const cleanup = () => {
         clearTimeout(timer);
+        ctx.signal.removeEventListener('abort', onAbort);
+      };
+      child.on('error', (err) => {
+        cleanup();
         done({ output: `${out}\nError: ${err.message}`.trim(), isError: true });
       });
-      child.on('close', (code, sig) => {
-        clearTimeout(timer);
-        const tail = sig ? `\n(killed by ${sig})` : code !== 0 ? `\n(exit code ${code})` : '';
-        done({ output: `${out}${tail}`.trim() || '(no output)', isError: code !== 0, meta: { exitCode: code ?? -1 } });
+      child.on('close', (code) => {
+        cleanup();
+        const tail =
+          stopped === 'timeout'
+            ? `\n(timed out after ${timeoutMs} ms; the command was killed)`
+            : stopped === 'interrupt'
+              ? '\n(interrupted by the user; the command was killed)'
+              : code !== 0
+                ? `\n(exit code ${code})`
+                : '';
+        done({
+          output: `${out}${tail}`.trim() || '(no output)',
+          isError: code !== 0 || stopped !== undefined,
+          meta: { exitCode: code ?? -1 },
+        });
       });
     });
   },

@@ -6,11 +6,14 @@
  * throw `NOT_IMPLEMENTED` until the task named in the message fills them in; `subscribe` already
  * works because the `EventBus` exists.
  */
+import type { AgentRunner, TurnResult } from '../agent/runner.js';
 import { EventBus } from '../bus/bus.js';
 import type { EventFilter, SamCodeEvent, Unsubscribe } from '../bus/events.js';
 import type { ModelCatalog } from '../provider/catalog.js';
 import type { ProviderRegistry } from '../provider/registry.js';
+import type { SessionManager } from '../session/manager.js';
 import { SamCodeError } from '../util/errors.js';
+import { newId } from '../util/id.js';
 import type {
   AgentInfo,
   CommandInfo,
@@ -60,38 +63,88 @@ export interface InProcessCoreClientOptions {
   registry?: ProviderRegistry;
   /** Loaded on first use (disk only, no network). */
   catalog?: ModelCatalog;
+  /** The project's sessions (Task 2.7). */
+  sessions?: SessionManager;
+  /** Runs turns (Task 2.8); share the client's bus. */
+  runner?: AgentRunner;
+  /** Model for new sessions that don't name one. */
+  defaultModel?: ModelRef;
 }
 
 function notImplemented(method: string, task: string): never {
   throw new SamCodeError('NOT_IMPLEMENTED', `CoreAPI.${method} is not implemented yet (Build Plan Task ${task}).`);
 }
 
+interface ActiveTurn {
+  turnId: string;
+  controller: AbortController;
+  done: Promise<TurnResult>;
+}
+
 export class InProcessCoreClient implements CoreAPI {
   readonly bus: EventBus;
+  readonly #o: InProcessCoreClientOptions;
   readonly #registry: ProviderRegistry | undefined;
   readonly #catalog: ModelCatalog | undefined;
   #catalogLoad: Promise<void> | undefined;
+  readonly #turns = new Map<string, ActiveTurn>();
 
   constructor(options: InProcessCoreClientOptions = {}) {
     this.bus = options.bus ?? new EventBus();
+    this.#o = options;
     this.#registry = options.registry;
     this.#catalog = options.catalog;
   }
 
-  async createSession(_opts: { cwd: string; agent?: string; model?: ModelRef; title?: string }): Promise<SessionInfo> {
-    return notImplemented('createSession', '2.7');
+  #sessions(method: string): SessionManager {
+    return this.#o.sessions ?? notImplemented(method, '2.7');
   }
-  async listSessions(_q?: { cwd?: string; limit?: number }): Promise<SessionInfo[]> {
-    return notImplemented('listSessions', '2.7');
+
+  async createSession(opts: { cwd: string; agent?: string; model?: ModelRef; title?: string }): Promise<SessionInfo> {
+    const sessions = this.#sessions('createSession');
+    const model = opts.model ?? this.#o.defaultModel;
+    if (model === undefined) {
+      throw new SamCodeError('CONFIG_INVALID', 'No model is set for the new session.', {
+        hint: 'Pass --model provider/model-id or set "model" in your config.',
+      });
+    }
+    const meta = { agent: opts.agent ?? 'build', model, ...(opts.title ? { title: opts.title } : {}) };
+    return sessions.create(meta).info();
   }
-  async getSession(_id: string): Promise<SessionDetail> {
-    return notImplemented('getSession', '2.7');
+  async listSessions(q: { cwd?: string; limit?: number } = {}): Promise<SessionInfo[]> {
+    const all = this.#sessions('listSessions')
+      .list()
+      .filter((s) => q.cwd === undefined || s.cwd === q.cwd);
+    return q.limit === undefined ? all : all.slice(0, q.limit);
   }
-  async prompt(_sessionId: string, _input: UserInput): Promise<TurnHandle> {
-    return notImplemented('prompt', '2.8');
+  async getSession(id: string): Promise<SessionDetail> {
+    return this.#sessions('getSession').load(id).detail();
   }
-  async interrupt(_sessionId: string): Promise<void> {
-    return notImplemented('interrupt', '2.9');
+  /** Starts a turn in the background; progress arrives as events. One active turn per session. */
+  async prompt(sessionId: string, input: UserInput): Promise<TurnHandle> {
+    const runner = this.#o.runner ?? notImplemented('prompt', '2.8');
+    const session = this.#sessions('prompt').load(sessionId);
+    if (this.#turns.has(sessionId) || session.turn.active) {
+      throw new SamCodeError('TURN_IN_PROGRESS', 'This session is already running a turn.', {
+        hint: 'Wait for it to finish, or interrupt it (Esc) first.',
+      });
+    }
+    const controller = new AbortController();
+    const turnId = newId('turn');
+    const done = runner.runTurn(session, input, controller.signal, turnId).finally(() => this.#turns.delete(sessionId));
+    this.#turns.set(sessionId, { turnId, controller, done });
+    return { sessionId, turnId };
+  }
+  /** Aborts the session's turn (model stream, tools, child processes) and waits until it has ended. */
+  async interrupt(sessionId: string): Promise<void> {
+    const turn = this.#turns.get(sessionId);
+    if (turn === undefined) return;
+    turn.controller.abort(new DOMException('Interrupted by the user.', 'AbortError'));
+    await turn.done;
+  }
+  /** Resolves when the session's current turn ends (not part of [S05] §4; used by `samcode run`). */
+  async waitForTurn(sessionId: string): Promise<TurnResult | undefined> {
+    return this.#turns.get(sessionId)?.done;
   }
   async answerPermission(_requestId: string, _answer: PermissionAnswer): Promise<void> {
     return notImplemented('answerPermission', '3.6');

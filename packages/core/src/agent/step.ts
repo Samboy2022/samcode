@@ -59,6 +59,28 @@ async function sdkTools(defs: readonly ToolDef[]): Promise<ToolSet> {
   return set;
 }
 
+/** Interrupted mid-stream: keep the text so far; tool calls that never ran are cancelled ([S04] S3.3). */
+function keepPartial(
+  req: StepRequest,
+  open: Map<string, { index: number; kind: 'text' | 'reasoning'; text: string }>,
+  calls: StepResult['calls'],
+): void {
+  for (const cur of open.values()) {
+    req.session.setPart(req.messageId, cur.index, { type: cur.kind, text: cur.text }, { persist: true });
+  }
+  for (const c of calls) {
+    const part: ToolCallPart = {
+      type: 'tool_call',
+      callId: c.callId,
+      tool: c.tool,
+      input: c.input,
+      state: 'cancelled',
+      output: 'Cancelled by the user.',
+    };
+    req.session.setPart(req.messageId, c.index, part, { persist: true });
+  }
+}
+
 export async function runStep(req: StepRequest): Promise<StepResult> {
   const { streamText } = await import('ai');
   const { session, messageId, bus } = req;
@@ -136,11 +158,12 @@ export async function runStep(req: StepRequest): Promise<StepResult> {
       }
     }
   } catch (err) {
-    session.discardParts(messageId, start);
+    if (req.signal.aborted) keepPartial(req, open, calls);
+    else session.discardParts(messageId, start);
     throw err;
   }
   if (req.signal.aborted) {
-    session.discardParts(messageId, start);
+    keepPartial(req, open, calls);
     throw req.signal.reason;
   }
   req.ensureMessage();
