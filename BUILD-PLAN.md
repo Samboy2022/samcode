@@ -232,7 +232,7 @@ Update this table whenever a task changes state (R10).
 | 0 — Baseline & migration prep | — | 5 | 5 | ✅ | 2026-12-09 | 2026-12-10 |
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
 | 2 — Providers & core loop | M1 | 10 | 6 | 🟨 | 2026-12-14 | |
-| 3 — Tools, permissions & checkpoints | M2 | 12 | 10 | 🟨 | 2026-12-14 | |
+| 3 — Tools, permissions & checkpoints | M2 | 12 | 12 | 🟨 (macOS done; 3-OS runs + CODEOWNERS approvals open, D16) | 2026-12-14 | |
 | 4 — TUI, themes & settings | M3 | 12 | 0 | ⬜ | | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
 | 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
@@ -812,24 +812,24 @@ Update this table whenever a task changes state (R10).
 ### Task 3.12 — S3.5 (part B) Complete headless `samcode run`
 **Meta:** P0 · 3 pts · Depends on 2.10, 3.6, 3.11 · FRs FR-1.3, FR-1.7
 📚 **Specs:** [S04] S3.5 · [S14] §1 · [S08] §3.2 (headless asks)
-- [ ] Replace temporary permission default with real engine: asks → `--permission-default` (default deny)
-- [ ] `--allow "tool(pattern)"` / `--deny` add run-only rules
-- [ ] Exit codes 2 (denied / needs input) and 3 (budget / step limit)
-- [ ] Piped stdin appended as fenced block
-- [ ] `--continue` / `--session <id>`, `--quiet`
-- [ ] AC tests 1–4 from [S04] S3.5
+- [x] Replace temporary permission default with real engine: asks → `--permission-default` (default deny) — 2026-12-14 · claude-code
+- [x] `--allow "tool(pattern)"` / `--deny` add run-only rules — 2026-12-14 · claude-code
+- [x] Exit codes 2 (denied / needs input) and 3 (budget / step limit) — 2026-12-14 · claude-code
+- [x] Piped stdin appended as fenced block — 2026-12-14 · claude-code
+- [x] `--continue` / `--session <id>`, `--quiet` — 2026-12-14 · claude-code
+- [x] AC tests 1–4 from [S04] S3.5 — 2026-12-14 · claude-code
 
 **Task DoD**
-- [ ] AC tests pass · docs "Headless / CI" stub · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · docs "Headless / CI" stub · changeset — 2026-12-14 · claude-code
+- [x] Tracker + Progress log updated — 2026-12-14 · claude-code
 
 🚦 **Phase 3 exit gate (M2)**
 - [ ] All Phase 3 tasks ticked
 - [ ] Full test suite green on 3 OSes (incl. golden edit, bash splitter, permission tables)
 - [ ] Hard-deny tests pass on 3 OSes ([S16] §7 item 1)
-- [ ] No tool executes without `PermissionEngine.check()` (code review + test that a fake tool is gated)
-- [ ] `core` coverage ≥ 80 %
-- [ ] Tracker updated
+- [x] No tool executes without `PermissionEngine.check()` (code review + test that a fake tool is gated) (dispatch review: every call goes prepare → authorize → execute; `permission-gate.test.ts` covers allow, deny, unanswered ask and a throwing engine) — 2026-12-14 · claude-code
+- [x] `core` coverage ≥ 80 % (96.1 % lines on macOS) — 2026-12-14 · claude-code
+- [x] Tracker updated — 2026-12-14 · claude-code
 
 ---
 
@@ -1580,6 +1580,7 @@ Add a row whenever a spec is unclear, two specs conflict, or you deviate from th
 | D30 | 2026-12-14 | Checkpoints (Task 3.9) | (a) Bare repo at `projects/<hash>/checkpoints/repo.git`; each checkpoint is a `write-tree` result kept alive by `refs/checkpoints/<ckp_id>` (no commits); metadata (present/absent/skipped paths, session, turn, call, stat signature) in `checkpoints/index.jsonl`. (b) git runs with the user's `GIT_*` variables removed, `GIT_CONFIG_NOSYSTEM`, `--literal-pathspecs`, and `-c` settings that turn off autocrlf, fsmonitor, hooks and auto-gc, so the user's git setup cannot change what is stored. (c) Store operations run one at a time (parallel edits would clash on the shadow index lock). (d) Exclusions use SamCode's own `.gitignore`-aware walk + `node_modules`/`vendor`/`.git` + size limit; files are added with `-f` so git's ignore rules are not applied a second time. (e) Whole-tree (bash) snapshots: before `bash` when the turn's agent is `build` and the mode is not `plan`; the stat fingerprint (path, size, mtime) is compared with the last tree checkpoint and reused when equal (no event then). The part still gets the id. (f) Restore: a `paths` checkpoint restores what it saved and deletes what was absent; a tree checkpoint restores the given paths and deletes those not in the tree unless excluded (with no paths: restore all, delete nothing). File modes are kept (git mode). (g) Retention: keep a checkpoint only if its turn is among the last `maxTurns` (default 50) **and** it is newer than 7 days; `git gc --prune=now` at most weekly; `run` prunes after its turn. (h) A failed snapshot never blocks the tool: an `error` event with new code `CHECKPOINT_FAILED`. (i) Config keys `sessions.retentionDays` and `sessions.checkpoints.{enabled,maxTurns,maxFileSizeMb}` added to the Zod schema; `gen:schema` arrives in Task 4.1. | claude-code | Task 3.9 |
 | D31 | 2026-12-14 | todo and ask_user (Task 3.10) | (a) Permission key: both use `read` (values `todo`, `ask_user`), like `bash_output` (D25): they only touch session state and [S10] §4 has no key for them; they are allowed by default. (b) `RequestBroker<A>` is shared by permission asks and questions; error code `PERMISSION_REQUEST_NOT_FOUND` (Task 3.6, unreleased) renamed `REQUEST_NOT_FOUND`. (c) Questions use the same per-session queue as permission asks (one dialog at a time); the turn stays `tool_running` ([S05] §7.1 has no question state). `ask_user` is not read-only, so it never runs beside other calls. (d) `ToolContext.ask` returns `string | string[]` (multiple choice). Headless: the tool returns `NO_USER_ANSWER` and no event is emitted. Interrupt drops the question (`REQUEST_NOT_FOUND` if answered late). (e) Todos are not saved in the session file (in memory, like before); resume restores them later if needed (Task 5.7). Duplicate ids are rejected; "exactly one in_progress" is a prompt rule ([S04] S4.6 AC1), added to the temporary system prompt. (f) Eval comparison for the new descriptions and prompt lines is pending until Phase 8. | claude-code | Task 3.10 |
 | D32 | 2026-12-14 | Repetition detector and budgets (Task 3.11) | (a) "Fails" counts `failed` and `denied` results (a model retrying a denied command is also stuck); invalid input counts ([S07] §1.2). Calls are keyed by tool + input with object keys sorted. (b) The 80 % heuristic: step ≥ ceil(0.8 × maxSteps), no completed edit-tool or bash call in the turn, and the last 3 steps brought no call not seen before in the turn. (c) Stuck → a system note with the exact [S07] §1.3 text, turn ends `done` with `limit: 'repetition'` (the user replies to continue); `run` maps it to exit 2 in Task 3.12. (d) Budgets are checked before every model call (so a new turn over the daily limit makes no call), using the session's totals and the day's usage file (all sessions). A warning is a system note given once per session / per day; at 100 % the turn ends `budget_exceeded` (`limit: 'budget'`, `run` exit 3, `exitReason: 'budget'`). Raising the limit inline is TUI work (Phase 4). `--max-cost` keeps its own per-run check. | claude-code | Task 3.11 |
+| D33 | 2026-12-14 | Complete `samcode run` (Task 3.12) | (a) `--allow`/`--deny` take `tool` or `tool(pattern)` (pattern may contain parentheses; empty = `*`), are repeatable, and form the `flags` layer ([S10] §1 layer 2, above project and user, below managed); `--deny` wins on the same pattern; hard denies still apply. Unknown tool keys are `CONFIG_INVALID`. Nothing is saved. (b) Exit 2 ([S14] §1): `needs_input` when the turn stopped as stuck (repetition) or `ask_user` returned the no-user text; otherwise `permission_denied` when any call in the turn was denied, for any reason (CI cannot tell whether the model worked around it). Error, interrupt and limits (3) take precedence. (c) `exitReason` values: done, error, permission_denied, needs_input, max_steps, max_cost, budget, interrupted. (d) A text-mode run prints a one-line hint for exit 2 on stderr. | claude-code | Task 3.12 |
 
 ## Progress log
 
@@ -1624,6 +1625,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 3.9 | claude-code | `CheckpointStore` (shadow bare git + copy fallback), snapshots before edit tools and (lazily) before bash in build, `checkpoint.created`, restore API, retention + weekly gc; `run` wired. 877 tests + 3 E2E; Node bundle run created 2 checkpoints and left the user repo unchanged (macOS) | 3-OS run (D16); `/undo`/`/rewind` → Task 5.8 |
 | 2026-12-14 | 3.10 | claude-code | `todo_write`/`todo_read` (`todo.updated`), `ask_user` (`question.asked`, `CoreAPI.answerQuestion`, headless text, queue shared with permission asks, interrupt), `RequestBroker`. 883 tests + 3 E2E (macOS) | eval pending (Phase 8); `lsp_diagnostics` → Task 9.3 |
 | 2026-12-14 | 3.11 | claude-code | `RepetitionDetector` (3 failures / 4 identical / 80 % heuristic, [S07] §1.3 message), `BudgetGuard` (session + daily, warn 80 %, `budget_exceeded`), runner + `run` wired (exit 3). 893 tests + 3 E2E (macOS) | inline budget raise → Phase 4 |
+| 2026-12-14 | 3.12 + gate | claude-code | `--allow`/`--deny` flags layer, exit 2 (`permission_denied`/`needs_input`), headless docs page; permission gate test (fake tool, fail closed); core coverage 96.1 %. 903 tests + 3 E2E (macOS). Phase 3: 12/12 tasks implemented | Gate items open: 3-OS suite + hard-deny on 3 OSes (D16), CODEOWNERS approvals (3.4, 3.5, 3.8), evals (3.10) |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

@@ -68,7 +68,9 @@ describe('samcode run (smoke, mock model)', () => {
     expect(existsSync(sessions)).toBe(true);
 
     const text = samcode(project, env, 'run', 'again', '-m', 'anthropic/claude-sonnet-5-5');
-    expect(text.status).toBe(0); // permission default deny: the edit is refused, the run still ends normally
+    // permission default deny: the write is refused, so the run exits 2 ([S14] §1)
+    expect(text.status).toBe(2);
+    expect(text.stderr).toContain('an action was denied (exit 2)');
   });
 
   it('a missing model is a clean error with exit 1', () => {

@@ -42,7 +42,8 @@ describe('samcode run (Task 2.10)', () => {
   it('permissions default to deny: nothing is written', async () => {
     const h = home(HELLO);
     const r = await runCli(h.ctx, 'run', 'create hello.ts', '-m', 'openai/gpt-5');
-    expect(r.code).toBe(0); // exit 2 for "denied blocked progress" arrives in Task 3.12
+    expect(r.code).toBe(2); // a denied action blocked progress ([S14] §1)
+    expect(r.err).toContain('an action was denied (exit 2)');
     expect(existsSync(h.path('hello.ts'))).toBe(false);
   });
 
@@ -170,7 +171,7 @@ describe('samcode run (Task 2.10)', () => {
     expect(line).toMatchObject({ v: 1, model: 'openai/gpt-5', input: 100, output: 20 });
   });
 
-  it('refusals: no model, bad flags, --allow not built yet', async () => {
+  it('refusals: no model, bad flags, bad rules', async () => {
     const h = home(['x']);
     expect((await runCli(h.ctx, 'run', 'go')).err).toBe(
       'error: No model is set.\nPass -m provider/model-id (e.g. -m anthropic/claude-sonnet-5-5) or set "model" in your config.\n',
@@ -178,11 +179,13 @@ describe('samcode run (Task 2.10)', () => {
     expect((await runCli(h.ctx, 'run', 'go', '-m', 'x/y', '--max-steps', '0')).err).toMatch(
       /^error: --max-steps must be a positive whole number/,
     );
-    const allow = await runCli(h.ctx, 'run', 'go', '-m', 'x/y', '--allow', 'edit');
-    expect(allow).toMatchObject({
+    expect(await runCli(h.ctx, 'run', 'go', '-m', 'x/y', '--allow', 'shell(ls)')).toMatchObject({
       code: 1,
-      err: 'samcode run --allow: not implemented yet (planned in BUILD-PLAN.md Task 3.12).\n',
+      err: 'error: Unknown tool "shell" in a permission rule.\nRules name read, edit, bash, web_fetch, web_search, task, external_directory or mcp__<server>__<tool>.\n',
     });
+    expect((await runCli(h.ctx, 'run', 'go', '-m', 'x/y', '--deny', 'bash(')).err).toMatch(
+      /^error: "bash\(" is not a permission rule/,
+    );
   });
 });
 
@@ -203,7 +206,7 @@ describe('samcode run — permission modes (Task 3.7)', () => {
   it('permission.mode from config applies too (plan denies the write)', async () => {
     const h = home(HELLO, {}, { permission: { mode: 'plan' } });
     const r = await runCli(h.ctx, 'run', 'go', '-m', 'openai/gpt-5', '--permission-default', 'allow', '--stream-json');
-    expect(r.code).toBe(0);
+    expect(r.code).toBe(2);
     expect(r.out).toContain('Denied: plan mode does not change files.');
     expect(existsSync(h.path('hello.ts'))).toBe(false);
   });
@@ -249,7 +252,7 @@ describe('samcode run — folder trust (Task 3.8)', () => {
     const h = home(HELLO);
     mkdirSync(h.path('.samcode'), { recursive: true });
     writeFileSync(h.path('.samcode/config.jsonc'), '{ "permission": { "edit": "allow", "mode": "acceptEdits" } }');
-    expect((await runCli(h.ctx, 'run', 'go', '-m', 'openai/gpt-5')).code).toBe(0);
+    expect((await runCli(h.ctx, 'run', 'go', '-m', 'openai/gpt-5')).code).toBe(2);
     expect(existsSync(h.path('hello.ts'))).toBe(false);
     await trustFolder(h);
     expect((await runCli(h.ctx, 'run', 'go', '-m', 'openai/gpt-5')).code).toBe(0);
@@ -278,5 +281,66 @@ describe('samcode run — budgets (Task 3.11)', () => {
     // The first step ran (it wrote hello.ts); the second never started.
     expect(existsSync(h.path('hello.ts'))).toBe(true);
     expect(report.usage.input).toBe(100);
+  });
+});
+
+describe('samcode run — rules and exit codes (Task 3.12)', () => {
+  const SCRIPT = [
+    { tool: 'bash', input: { command: 'node -e "process.stdout.write(\'ran\')"' } },
+    { tool: 'write', input: { path: 'out.txt', content: 'x' } },
+    'finished',
+  ];
+
+  it('S3.5 AC4: --allow "bash(node *)" grants that rule for this run only', async () => {
+    const h = home(SCRIPT);
+    const r = await runCli(h.ctx, 'run', 'go', '-m', 'openai/gpt-5', '--allow', 'bash(node *)', '--stream-json');
+    expect(r.out).toContain('"output":"ran"');
+    // write still asks → denied headless → exit 2.
+    expect(r.code).toBe(2);
+    expect(existsSync(h.path('out.txt'))).toBe(false);
+    // Next run without the flag: the command is denied again (nothing was saved).
+    const again = await runCli(h.ctx, 'run', 'go', '-m', 'openai/gpt-5', '--stream-json');
+    expect(again.out).not.toContain('"output":"ran"');
+    expect(existsSync(h.path('.samcode'))).toBe(false);
+  });
+
+  it('--allow edit + --allow bash(...) → exit 0; --deny beats --permission-default allow', async () => {
+    const h = home(SCRIPT);
+    const ok = await runCli(h.ctx, 'run', 'go', '-m', 'openai/gpt-5', '--allow', 'edit', '--allow', 'bash(node *)');
+    expect(ok).toMatchObject({ code: 0, out: 'finished\n' });
+    expect(h.path('out.txt')).toSatisfy(existsSync);
+    const denied = await runCli(
+      h.ctx,
+      'run',
+      'go',
+      '-m',
+      'openai/gpt-5',
+      '--permission-default',
+      'allow',
+      '--deny',
+      'bash(node*)',
+      '--json',
+    );
+    expect(denied.code).toBe(2);
+    expect(JSON.parse(denied.out).exitReason).toBe('permission_denied');
+  });
+
+  it('flag rules cannot override hard denies', async () => {
+    const h = home([{ tool: 'bash', input: { command: 'git push --force origin main' } }, 'x']);
+    const r = await runCli(h.ctx, 'run', 'go', '-m', 'openai/gpt-5', '--allow', 'bash', '--stream-json');
+    expect(r.code).toBe(2);
+    expect(r.out).toContain('force-pushing to the protected branch');
+  });
+
+  it('exit 2 "needs_input": ask_user with nobody to answer, or the agent got stuck', async () => {
+    const asked = home([{ tool: 'ask_user', input: { question: 'Which DB?' } }, 'I picked SQLite.']);
+    const a = await runCli(asked.ctx, 'run', 'go', '-m', 'openai/gpt-5', '--json');
+    expect(a.code).toBe(2);
+    expect(JSON.parse(a.out).exitReason).toBe('needs_input');
+    const loop = { tool: 'read', input: { path: 'missing.txt' } };
+    const stuck = home([loop, loop, loop, 'never']);
+    const s = await runCli(stuck.ctx, 'run', 'go', '-m', 'openai/gpt-5');
+    expect(s.code).toBe(2);
+    expect(s.err).toContain('I seem to be stuck repeating "read: missing.txt". How should I proceed?');
   });
 });

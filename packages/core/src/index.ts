@@ -55,6 +55,7 @@ export {
   StubPermissionEngine,
   suggestPattern,
 } from './permission/engine.js';
+export { flagRules, parseFlagRule } from './permission/flag-rules.js';
 export { assertModeAllowed, type ModeSources, PERMISSION_MODE_ENV, resolvePermissionMode } from './permission/mode.js';
 export {
   ensureGitignored,

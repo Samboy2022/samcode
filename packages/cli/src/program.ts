@@ -71,6 +71,9 @@ const ROOT_OPTION_TASKS: [Exclude<keyof RootOptions, 'prompt'>, string, string][
   ['plain', '--plain', '4.2'],
 ];
 
+/** Commander collector for repeatable options. */
+const collect = (value: string, previous: string[]): string[] => [...previous, value];
+
 export function buildProgram(io: CliIO, hooks: ProgramHooks): Command {
   const program = new Command();
   const context = (): CliContext => ({ warn: io.err, ...(hooks.context ?? defaultContext()) });
@@ -116,7 +119,8 @@ export function buildProgram(io: CliIO, hooks: ProgramHooks): Command {
     .option('--max-steps <n>', 'stop after n steps')
     .option('--max-cost <usd>', 'stop when the cost reaches this many US dollars')
     .addOption(new Option('--permission-default <answer>', 'answer for permission asks').choices(['allow', 'deny']))
-    .option('--allow <rule>', 'allow rule, e.g. "bash(npm test*)" (repeatable)')
+    .option('--allow <rule>', 'allow rule for this run, e.g. "bash(npm test*)" (repeatable)', collect, [])
+    .option('--deny <rule>', 'deny rule for this run, e.g. "bash(git push*)" (repeatable)', collect, [])
     .option('--continue', 'continue the last session in this project')
     .option('--session <id>', 'continue this session')
     .option('--quiet', 'print only the final answer')

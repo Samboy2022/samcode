@@ -1,8 +1,8 @@
 /**
  * `samcode run "<prompt>"` ([S14] §1, [S04] S3.5 part A, Task 2.10): one headless turn.
  * Output: final text (default), `--json` (one object at the end) or `--stream-json` (every event as
- * a JSON line). Exit codes: 0 done · 1 error · 3 step/cost limit · 130 interrupted (2 arrives with
- * the permission engine, Task 3.12).
+ * a JSON line). Exit codes: 0 done · 1 error · 2 a denial blocked it or it needed input · 3 step,
+ * cost or budget limit · 130 interrupted.
  */
 import { join } from 'node:path';
 import {
@@ -13,11 +13,13 @@ import {
   CostTracker,
   defaultTools,
   EventBus,
+  flagRules,
   InProcessCoreClient,
   isModelRef,
   loadProjectPermissionLayers,
   type Message,
   type ModelRef,
+  NO_USER_ANSWER,
   projectDataDir,
   RulePermissionEngine,
   resolvePermissionMode,
@@ -29,7 +31,6 @@ import {
   type Usage,
 } from '@samcode-code/core';
 import { type CliContext, loadCliCore } from '../core.js';
-import { NotImplementedError } from '../errors.js';
 import { versionString } from '../version.js';
 
 export interface RunOptions {
@@ -40,13 +41,22 @@ export interface RunOptions {
   maxSteps?: string;
   maxCost?: string;
   permissionDefault?: 'allow' | 'deny';
-  allow?: string;
+  allow?: string[];
+  deny?: string[];
   continue?: boolean;
   session?: string;
   quiet?: boolean;
 }
 
-export type ExitReason = 'done' | 'error' | 'interrupted' | 'max_steps' | 'max_cost' | 'budget';
+export type ExitReason =
+  | 'done'
+  | 'error'
+  | 'interrupted'
+  | 'max_steps'
+  | 'max_cost'
+  | 'budget'
+  | 'permission_denied'
+  | 'needs_input';
 
 export const EXIT_CODES: Record<ExitReason, number> = {
   done: 0,
@@ -54,6 +64,8 @@ export const EXIT_CODES: Record<ExitReason, number> = {
   max_steps: 3,
   max_cost: 3,
   budget: 3,
+  permission_denied: 2,
+  needs_input: 2,
   interrupted: 130,
 };
 
@@ -81,6 +93,19 @@ function finalText(messages: readonly Message[]): string {
 }
 
 /** Paths changed by completed file-changing tool calls of this run. */
+/**
+ * Exit 2 ([S14] §1): the run needed a person — it got stuck (repetition), `ask_user` had nobody to
+ * answer — or a permission denial got in the way. Any denied call counts: CI cannot tell whether the
+ * model worked around it.
+ */
+function blocked(messages: readonly Message[], limit: TurnResult['limit']): ExitReason {
+  const calls = messages.flatMap((m) => m.parts).flatMap((p) => (p.type === 'tool_call' ? [p] : []));
+  if (limit === 'repetition' || calls.some((p) => p.tool === 'ask_user' && p.output === NO_USER_ANSWER)) {
+    return 'needs_input';
+  }
+  return calls.some((p) => p.state === 'denied') ? 'permission_denied' : 'done';
+}
+
 function filesChanged(messages: readonly Message[]): string[] {
   const tools = new Map(defaultTools().map((t) => [t.name, t]));
   const out = new Set<string>();
@@ -100,7 +125,8 @@ export async function runCommand(
   ctx: CliContext,
   io: { out: (t: string) => void; err: (t: string) => void },
 ): Promise<number> {
-  if (opts.allow !== undefined) throw new NotImplementedError('run --allow', '3.12');
+  // --allow / --deny: the flags layer ([S10] §1 layer 2), for this run only.
+  const flags = flagRules(opts.allow, opts.deny);
   const maxSteps = positiveNumber('--max-steps', opts.maxSteps, true);
   const maxCost = positiveNumber('--max-cost', opts.maxCost, false);
 
@@ -164,6 +190,7 @@ export async function runCommand(
         { name: 'builtin', rules: builtinRules() },
         ...(config.permission ? [{ name: 'user' as const, rules: config.permission }] : []),
         ...project.layers,
+        ...(Object.keys(flags).length ? [{ name: 'flags' as const, rules: flags, source: '--allow/--deny' }] : []),
       ],
     }),
     // Headless: asks are answered by --permission-default ([S08] §3.2); deny = no answerer.
@@ -250,7 +277,7 @@ export async function runCommand(
             ? 'budget'
             : result.limit === 'max_steps'
               ? 'max_steps'
-              : 'done';
+              : blocked(turnMessages, result.limit);
   const text = finalText(turnMessages);
 
   if (opts.json) {
@@ -272,6 +299,12 @@ export async function runCommand(
     else if (exitReason === 'max_cost') io.err(`Stopped: the run reached --max-cost ${maxCost} USD.\n`);
     else if (exitReason === 'interrupted') io.err('Interrupted.\n');
     else if (exitReason === 'budget') io.err('Stopped: a budget limit (budget.session or budget.daily) was reached.\n');
+    else if (exitReason === 'permission_denied')
+      io.err(
+        'Note: an action was denied (exit 2). Allow it with --allow "tool(pattern)" or --permission-default allow.\n',
+      );
+    else if (exitReason === 'needs_input')
+      io.err('Note: the agent needed your input (exit 2). Continue with --continue and an answer.\n');
   }
   return EXIT_CODES[exitReason];
 }
