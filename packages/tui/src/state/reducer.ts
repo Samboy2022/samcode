@@ -43,7 +43,8 @@ export interface LiveMessage {
 export type Dialog =
   | ({ kind: 'permission' } & SamCodeEventDataMap['permission.asked'])
   | ({ kind: 'question' } & SamCodeEventDataMap['question.asked'])
-  | { kind: 'model' };
+  | { kind: 'model' }
+  | { kind: 'login'; mode: 'login' | 'logout'; provider?: string };
 
 export interface UiState {
   sessionId?: string;
@@ -81,6 +82,9 @@ export function initialState(o: { model?: ModelRef; banner?: boolean } = {}): Ui
 }
 
 const OUTPUT_TAIL = 4000;
+
+/** Dialogs the user opened (not the agent): they stay open when a turn ends. */
+const userDialog = (d: Dialog): boolean => d.kind === 'model' || d.kind === 'login';
 const FINISHED: ReadonlySet<ToolCallPart['state']> = new Set(['completed', 'failed', 'denied', 'cancelled']);
 
 function textOf(m: Message): string {
@@ -198,17 +202,14 @@ function onEvent(s: UiState, e: SamCodeEvent): UiState {
     }
     case 'turn.completed': {
       const d = e.data as SamCodeEventDataMap['turn.completed'];
-      const ended = { ...flush(s, true), busy: false, dialogs: s.dialogs.filter((x) => x.kind === 'model') };
+      const ended = { ...flush(s, true), busy: false, dialogs: s.dialogs.filter(userDialog) };
       if (d.state === 'interrupted') return note(ended, t('turn.interrupted'), 'warning');
       if (d.state === 'budget_exceeded') return note(ended, t('turn.budget'), 'warning');
       return ended;
     }
     case 'turn.failed': {
       const d = e.data as SamCodeEventDataMap['turn.failed'];
-      return errorNote(
-        { ...flush(s, true), busy: false, dialogs: s.dialogs.filter((x) => x.kind === 'model') },
-        d.error,
-      );
+      return errorNote({ ...flush(s, true), busy: false, dialogs: s.dialogs.filter(userDialog) }, d.error);
     }
     case 'error': {
       const d = e.data as ErrorData;

@@ -8,7 +8,17 @@ SamCode looks for a provider's key in this order, first match wins:
 2. the provider's environment variable, e.g. `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`,
    `GOOGLE_GENERATIVE_AI_API_KEY`, `OPENROUTER_API_KEY` (full list in `docs/user/providers.md`);
 3. `apiKey` in your user config (`provider.<id>.apiKey`, `{env:NAME}` works);
-4. a key saved with `samcode auth login`.
+4. a key saved with `/login` or `samcode auth login`.
+
+## Inside SamCode
+
+- `/login [provider]`: pick a provider from the list (it shows which ones already have a key and
+  where it comes from), then paste the key, which is shown as `••••`. SamCode checks it with one cheap request
+  and saves it only if it works. For OpenRouter you can log in with your browser instead. The new key
+  is used from the next message on; no restart needed. Esc goes back or cancels.
+- `/logout [provider]`: remove a saved key (the list shows only saved keys).
+
+Type `/` in the prompt to see all commands.
 
 ## Commands
 

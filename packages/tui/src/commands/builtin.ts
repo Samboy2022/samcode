@@ -9,6 +9,8 @@ export interface CommandContext {
   /** Show a line in the conversation. */
   note: (text: string, tone?: 'info' | 'success' | 'warning' | 'error') => void;
   openModelPicker: () => void;
+  /** Open the login/logout dialog; `provider` skips the picker. */
+  openLogin: (mode: 'login' | 'logout', provider?: string) => void;
   setModel: (ref: ModelRef) => Promise<void>;
   newSession: () => Promise<void>;
   exit: () => void;
@@ -44,9 +46,30 @@ export const BUILTIN_COMMANDS: readonly SlashCommand[] = [
     },
   },
   { name: 'new', aliases: ['clear'], description: 'command.new.desc', run: (_a, ctx) => ctx.newSession() },
-  { name: 'help', description: 'command.help.desc', run: (_a, ctx) => ctx.note(t('command.help')) },
+  {
+    name: 'login',
+    description: 'command.login.desc',
+    args: '[provider]',
+    run: (a, ctx) => ctx.openLogin('login', a || undefined),
+  },
+  {
+    name: 'logout',
+    description: 'command.logout.desc',
+    args: '[provider]',
+    run: (a, ctx) => ctx.openLogin('logout', a || undefined),
+  },
+  { name: 'help', description: 'command.help.desc', run: (_a, ctx) => ctx.note(helpText()) },
   { name: 'quit', aliases: ['exit'], description: 'command.quit.desc', run: (_a, ctx) => ctx.exit() },
 ];
+
+/** `/help`: every command with its arguments, aliases and description, then the keys. */
+export function helpText(commands: readonly SlashCommand[] = BUILTIN_COMMANDS): string {
+  const label = (c: SlashCommand) =>
+    [`/${c.name}`, ...(c.aliases ?? []).map((a) => `/${a}`)].join(', ') + (c.args ? ` ${c.args}` : '');
+  const width = Math.max(...commands.map((c) => label(c).length)) + 3;
+  const lines = commands.map((c) => `  ${label(c).padEnd(width)}${t(c.description)}`);
+  return [t('command.help.title'), ...lines, t('command.help.keys')].join('\n');
+}
 
 /**
  * Commands for the `/` menu ([S11] §4 "`/` command palette"): shown while the input is a single

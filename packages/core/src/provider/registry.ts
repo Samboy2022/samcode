@@ -94,6 +94,11 @@ export class ProviderRegistry {
   }
 
   /** True when the provider can be used without more setup (key present, or no key needed). */
+  /** Drop the cached factory of a provider, so the next model call reads its key again (after /login, /logout). */
+  forget(id: string): void {
+    this.#factories.delete(id);
+  }
+
   async isConfigured(id: string): Promise<boolean> {
     if (id === SAMCODE_PROVIDER_ID) return (await this.#options.cloud?.token?.()) !== undefined;
     if (this.#custom.has(id)) return true;
@@ -155,7 +160,7 @@ export class ProviderRegistry {
     else if (def.auth === 'api-key') {
       const env = def.envKeys[0];
       throw new SamCodeError('AUTH_FAILED', `No API key for ${def.name}.`, {
-        hint: `Set ${env} or run \`samcode auth login ${id}\`.`,
+        hint: `Run /login in SamCode, \`samcode auth login ${id}\` in a terminal, or set ${env}.`,
       });
     }
     return def.load(settings);

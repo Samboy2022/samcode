@@ -6,6 +6,7 @@
 import type { CoreAPI, ModelRef, PermissionAnswer } from '@samcode-code/core';
 import { Box, Static, useApp, useInput, useWindowSize } from 'ink';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import type { AuthBridge } from './auth/bridge.js';
 import { subscribeBatched } from './client/in-process.js';
 import { BUILTIN_COMMANDS, type CommandContext, runSlashCommand } from './commands/builtin.js';
 import { InputBox } from './components/InputBox.js';
@@ -13,6 +14,7 @@ import { DoneItemView, LiveRegion } from './components/Messages.js';
 import { StatusBar } from './components/StatusBar.js';
 import { TodoPanel } from './components/TodoPanel.js';
 import { AskUser } from './dialogs/AskUser.js';
+import { LoginDialog } from './dialogs/LoginDialog.js';
 import { ModelPicker } from './dialogs/ModelPicker.js';
 import { PermissionDialog } from './dialogs/PermissionDialog.js';
 import { t } from './i18n/en.js';
@@ -37,6 +39,8 @@ export interface AppProps {
   frameMs?: number;
   /** Persist a model chosen with /model (user config). */
   saveModel?: (ref: ModelRef) => Promise<void>;
+  /** `/login` and `/logout`; without it they explain how to log in from a terminal. */
+  auth?: AuthBridge;
 }
 
 export function App(props: AppProps) {
@@ -90,6 +94,10 @@ export function App(props: AppProps) {
   const commands: CommandContext = {
     note: (text, tone) => note(text, tone),
     openModelPicker: () => dispatch({ type: 'openDialog', dialog: { kind: 'model' } }),
+    openLogin: (mode, provider) => {
+      if (!props.auth) return note(t('login.unavailable'), 'warning');
+      dispatch({ type: 'openDialog', dialog: { kind: 'login', mode, ...(provider ? { provider } : {}) } });
+    },
     setModel: async (ref) => {
       if (sessionRef.current) await client.setModel(sessionRef.current, ref);
       dispatch({ type: 'model', model: ref });
@@ -192,6 +200,18 @@ export function App(props: AppProps) {
               width={width}
               onAnswer={(a) => answerQuestion(dialog.requestId, a)}
               onSkip={() => answerQuestion(dialog.requestId, 'The user skipped this question.')}
+            />
+          ) : dialog?.kind === 'login' && props.auth ? (
+            <LoginDialog
+              bridge={props.auth}
+              mode={dialog.mode}
+              width={width}
+              {...(dialog.provider ? { provider: dialog.provider } : {})}
+              onClose={() => dispatch({ type: 'closeDialog', kind: 'login' })}
+              onDone={(message) => {
+                dispatch({ type: 'closeDialog', kind: 'login' });
+                note(message, 'success');
+              }}
             />
           ) : dialog?.kind === 'model' ? (
             <ModelPicker

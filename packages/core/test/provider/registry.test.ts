@@ -105,7 +105,9 @@ describe('ProviderRegistry ([S09] §2)', () => {
   it('missing key → AUTH_FAILED naming the env var and the login command', async () => {
     const err = await rejection(new ProviderRegistry({ env: {} }).getModel('openrouter/x/y'));
     expect(err.code).toBe('AUTH_FAILED');
-    expect(err.hint).toBe('Set OPENROUTER_API_KEY or run `samcode auth login openrouter`.');
+    expect(err.hint).toBe(
+      'Run /login in SamCode, `samcode auth login openrouter` in a terminal, or set OPENROUTER_API_KEY.',
+    );
   });
 
   it('a failed load is retried on the next call', async () => {

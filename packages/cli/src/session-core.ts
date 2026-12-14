@@ -7,6 +7,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
   AgentRunner,
+  type AuthStore,
   assertModeAllowed,
   BudgetGuard,
   builtinRules,
@@ -20,6 +21,7 @@ import {
   type ModelRef,
   PermissionBroker,
   type PermissionMode,
+  type ProviderRegistry,
   projectDataDir,
   QuestionBroker,
   type RuleLayer,
@@ -63,6 +65,8 @@ export interface SessionCoreOptions {
 
 export interface SessionCore {
   client: InProcessCoreClient;
+  auth: AuthStore;
+  registry: ProviderRegistry;
   bus: EventBus;
   sessions: SessionManager;
   configService: ConfigService;
@@ -79,7 +83,7 @@ export interface SessionCore {
 
 export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): SessionCore {
   const projectCtx = { ...ctx, cwd: o.projectDir };
-  const { paths, config, configService, trust, registry, catalog } = loadCliCore(projectCtx, {
+  const { paths, config, configService, trust, registry, catalog, auth } = loadCliCore(projectCtx, {
     ...(o.flags ? { flags: o.flags } : {}),
     ...(o.extraConfig ? { extraConfig: o.extraConfig } : {}),
     ...(o.strict !== undefined ? { strict: o.strict } : {}),
@@ -168,6 +172,8 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
   });
   return {
     client,
+    auth,
+    registry,
     bus,
     sessions,
     configService,

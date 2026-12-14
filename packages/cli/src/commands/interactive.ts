@@ -6,6 +6,7 @@
 import { basename } from 'node:path';
 import type { ModelRef } from '@samcode-code/core';
 import { launchTui, readGitBranch } from '@samcode-code/tui';
+import { createAuthBridge } from '../auth-bridge.js';
 import type { CliContext } from '../core.js';
 import { buildSessionCore, findProjectRoot } from '../session-core.js';
 
@@ -56,6 +57,12 @@ export async function startInteractive(opts: InteractiveOptions, ctx: CliContext
       ...(core.permissionMode === 'auto' ? { badge: 'YOLO' } : {}),
       // /model choices are remembered in the user config (prototype check #14).
       saveModel: (ref) => core.client.updateConfig('user', { model: ref }),
+      auth: createAuthBridge({
+        auth: core.auth,
+        registry: core.registry,
+        ...(ctx.fetch ? { fetch: ctx.fetch } : {}),
+        ...(ctx.openBrowser ? { openBrowser: ctx.openBrowser } : {}),
+      }),
     });
   } finally {
     watcher.abort();
