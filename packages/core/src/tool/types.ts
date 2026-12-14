@@ -43,7 +43,27 @@ export interface ToolDef<I extends z.ZodType = any> {
   permissionKey(input: z.infer<I>): PermissionSubject;
   affectedPaths?(input: z.infer<I>): string[];
   execute(input: z.infer<I>, ctx: ToolContext): Promise<ToolResult>;
+  /** Renderer metadata for the TUI ([S05] §4): the key argument and a one-line summary. */
+  render?(input: z.infer<I>, result?: ToolResult): ToolRenderInfo;
 }
+
+export interface ToolRenderInfo {
+  /** The argument shown next to the tool name, e.g. a path or command. */
+  keyArg: string;
+  /** One line after the call ends, e.g. `+12 -3` or `exit 0 · 40 lines`. */
+  summary?: string;
+}
+
+/** Tool keys permission rules may name ([S10] §4); `mcp__<server>__<tool>` is also allowed. */
+export const PERMISSION_TOOL_KEYS = [
+  'read',
+  'edit',
+  'bash',
+  'web_fetch',
+  'web_search',
+  'task',
+  'external_directory',
+] as const;
 
 /** Identity helper that keeps the input type. */
 export function defineTool<I extends z.ZodType>(def: ToolDef<I>): ToolDef<I> {

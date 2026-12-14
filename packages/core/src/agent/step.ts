@@ -8,7 +8,7 @@ import type { ModelRef, ToolCallPart, Usage } from '../api/types.js';
 import type { EventBus } from '../bus/bus.js';
 import type { ProviderOptions } from '../provider/reasoning.js';
 import type { Session } from '../session/session.js';
-import type { ToolDef } from '../tool/types.js';
+import type { ToolRegistry } from '../tool/registry.js';
 import { toModelMessages } from './history.js';
 
 export interface StepRequest {
@@ -17,7 +17,7 @@ export interface StepRequest {
   model: LanguageModel;
   modelRef: ModelRef;
   instructions: string;
-  tools: readonly ToolDef[];
+  tools: ToolRegistry;
   providerOptions: ProviderOptions;
   signal: AbortSignal;
   bus?: EventBus;
@@ -49,12 +49,12 @@ export function toUsage(u: SdkUsage | undefined): Usage {
   };
 }
 
-async function sdkTools(defs: readonly ToolDef[]): Promise<ToolSet> {
-  const [{ jsonSchema, tool }, { z }] = await Promise.all([import('ai'), import('zod')]);
+async function sdkTools(tools: ToolRegistry, ref: ModelRef): Promise<ToolSet> {
+  const { jsonSchema, tool } = await import('ai');
   const set: ToolSet = {};
-  for (const d of defs) {
+  for (const t of tools.modelTools(ref)) {
     // No `execute`: the SDK only reports calls; SamCode validates, asks permission and runs them.
-    set[d.name] = tool({ description: d.description, inputSchema: jsonSchema(z.toJSONSchema(d.input) as never) });
+    set[t.name] = tool({ description: t.description, inputSchema: jsonSchema(t.inputSchema as never) });
   }
   return set;
 }
@@ -90,7 +90,7 @@ export async function runStep(req: StepRequest): Promise<StepResult> {
     model: req.model,
     instructions: req.instructions,
     messages: toModelMessages(session.messages.filter((m) => m.id !== messageId)),
-    tools: await sdkTools(req.tools),
+    tools: await sdkTools(req.tools, req.modelRef),
     providerOptions: req.providerOptions as never,
     abortSignal: req.signal,
     maxRetries: 0,

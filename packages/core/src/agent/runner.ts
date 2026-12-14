@@ -286,7 +286,7 @@ export class AgentRunner {
       modelRef: ref,
       instructions:
         o.instructions ?? systemPrompt({ cwd: o.cwd, platform: process.platform, date: this.#now().slice(0, 10) }),
-      tools: this.#tools.list(),
+      tools: this.#tools,
       providerOptions,
       signal,
       ensureMessage,

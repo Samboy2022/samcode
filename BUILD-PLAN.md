@@ -232,7 +232,7 @@ Update this table whenever a task changes state (R10).
 | 0 — Baseline & migration prep | — | 5 | 5 | ✅ | 2026-12-09 | 2026-12-10 |
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
 | 2 — Providers & core loop | M1 | 10 | 6 | 🟨 | 2026-12-14 | |
-| 3 — Tools, permissions & checkpoints | M2 | 12 | 0 | ⬜ | | |
+| 3 — Tools, permissions & checkpoints | M2 | 12 | 0 | 🟨 | 2026-12-14 | |
 | 4 — TUI, themes & settings | M3 | 12 | 0 | ⬜ | | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
 | 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
@@ -645,10 +645,10 @@ Update this table whenever a task changes state (R10).
 ### Task 3.1 — ToolRegistry and tool contract
 **Meta:** P0 · 2 pts · Depends on Phase 2 · FRs FR-3.7
 📚 **Specs:** [S08] §1 · [S05] §4 (`ToolRegistry`) · [S10] §4 (permission tool keys)
-- [ ] `core/src/tool/registry.ts`: register/list/get; converts Zod → JSON schema for providers (strip unsupported features via quirks)
-- [ ] `ToolDef`, `ToolContext`, `ToolResult` types exactly as [S08] §1
-- [ ] Every tool: `name`, model-facing `description`, `input`, `category`, `readOnly`, `permissionKey()`, `affectedPaths?()`, `execute()`
-- [ ] Renderer metadata hook for TUI (key arg + summary line)
+- [x] `core/src/tool/registry.ts`: register/list/get; converts Zod → JSON schema for providers (strip unsupported features via quirks) (`modelTools(ref)` + `applySchemaQuirks`; `additionalProperties: false`) — 2026-12-14 · claude-code
+- [x] `ToolDef`, `ToolContext`, `ToolResult` types exactly as [S08] §1 — 2026-12-14 · claude-code
+- [x] Every tool: `name`, model-facing `description`, `input`, `category`, `readOnly`, `permissionKey()`, `affectedPaths?()`, `execute()` (checked by `register()` and a test over the built-in set) — 2026-12-14 · claude-code
+- [x] Renderer metadata hook for TUI (key arg + summary line) (`render(input, result?) → { keyArg, summary? }`) — 2026-12-14 · claude-code
 - [ ] Delete the temporary prototype tools from Task 2.8 once replacements land
 
 **Task DoD**
@@ -1603,6 +1603,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 2.9 | claude-code | `CoreAPI` createSession/listSessions/getSession/prompt/interrupt in-process; interrupt < 200 ms incl. killing the bash process group; partial text kept + `interrupted`; `CostTracker` (cache-aware pricing, monthly usage JSONL, turn/session/day/model totals), `formatCost` (NGN manual rate); 302 tests (macOS) | D21. Next: Task 2.10 |
 | 2026-12-14 | 2.10 (partial) | claude-code | `samcode run` (text/`--json`/`--stream-json`, -m/-a/--max-steps/--max-cost/--permission-default/--continue/--session, stdin, exits 0/1/3/130); E2E smoke (source, compiled binary, npm bundle on Node 22); startup-path test; nightly provider job wired. Found + fixed: npm bundle crashed on Node since 2.3 (jsonc-parser UMD); bundle now minified + split (7.7 MB, 0.1 MB entry). 314 unit + 3 E2E tests (macOS) | D22. Open: M1 runs (owner keys/money), CI (D15) |
 | 2026-12-14 | 2.10 M1 · OpenRouter | claude-code | `samcode run "create hello.ts and run it" -m openrouter/deepseek/deepseek-v4-flash --permission-default allow --max-steps 10 --max-cost 0.05 --json` (owner approved the spend): exit 0, `exitReason: done`, `filesChanged: [hello.ts]`, 3 steps (`read .` → error result, the model carried on; `edit` created hello.ts; `bash npx tsx hello.ts` printed `Hello, world!`), 3,189 in / 254 out tokens (1,280 cache read, 33 reasoning), cost $0.00024, usage line written. macOS. | ✅ OpenRouter. Pending: Anthropic, OpenAI, Gemini, Ollama. Seen: the model reads `.` to list the folder; `list` tool arrives in Phase 3 |
+| 2026-12-14 | 3.1 (partial) | claude-code | Phase 3 started (branch `phase-3`). `ToolRegistry` contract checks, Zod → provider JSON schema with schema quirks, `render()` metadata, `PERMISSION_TOOL_KEYS`; 318 tests (macOS) | Temp tools deleted when 3.2–3.4 land |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

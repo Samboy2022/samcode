@@ -1,12 +1,37 @@
 /**
- * `ToolRegistry`: the tools a turn may use. Temporary set for Phase 2 (Task 2.8): `read`, `edit`,
- * `bash` ported from the prototype; the full built-in set arrives in Phase 3.
+ * `ToolRegistry` ([S05] §4, [S08] §1): tool definitions, their provider-facing JSON schemas and
+ * renderer metadata. `register` checks each tool against the contract.
  */
+import { z } from 'zod';
+import type { ModelRef } from '../api/types.js';
+import { applySchemaQuirks, type JsonSchema, QUIRKS, type Quirk } from '../provider/quirks.js';
 import { SamCodeError } from '../util/errors.js';
 import { bashTool } from './bash/index.js';
 import { editTool } from './edit/index.js';
 import { readTool } from './read/index.js';
-import type { ToolDef } from './types.js';
+import type { ToolCategory, ToolDef } from './types.js';
+
+const NAME = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$|^mcp__[A-Za-z0-9_-]+__[A-Za-z0-9_-]+$/;
+const CATEGORIES: readonly ToolCategory[] = ['read', 'edit', 'execute', 'network', 'meta', 'mcp'];
+
+/** Zod input → JSON schema for providers: an object schema, no `$schema`, no extra properties. */
+export function toolJsonSchema(tool: ToolDef): JsonSchema {
+  const { $schema: _drop, ...schema } = z.toJSONSchema(tool.input, {
+    io: 'input',
+    unrepresentable: 'any',
+  }) as JsonSchema;
+  if (schema.type !== 'object') {
+    throw new SamCodeError('INTERNAL', `Tool "${tool.name}" input must be an object schema.`);
+  }
+  // Input mode keeps defaulted fields optional; tell the model not to invent extra arguments.
+  return { ...schema, additionalProperties: false };
+}
+
+export interface ModelTool {
+  name: string;
+  description: string;
+  inputSchema: JsonSchema;
+}
 
 export class ToolRegistry {
   readonly #tools = new Map<string, ToolDef>();
@@ -16,7 +41,14 @@ export class ToolRegistry {
   }
 
   register(tool: ToolDef): void {
-    if (this.#tools.has(tool.name)) throw new SamCodeError('INTERNAL', `Tool "${tool.name}" is registered twice.`);
+    const bad = (why: string) => new SamCodeError('INTERNAL', `Tool "${tool.name}" ${why}.`);
+    if (!NAME.test(tool.name)) throw bad('needs a snake_case name');
+    if (this.#tools.has(tool.name)) throw bad('is registered twice');
+    if (tool.description.trim() === '') throw bad('needs a model-facing description');
+    if (!CATEGORIES.includes(tool.category)) throw bad(`has an unknown category "${tool.category}"`);
+    if (typeof tool.permissionKey !== 'function' || typeof tool.execute !== 'function')
+      throw bad('is missing permissionKey/execute');
+    toolJsonSchema(tool); // throws if the input is not an object schema
     this.#tools.set(tool.name, tool);
   }
 
@@ -27,9 +59,18 @@ export class ToolRegistry {
   list(): ToolDef[] {
     return [...this.#tools.values()];
   }
+
+  /** Tools as the model sees them, with per-model schema quirks applied. */
+  modelTools(ref: ModelRef, quirks: readonly Quirk[] = QUIRKS): ModelTool[] {
+    return this.list().map((t) => ({
+      name: t.name,
+      description: t.description,
+      inputSchema: applySchemaQuirks(ref, toolJsonSchema(t), quirks),
+    }));
+  }
 }
 
-/** The Phase 2 tool set. */
+/** The built-in tool set. */
 export function defaultTools(): ToolDef[] {
   return [readTool, editTool, bashTool];
 }
