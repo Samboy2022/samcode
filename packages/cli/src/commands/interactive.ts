@@ -12,6 +12,7 @@ import { createHostInfo } from '../host-info.js';
 import { createInputServices } from '../input-services.js';
 import { createModelPrefsStore } from '../model-prefs.js';
 import { buildSessionCore, findProjectRoot } from '../session-core.js';
+import { markSetupDone, setupSteps } from '../setup-state.js';
 import { samcodeVersion } from '../version.js';
 
 export interface InteractiveOptions {
@@ -35,12 +36,21 @@ export async function startInteractive(opts: InteractiveOptions, ctx: CliContext
   const notes: { text: string; tone?: 'info' | 'warning' | 'error'; hint?: string }[] = core.configService.errors.map(
     (e) => ({ text: e.message, tone: 'error' as const, hint: 'SamCode uses the last valid settings of that file.' }),
   );
-  if (!core.trusted) {
+  const trust = await core.client.getTrust(projectDir);
+  // A folder the user chose not to trust: say what that means (an unknown one gets the trust prompt).
+  if (trust.state === 'untrusted') {
     notes.push({
-      text: 'This folder is not trusted yet: project settings that can run code are off and project permission rules can only be stricter. The trust prompt arrives with the setup wizard (Task 4.10).',
+      text: 'This folder is not trusted: project settings that can run code are off and project permission rules can only be stricter.',
       tone: 'info',
+      hint: 'Change it in /settings, or run /setup.',
     });
   }
+  const steps = setupSteps({
+    userConfigFile: core.configService.fileFor('user'),
+    stateDir: core.paths.state,
+    trust,
+    hasPrompt: opts.prompt.length > 0,
+  });
   // Local only (bundled snapshot + disk cache): no network on the startup path.
   await core.catalog.load();
   const watcher = new AbortController();
@@ -74,6 +84,16 @@ export async function startInteractive(opts: InteractiveOptions, ctx: CliContext
       welcome,
       saveModel: (ref) => core.client.updateConfig('user', { model: ref }),
       modelPrefs: createModelPrefsStore(core.paths.state),
+      ...(steps
+        ? {
+            setup: {
+              steps,
+              onDone: (r: { skipped: boolean; done: readonly string[] }) => {
+                if (steps.length > 1) markSetupDone(core.paths.state, r);
+              },
+            },
+          }
+        : {}),
       host: createHostInfo({ version: samcodeVersion(), configService: core.configService, tracker: core.tracker }),
       input: createInputServices({
         projectDir,

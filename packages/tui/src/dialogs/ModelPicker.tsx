@@ -97,6 +97,8 @@ export function ModelPicker(props: {
   prefs?: ModelPrefsStore;
   onSelect: (ref: ModelRef) => void;
   onClose: () => void;
+  title?: string;
+  hint?: string;
 }) {
   useTheme();
   const [models, setModels] = useState<ModelInfo[] | undefined>();
@@ -113,12 +115,12 @@ export function ModelPicker(props: {
   const items = models ? modelItems(models, prefs, props.current) : undefined;
   return (
     <Picker
-      title={t('model.title')}
+      title={props.title ?? t('model.title')}
       items={items}
       width={props.width}
       rows={12}
       {...(error ? { error } : {})}
-      hint={t('model.keys')}
+      hint={props.hint ?? t('model.keys')}
       onClose={props.onClose}
       onSelect={(i) => props.onSelect((i.value ?? i.id) as ModelRef)}
       onKey={(_input, key, i) => {

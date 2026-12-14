@@ -22,6 +22,7 @@ import { t } from './i18n/en.js';
 import type { InputServices } from './input/services.js';
 import { buildPrompt, shellNote, submitKind } from './input/submit.js';
 import { createNotifier, type Notifier } from './notify.js';
+import { WIZARD_STEPS, Wizard, type WizardResult, type WizardStep } from './screens/Wizard.js';
 import { useModelInfo, useQueuedMessages, useTurnNotifications } from './state/app-hooks.js';
 import { type DoneItem, initialState, type NoteTone, reducer } from './state/reducer.js';
 import { useStaticGate } from './state/static-gate.js';
@@ -63,6 +64,8 @@ export interface AppProps {
   input?: InputServices;
   /** Version, config files and the cost ledger for `/status` and `/cost`. */
   host?: HostInfo;
+  /** Start with the setup wizard (first run) or just its folder-trust step (new folder). */
+  setup?: { steps: readonly WizardStep[]; onDone?: (r: WizardResult) => void };
 }
 
 export function App(props: AppProps) {
@@ -125,6 +128,7 @@ export function App(props: AppProps) {
   }, [client, props.cwd, note]);
 
   const [reasoning, setReasoning] = useState<ReasoningEffort | undefined>(undefined);
+  const [wizard, setWizard] = useState<readonly WizardStep[] | undefined>(props.setup?.steps);
   const commands = createCommandContext({
     client,
     dispatch,
@@ -135,6 +139,7 @@ export function App(props: AppProps) {
     setAgentName,
     setThemeName,
     setReasoning,
+    openSetup: () => setWizard(WIZARD_STEPS),
     exit,
     hasAuth: props.auth !== undefined,
     snapshot: () => ({
@@ -292,49 +297,72 @@ export function App(props: AppProps) {
           </>
         )}
         <Box marginTop={1} flexDirection="column">
-          {DialogHost({
-            dialog,
-            width,
-            client,
-            cwd: props.cwd,
-            agent,
-            commands,
-            note,
-            answerPermission,
-            answerQuestion,
-            close: (kind) => dispatch({ type: 'closeDialog', kind }),
-            ...(state.model ? { model: state.model } : {}),
-            ...(themeName ? { themeName } : {}),
-            ...(props.auth ? { auth: props.auth } : {}),
-            ...(props.modelPrefs ? { modelPrefs: props.modelPrefs } : {}),
-          }) ?? (
-            <InputBox
-              isActive={!dialog}
-              busy={state.busy}
+          {wizard && !dialog ? (
+            <Wizard
+              client={client}
+              cwd={props.cwd}
               width={width}
-              commands={BUILTIN_COMMANDS}
-              onMenuChange={setMenuOpen}
-              onSubmit={(text) => void submit(text)}
-              queued={queued}
-              {...(restore ? { restore } : {})}
-              {...(props.input?.history ? { history: props.input.history } : {})}
-              {...(props.input?.listFiles ? { listFiles: props.input.listFiles } : {})}
-              onNote={(text, tone) => note(text, tone)}
-              onKey={(input, key, empty) => {
-                // Ctrl+D on an empty input quits ([S03] §7).
-                if (key.ctrl && input === 'd' && empty) {
-                  exit();
-                  return true;
-                }
-                // `?` on an empty input opens help ([S11] §4).
-                if (input === '?' && empty && !key.ctrl && !key.meta) {
-                  void runSlashCommand('/help', commands, BUILTIN_COMMANDS);
-                  return true;
-                }
-                return undefined;
+              steps={wizard}
+              {...(props.auth ? { auth: props.auth } : {})}
+              {...(themeName ? { theme: themeName } : {})}
+              onTheme={setThemeName}
+              onModel={(ref) => {
+                if (sessionRef.current) void client.setModel(sessionRef.current, ref);
+                dispatch({ type: 'model', model: ref });
+                modelRef.current = ref;
+              }}
+              onFinish={(r) => {
+                setWizard(undefined);
+                if (wizard.length > 1) note(t(r.skipped ? 'wizard.skipped' : 'wizard.done'), 'success');
+                props.setup?.onDone?.(r);
               }}
             />
-          )}
+          ) : null}
+          {wizard && !dialog
+            ? null
+            : (DialogHost({
+                dialog,
+                width,
+                client,
+                cwd: props.cwd,
+                agent,
+                commands,
+                note,
+                answerPermission,
+                answerQuestion,
+                close: (kind) => dispatch({ type: 'closeDialog', kind }),
+                ...(state.model ? { model: state.model } : {}),
+                ...(themeName ? { themeName } : {}),
+                ...(props.auth ? { auth: props.auth } : {}),
+                ...(props.modelPrefs ? { modelPrefs: props.modelPrefs } : {}),
+              }) ?? (
+                <InputBox
+                  isActive={!dialog}
+                  busy={state.busy}
+                  width={width}
+                  commands={BUILTIN_COMMANDS}
+                  onMenuChange={setMenuOpen}
+                  onSubmit={(text) => void submit(text)}
+                  queued={queued}
+                  {...(restore ? { restore } : {})}
+                  {...(props.input?.history ? { history: props.input.history } : {})}
+                  {...(props.input?.listFiles ? { listFiles: props.input.listFiles } : {})}
+                  onNote={(text, tone) => note(text, tone)}
+                  onKey={(input, key, empty) => {
+                    // Ctrl+D on an empty input quits ([S03] §7).
+                    if (key.ctrl && input === 'd' && empty) {
+                      exit();
+                      return true;
+                    }
+                    // `?` on an empty input opens help ([S11] §4).
+                    if (input === '?' && empty && !key.ctrl && !key.meta) {
+                      void runSlashCommand('/help', commands, BUILTIN_COMMANDS);
+                      return true;
+                    }
+                    return undefined;
+                  }}
+                />
+              ))}
         </Box>
         <StatusBar
           agent={agent}

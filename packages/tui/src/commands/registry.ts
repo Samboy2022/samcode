@@ -49,6 +49,8 @@ export interface CommandContext {
   openPicker: (kind: 'agent' | 'theme' | 'sessions') => Promise<void> | void;
   setAgent: (name: string) => Promise<void>;
   setTheme: (name: string) => Promise<void>;
+  /** `/setup`: run the first-run wizard again. */
+  openSetup: () => void;
   /** `/think`: effort for the next messages. */
   setReasoning: (effort: ReasoningEffort) => void;
   /** A read-only text dialog (help, keys, cost, status, permissions). */

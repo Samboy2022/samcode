@@ -23,6 +23,7 @@ function ctx() {
     setTheme: vi.fn(async () => undefined),
     newSession: vi.fn(async () => undefined),
     setReasoning: vi.fn(),
+    openSetup: vi.fn(),
     showInfo: vi.fn(),
     snapshot: () => ({ cwd: '/w', agent: 'build', mode: 'default' }),
     client: {
@@ -93,6 +94,7 @@ describe('slash commands', () => {
       'mcp',
       'theme',
       'settings',
+      'setup',
       'keys',
       'login',
       'logout',
@@ -147,7 +149,7 @@ describe('/ menu suggestions', () => {
   it('lists every command for a bare slash and filters by prefix, aliases after names', () => {
     // Working commands first, then the [S11] §4 placeholders.
     expect(names('/')?.slice(0, 6)).toEqual(['model', 'new', 'login', 'logout', 'help', 'quit']);
-    expect(names('/')).toHaveLength(27);
+    expect(names('/')).toHaveLength(28);
     expect(names('/m')).toEqual(['model', 'memory', 'mcp']);
     expect(names('/lo')).toEqual(['login', 'logout']);
     expect(names('/c')).toEqual(['cost', 'new', 'compact', 'commit']);

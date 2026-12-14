@@ -233,7 +233,7 @@ Update this table whenever a task changes state (R10).
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
 | 2 — Providers & core loop | M1 | 10 | 6 | 🟨 | 2026-12-14 | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 12 | 🟨 (macOS done; 3-OS runs + CODEOWNERS approvals open, D16) | 2026-12-14 | |
-| 4 — TUI, themes & settings | M3 | 12 | 9 | 🟨 | 2026-12-14 | |
+| 4 — TUI, themes & settings | M3 | 12 | 10 | 🟨 | 2026-12-14 | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
 | 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
 | 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
@@ -993,13 +993,13 @@ Update this table whenever a task changes state (R10).
 ### Task 4.10 — S6.7 First-run wizard
 **Meta:** P0 · 5 pts · Depends on 4.7, 2.4, 4.3 · FRs FR-1.5, FR-14.1 (prompt)
 📚 **Specs:** [S04] S6.7 · [S11] §3 (wizard row) · [S16] §3, §5 (trust + telemetry wording) · [S01] §3 (Amina persona)
-- [ ] `screens/Wizard.tsx`: theme → provider (highlight free: OpenRouter free models, Ollama) → key / OAuth login → default model (+ small model pick) → telemetry choice (exact event list, default off) → folder trust
-- [ ] Skippable; `/setup` re-runs; writes user config
+- [x] `screens/Wizard.tsx`: theme → provider (highlight free: OpenRouter free models, Ollama) → key / OAuth login → default model (+ small model pick) → telemetry choice (exact event list, default off) → folder trust — 2026-12-14 · claude-code
+- [x] Skippable; `/setup` re-runs; writes user config — 2026-12-14 · claude-code (each step saves on choice; esc skips a step, ctrl+x the rest; `<state>/setup.json` marks it done; D44)
 - [ ] AC1–AC2 tests (PTY E2E); AC3 manual timing < 60 s (log)
 
 **Task DoD**
-- [ ] AC tests pass · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · changeset — 2026-12-14 · claude-code (AC1–AC2 PTY E2E (`cli/e2e/wizard.e2e.ts`); AC3 timing is an owner check)
+- [x] Tracker + Progress log updated — 2026-12-14 · claude-code
 
 ### Task 4.11 — S7.4 Settings screen
 **Meta:** P0 · 8 pts · Depends on 4.1, 4.7 · FRs FR-8.4
@@ -1591,6 +1591,7 @@ Add a row whenever a spec is unclear, two specs conflict, or you deviate from th
 | D41 | 2026-12-14 | Model picker key and pick-lists (Task 4.7) | Ctrl+M sends the same byte as Enter (CR) in terminals without the kitty keyboard protocol, so the model picker opens with Ctrl+O, the alternative [S03] §7 names. Favourite and recent models live in `<state>/model-prefs.json` (written by the CLI), not in config, because they are usage history rather than settings. | claude-code | Task 4.7 |
 | D42 | 2026-12-14 | Message queueing and `!` shell (Task 4.8) | (a) `prompt()` still allows one turn at a time (server 409 semantics kept); `UserInput.queue: true` queues instead, and the runner drains the queue at each step boundary and also when the model would finish, so a queued message is answered in the same turn. Leftovers (interrupt, error) are dropped by core and restored into the input by the TUI. (b) `!command` is the user’s own command, so it does not go through `PermissionEngine.check()` (not a tool call, never seen by the model), but core’s hard-deny list still refuses it. (c) Input history and model prefs are host files in `<state>/`, written by the CLI. | claude-code | Task 4.8 |
 | D43 | 2026-12-14 | `/think` and `/cost` without new CoreAPI methods (Task 4.9) | (a) `/think` sends `UserInput.reasoning` with each prompt; the runner stores it on the session (runtime only, like the permission mode) and it beats the configured `reasoning.effort`. A per-message field fits the existing per-message `agent`/`model` and needs no new endpoint. (b) `/cost` reads the CostTracker ledger through a host `HostInfo.costReport(sessionId)` passed by the CLI, as `/status` does for version and config files. A remote client (Phase 7) gets a `getCost` method then, if needed; until then the dialog falls back to the session totals from `cost.updated` events. | claude-code | Task 4.9 |
+| D44 | 2026-12-14 | First-run wizard behaviour (Task 4.10) | (a) Each step writes its choice to the user config as it is made (theme, model, smallModel, telemetry) and trust via `setTrust`, so leaving early keeps what was chosen; esc skips a step, ctrl+x the rest. (b) First run = no user config file and no `<state>/setup.json`; `samcode "<prompt>"` skips the wizard. An undecided folder gets the trust step alone on every start until decided ([S16] §3 "prompt on first run in a directory"). (c) PTY E2E uses `@lydell/node-pty` (prebuilt `node-pty` fork, no native build) with `@xterm/headless` ([S15] §2 names node-pty). | claude-code | Task 4.10 |
 
 ## Progress log
 
@@ -1650,6 +1651,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 4.7 | claude-code | Shared fuzzy `Picker` (fuzzysort, groups, secondary column, tags, live `onMove`); ModelPicker groups Favourites/Recent/provider, context + price + tags, Tab ★ (prefs file in state dir), Ctrl+O; AgentPicker (graceful until Task 6.1); ThemePicker with live preview through the theme context, ⏎ saves to user config; SessionPicker shell; PermissionDialog DiffView/domain previews + editable rule; AskUser multiple; dialogs moved to `DialogHost.tsx` (app.tsx < 400 lines). PTY: /theme preview + save | D41 |
 | 2026-12-14 | 4.8 | claude-code | Input box: placeholder with prefixes, persisted history (↑/↓, Ctrl+R), Ctrl+G $EDITOR, `@` fuzzy file menu (walk with .gitignore + `ignore`), `!` shell via core `runUserShell` (hard-deny list), `#` placeholder, image attachments from `@x.png` and dropped paths (vision check), queued messages (core `UserInput.queue` + `drainQueuedUserMessages` at step boundaries; leftovers restored into the input), Esc Esc clears, Ctrl+D quits. App effects moved to `state/app-hooks.ts`. PTY: `!echo`, `@rout`→Tab, history file | D42 |
 | 2026-12-14 | 4.9 | claude-code | Slash command registry (`commands/registry.ts`: types, parsing, menu, help lines; `builtin.ts` the list; `info.ts` the info commands; `context.ts` the App’s command context). Wired `/think` (core `UserInput.reasoning`, kept per session), `/cost` (session/today/month/by model), `/status`, `/permissions`, `/keys`, `/help` + `?` as a scrolling info dialog. PTY: `?`, `/status`, `/cost` | D43 |
+| 2026-12-14 | 4.10 | claude-code | First-run wizard `screens/Wizard.tsx`: theme → provider (free options first) → login (skipped for keyless/ready providers) → default model → small model → telemetry (exact [S16] §5 event list, default off) → folder trust. `/setup` re-runs it. The CLI shows it on first run (no user config, no `setup.json`), otherwise only the trust step while the folder is undecided; this replaces the "trust prompt arrives in 4.10" note. PTY E2E harness `cli/e2e/pty.ts` (`@lydell/node-pty` + `@xterm/headless`), `wizard.e2e.ts` AC1–AC2 pass. **AC3 (< 60 s by a person with a key) still needs the owner.** | D44 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

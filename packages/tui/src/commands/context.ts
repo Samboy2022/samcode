@@ -17,6 +17,7 @@ export interface CommandDeps {
   setAgentName: (name: string) => void;
   setThemeName: (name: string) => void;
   setReasoning: (effort: ReasoningEffort) => void;
+  openSetup: () => void;
   snapshot: () => CommandSnapshot;
   exit: () => void;
   hasAuth: boolean;
@@ -37,6 +38,7 @@ export function createCommandContext(d: CommandDeps): CommandContext {
     ...(d.host ? { host: d.host } : {}),
     snapshot: d.snapshot,
     setReasoning: d.setReasoning,
+    openSetup: d.openSetup,
     showInfo: (title, body) => dispatch({ type: 'openDialog', dialog: { kind: 'info', title, body } }),
     openModelPicker: () => dispatch({ type: 'openDialog', dialog: { kind: 'model' } }),
     openPicker: async (kind) => {
