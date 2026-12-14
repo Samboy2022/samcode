@@ -5,7 +5,7 @@
  */
 import { join } from 'node:path';
 import {
-  envCredentials,
+  AuthStore,
   loadUserConfig,
   ModelCatalog,
   ProviderRegistry,
@@ -13,7 +13,9 @@ import {
   resolveProviderConfig,
   type SamCodeConfig,
   type SamCodePaths,
+  type SecretBackend,
 } from '@samcode-code/core';
+import { openInBrowser, type Prompter, terminalPrompter } from './prompt.js';
 
 /** What commands get from the outside world; tests replace any of it. */
 export interface CliContext {
@@ -22,10 +24,22 @@ export interface CliContext {
   fetch: typeof fetch;
   /** Writes warnings (config problems); defaults to the CLI's error stream. */
   warn?: (text: string) => void;
+  prompt?: Prompter;
+  openBrowser?: (url: string) => Promise<void> | void;
+  /** `--api-key` values by provider id ([S09] §4, first in the resolution order). */
+  flagKeys?: Record<string, string>;
+  /** Overrides keychain/file selection (tests). */
+  secretBackend?: () => Promise<SecretBackend>;
 }
 
 export function defaultContext(): CliContext {
-  return { env: process.env, cwd: process.cwd(), fetch: globalThis.fetch };
+  return {
+    env: process.env,
+    cwd: process.cwd(),
+    fetch: globalThis.fetch,
+    prompt: terminalPrompter,
+    openBrowser: openInBrowser,
+  };
 }
 
 export interface CliCore {
@@ -33,6 +47,7 @@ export interface CliCore {
   config: SamCodeConfig;
   registry: ProviderRegistry;
   catalog: ModelCatalog;
+  auth: AuthStore;
 }
 
 export function loadCliCore(ctx: CliContext): CliCore {
@@ -40,13 +55,17 @@ export function loadCliCore(ctx: CliContext): CliCore {
   const { config, warnings } = loadUserConfig(paths.config, { env: ctx.env });
   for (const w of warnings) ctx.warn?.(`warning: ${w}\n`);
   const resolved = resolveProviderConfig(config);
-  const env = ctx.env;
+  const auth = new AuthStore({
+    env: ctx.env,
+    configKeys: resolved.apiKeys,
+    flagKeys: ctx.flagKeys ?? {},
+    dataDir: paths.data,
+    ...(ctx.secretBackend ? { backend: ctx.secretBackend } : {}),
+    onWarning: (m) => ctx.warn?.(`warning: ${m}\n`),
+  });
   const registry = new ProviderRegistry({
-    env,
-    credentials: {
-      // Order ([S09] §4): env var → config apiKey (keychain joins in Task 2.4).
-      getApiKey: async (id) => (await envCredentials(env).getApiKey(id)) ?? resolved.apiKeys[id],
-    },
+    env: ctx.env,
+    credentials: auth,
     custom: resolved.custom,
     overrides: resolved.overrides,
     disabled: config.disabledProviders ?? [],
@@ -59,5 +78,5 @@ export function loadCliCore(ctx: CliContext): CliCore {
     ollama: registry.providerIds().includes('ollama'),
     ...(resolved.overrides.ollama?.baseURL ? { ollamaUrl: resolved.overrides.ollama.baseURL } : {}),
   });
-  return { paths, config, registry, catalog };
+  return { paths, config, registry, catalog, auth };
 }

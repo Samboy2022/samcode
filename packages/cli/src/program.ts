@@ -5,6 +5,7 @@
 
 import { SamCodeError } from '@samcode-code/core';
 import { Command, CommanderError, Option } from 'commander';
+import { authList, authLogin, authLogout } from './commands/auth.js';
 import { modelsCommand } from './commands/models.js';
 import { type CliContext, defaultContext } from './core.js';
 import { versionString } from './version.js';
@@ -134,12 +135,18 @@ export function buildProgram(io: CliIO, hooks: ProgramHooks): Command {
     .action(stub('serve', '7.1'));
 
   const auth = program.command('auth').description('manage provider credentials');
+  const authActions = { login: authLogin, logout: authLogout, list: authList } as const;
+  const authHelp = {
+    login: 'verify an API key (or log in with the browser for OpenRouter) and save it',
+    logout: 'remove a saved key',
+    list: 'show which providers have a key and where it comes from (never the key)',
+  } as const;
   for (const sub of ['login', 'logout', 'list'] as const) {
     auth
       .command(sub)
-      .description(`${sub} provider credentials`)
+      .description(authHelp[sub])
       .argument('[provider]', 'provider id, e.g. openrouter')
-      .action(stub(`auth ${sub}`, '2.4'));
+      .action((provider: string | undefined) => exitWith(authActions[sub](provider, context(), io.out)));
   }
 
   program

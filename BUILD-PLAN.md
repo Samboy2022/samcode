@@ -495,21 +495,21 @@ Update this table whenever a task changes state (R10).
 **Meta:** P0 · 5 pts · Depends on 2.2 · FRs FR-5.2, FR-15.2
 📚 **Specs:** [S04] S2.3 · [S09] §4 · [S16] T4, T10 · [S18] §2 (`DeviceFlowAuth`)
 ♻️ **Prototype:** **remove** `process.loadEnvFile(...)` of the install-folder `.env` (`src/agent.ts` line 9). Keys now come from env vars or the keychain.
-- [ ] `core/src/provider/auth.ts`: `AuthStore` with `@napi-rs/keyring` (service `samcode-code`, account `<provider>`)
-- [ ] Resolution order: `--api-key` flag → env var (table in [S10] §3) → config `apiKey` → keychain
-- [ ] Fallback store: `auth.json` encrypted with machine-derived key, mode 0600, with warning (headless Linux)
-- [ ] `samcode auth login <provider>`: masked input → test call (`/models` or 1-token completion) → save
-- [ ] `samcode auth logout <provider>`, `samcode auth list` (✓/✗ + source, never the key)
-- [ ] OpenRouter OAuth PKCE: open browser, localhost callback, exchange code, save key
-- [ ] `DeviceFlowAuth` interface stub (no implementation)
-- [ ] AC1 test: invalid key → not saved, `AUTH_FAILED` with hint
-- [ ] AC2 test: env var wins over stored key; `auth list` shows `env` as source
-- [ ] AC3: manual OpenRouter login test (record in Progress log)
-- [ ] AC4 test: keyring unavailable → encrypted file + warning
-- [ ] Secret-redaction test: `auth list` output and logs contain no key material
+- [x] `core/src/provider/auth.ts`: `AuthStore` with `@napi-rs/keyring` (service `samcode-code`, account `<provider>`) (lazy `import()`; real macOS keychain round-trip verified with a throwaway service name) — 2026-12-14 · claude-code
+- [x] Resolution order: `--api-key` flag → env var (table in [S10] §3) → config `apiKey` → keychain (`flagKeys` option; the `--api-key` CLI flag itself is wired with `run` in Task 2.10) — 2026-12-14 · claude-code
+- [x] Fallback store: `auth.json` encrypted with machine-derived key, mode 0600, with warning (headless Linux) (`auth-backends.ts`: AES-256-GCM, scrypt key from machine+user facts, atomic write, 0600) — 2026-12-14 · claude-code
+- [x] `samcode auth login <provider>`: masked input → test call (`/models` or 1-token completion) → save (probes in `auth-login.ts` (`/models`, OpenRouter `/api/v1/key`); stdin pipe supported) — 2026-12-14 · claude-code
+- [x] `samcode auth logout <provider>`, `samcode auth list` (✓/✗ + source, never the key) — 2026-12-14 · claude-code
+- [x] OpenRouter OAuth PKCE: open browser, localhost callback, exchange code, save key (S256 + state, one-shot `localhost` callback on a random port (tested end-to-end with a fake browser)) — 2026-12-14 · claude-code
+- [x] `DeviceFlowAuth` interface stub (no implementation) — 2026-12-14 · claude-code
+- [x] AC1 test: invalid key → not saved, `AUTH_FAILED` with hint — 2026-12-14 · claude-code
+- [x] AC2 test: env var wins over stored key; `auth list` shows `env` as source — 2026-12-14 · claude-code
+- [ ] AC3: manual OpenRouter login test (record in Progress log) ⛔ owner — needs a person at the browser: run `samcode auth login openrouter`, approve, then `samcode auth list` shows `openrouter ✓ keychain`
+- [x] AC4 test: keyring unavailable → encrypted file + warning — 2026-12-14 · claude-code
+- [x] Secret-redaction test: `auth list` output and logs contain no key material (outputs of list/login/logout + logger) — 2026-12-14 · claude-code
 
 **Task DoD**
-- [ ] AC tests pass · docs "Authentication" stub · changeset · security reviewer approved (CODEOWNERS)
+- [ ] AC tests pass · docs "Authentication" stub · changeset · security reviewer approved (CODEOWNERS) (in progress — tests/docs/changeset done, macOS only; security review is the owner's)
 - [ ] Tracker + Progress log updated
 
 ### Task 2.5 — S2.4 ModelCatalog with prices and capabilities
@@ -1592,6 +1592,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 2.2 | claude-code | `ProviderRegistry` on AI SDK 7.1.5: 16 lazy adapters (factory per provider, cached, retried after a failed load), `samcode` reserved (cloud token only), `disabledProviders`/`enabledProviders`, `AUTH_FAILED` for missing keys, `CredentialSource` seam for Task 2.4; nightly.yml stub; 201 tests (macOS) | AC1 real-key run is Task 2.6 + owner secrets |
 | 2026-12-14 | 2.3 (partial) | claude-code | JSONC user-config loader with file:line errors, `{env:}`/`{file:}` substitution, minimal schema, custom OpenAI-compatible providers + built-in overrides, config models → `ModelInfo`; AC1 proven over real HTTP; 214 tests (macOS) | AC2 needs LM Studio + vLLM (owner); AC3 completes in 2.5 |
 | 2026-12-14 | 2.5 | claude-code | `@samcode-code/models` (models.dev/OpenRouter/Ollama mappers, generator, 976-model snapshot), `ModelCatalog` (4 layers, disk-only load, silent daily refresh, shared concurrent refresh, atomic cache write), `CoreAPI.listModels/listProviders`, `samcode models`; closes 2.3 AC3; 231 tests (macOS) | 2.3 still open on AC2 (owner) |
+| 2026-12-14 | 2.4 (partial) | claude-code | `AuthStore` (flag→env→config→keychain, lazy backend), keychain + AES-GCM file fallback, `verifyKey` probes, OpenRouter OAuth PKCE, `DeviceFlowAuth`, `samcode auth login/logout/list`, prototype `.env` loading removed; real keychain round-trip OK on macOS; 252 tests | Owner: AC3 browser login, security review (CODEOWNERS) |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

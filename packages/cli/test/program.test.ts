@@ -107,7 +107,6 @@ describe('stubs and default action', () => {
   it.each([
     [['run', 'hello'], 'run', '2.10'],
     [['serve'], 'serve', '7.1'],
-    [['auth', 'login', 'openrouter'], 'auth login', '2.4'],
     [['mcp', 'add', 'fs', '--', 'npx', 'server'], 'mcp add', '6.4'],
     [['config', 'path'], 'config path', '4.1'],
     [['sessions', 'list'], 'sessions list', '5.7'],

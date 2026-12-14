@@ -26,6 +26,23 @@ export {
 } from './config/schema.js';
 export { type SubstituteContext, substitute } from './config/substitute.js';
 export {
+  type AuthStatus,
+  AuthStore,
+  type AuthStoreOptions,
+  type DeviceFlowAuth,
+  type KeySource,
+  openSecretBackend,
+  type ResolvedKey,
+} from './provider/auth.js';
+export {
+  EncryptedFileBackend,
+  KEYRING_SERVICE,
+  KeyringBackend,
+  machineSecret,
+  type SecretBackend,
+} from './provider/auth-backends.js';
+export { KEY_PROBES, type OpenRouterOAuthOptions, openRouterOAuth, verifyKey } from './provider/auth-login.js';
+export {
   DEFAULT_REMOTE_CATALOGUE,
   isChatOnly,
   ModelCatalog,

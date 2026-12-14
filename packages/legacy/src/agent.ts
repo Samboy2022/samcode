@@ -1,12 +1,9 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { readFile, writeFile } from 'node:fs/promises';
 import { execSync } from 'node:child_process';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { structuredPatch } from 'diff';
 
-// Load SamCode's own .env (next to package.json), so it works from any project folder.
-try { process.loadEnvFile(join(dirname(fileURLToPath(import.meta.url)), '..', '.env')); } catch {}
+// Keys come only from environment variables (Build Plan Task 2.4): the install-folder .env is no longer loaded.
 
 // OpenRouter if OPENROUTER_API_KEY is set (via its Anthropic-compatible endpoint), otherwise Anthropic directly.
 const useOpenRouter = !!process.env.OPENROUTER_API_KEY;
