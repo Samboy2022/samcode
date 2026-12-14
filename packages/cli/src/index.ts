@@ -1,3 +1,4 @@
+import { defaultContext } from './core.js';
 import { main } from './program.js';
 
 const code = await main(
@@ -5,9 +6,8 @@ const code = await main(
   { out: (t) => process.stdout.write(t), err: (t) => process.stderr.write(t) },
   {
     launchTui: async (opts) => {
-      // Temporary until Phase 4: the frozen prototype reads `--model` from process.argv itself.
-      if (opts.model && !process.argv.includes('--model')) process.argv.push('--model', opts.model);
-      await import('@samcode-code/legacy');
+      const { startInteractive } = await import('./commands/interactive.js');
+      await startInteractive(opts, { ...defaultContext(), warn: (t) => process.stderr.write(t) });
     },
   },
 );

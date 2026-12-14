@@ -1,35 +1,16 @@
-/**
- * `samcode run "<prompt>"` ([S14] §1, [S04] S3.5 part A, Task 2.10): one headless turn.
- * Output: final text (default), `--json` (one object at the end) or `--stream-json` (every event as
- * a JSON line). Exit codes: 0 done · 1 error · 2 a denial blocked it or it needed input · 3 step,
- * cost or budget limit · 130 interrupted.
- */
-import { join } from 'node:path';
 import {
-  AgentRunner,
-  BudgetGuard,
-  builtinRules,
-  CheckpointStore,
-  CostTracker,
   defaultTools,
-  EventBus,
   flagRules,
-  InProcessCoreClient,
   isModelRef,
   type Message,
   type ModelRef,
   NO_USER_ANSWER,
-  projectDataDir,
-  RulePermissionEngine,
-  resolvePermissionMode,
   SamCodeError,
-  SessionManager,
-  ToolRegistry,
   type TurnResult,
   type Usage,
 } from '@samcode-code/core';
-import { type CliContext, loadCliCore } from '../core.js';
-import { versionString } from '../version.js';
+import type { CliContext } from '../core.js';
+import { buildSessionCore } from '../session-core.js';
 
 export interface RunOptions {
   json?: boolean;
@@ -128,11 +109,20 @@ export async function runCommand(
   const maxSteps = positiveNumber('--max-steps', opts.maxSteps, true);
   const maxCost = positiveNumber('--max-cost', opts.maxCost, false);
 
-  // -m is config layer 2 ([S10] §1); trust decides how much of the project config applies.
-  const { paths, config, configService, trust, registry, catalog } = loadCliCore(ctx, {
+  // -m is config layer 2 ([S10] §1). Folder trust ([S08] §3.5): headless runs never prompt; a folder
+  // nobody decided counts as untrusted, so project rules can only be stricter and auto mode is refused.
+  const core = buildSessionCore(ctx, {
+    projectDir: ctx.cwd,
+    interactive: false,
     ...(opts.model ? { flags: { model: opts.model as ModelRef } } : {}),
+    ...(Object.keys(flags).length
+      ? { ruleLayers: [{ name: 'flags' as const, rules: flags, source: '--allow/--deny' }] }
+      : {}),
+    ...(opts.permissionDefault ? { permissionDefault: opts.permissionDefault } : {}),
+    ...(maxSteps !== undefined ? { maxSteps } : {}),
   });
-  const model = config.model as ModelRef | undefined;
+  const { config, sessions, client, checkpoints, catalog, permissionMode } = core;
+  const model = core.model;
   if (model === undefined) {
     throw new SamCodeError('CONFIG_INVALID', 'No model is set.', {
       hint: 'Pass -m provider/model-id (e.g. -m anthropic/claude-sonnet-5-5) or set "model" in your config.',
@@ -143,76 +133,13 @@ export async function runCommand(
       hint: 'Use provider/model-id, e.g. openai/gpt-5.',
     });
   }
-
-  // Folder trust ([S08] §3.5): headless runs never prompt; a folder nobody decided counts as untrusted,
-  // so project permission rules can only be stricter and auto mode is refused.
-  const trusted = configService.trusted;
-  // [S08] §3.4: SAMCODE_PERMISSION_MODE, then permission.mode from the merged config (an untrusted
-  // project's mode is not part of it).
-  const configMode = config.permission?.mode;
-  const { mode: permissionMode } = resolvePermissionMode({
-    env: ctx.env,
-    ...(configMode ? { config: configMode } : {}),
-    trusted,
-  });
+  const ckpConfig = config.sessions?.checkpoints;
 
   let prompt = words.join(' ');
   const piped = await ctx.readStdin?.();
   if (piped !== undefined && piped.trim() !== '') prompt += `\n\n\`\`\`\n${piped.replace(/\n$/, '')}\n\`\`\``;
 
   await catalog.load();
-  const bus = new EventBus();
-  const sessions = new SessionManager({
-    dir: join(projectDataDir(paths, ctx.cwd), 'sessions'),
-    cwd: ctx.cwd,
-    samcodeVersion: versionString(),
-    bus,
-    onWarning: (m) => ctx.warn?.(`warning: ${m}\n`),
-  });
-  // [S08] §4: snapshots before changes (git is looked for at the first snapshot, not at startup).
-  const ckpConfig = config.sessions?.checkpoints;
-  const checkpoints =
-    ckpConfig?.enabled === false
-      ? undefined
-      : new CheckpointStore({
-          projectDir: ctx.cwd,
-          dir: join(projectDataDir(paths, ctx.cwd), 'checkpoints'),
-          ...(ckpConfig?.maxFileSizeMb ? { maxFileSizeMb: ckpConfig.maxFileSizeMb } : {}),
-        });
-  const tracker = new CostTracker({ stateDir: paths.state, price: (ref) => catalog.get(ref) });
-  const runner = new AgentRunner({
-    models: registry,
-    // Rules: built-in defaults + user config + project files (restricted when the folder is untrusted).
-    permissions: new RulePermissionEngine({
-      projectDir: ctx.cwd,
-      configDir: paths.config,
-      layers: [
-        { name: 'builtin', rules: builtinRules() },
-        ...configService.ruleLayers(),
-        ...(Object.keys(flags).length ? [{ name: 'flags' as const, rules: flags, source: '--allow/--deny' }] : []),
-      ],
-    }),
-    // Headless: asks are answered by --permission-default ([S08] §3.2); deny = no answerer.
-    ...(opts.permissionDefault === 'allow' ? { askPermission: async () => ({ answer: 'once' as const }) } : {}),
-    cwd: ctx.cwd,
-    tools: new ToolRegistry(
-      defaultTools({
-        ...(config.ignore ? { ignore: config.ignore } : {}),
-        ...(config.shell ? { shell: config.shell } : {}),
-        ripgrepDir: join(paths.cache, 'ripgrep'),
-        fetch: ctx.fetch,
-      }),
-    ),
-    bus,
-    modelInfo: (ref) => catalog.get(ref),
-    ...(maxSteps !== undefined || config.maxSteps !== undefined ? { maxSteps: maxSteps ?? config.maxSteps } : {}),
-    ...(config.fallbackModels ? { fallbackModels: config.fallbackModels } : {}),
-    ...(config.reasoning ? { reasoning: config.reasoning.effort } : {}),
-    cost: tracker,
-    ...(config.budget ? { budget: new BudgetGuard(config.budget, { tracker }) } : {}),
-    ...(checkpoints ? { checkpoints } : {}),
-  });
-  const client = new InProcessCoreClient({ bus, sessions, runner, registry, catalog, defaultModel: model, trust });
 
   let sessionId: string;
   if (opts.session !== undefined) sessionId = (await client.getSession(opts.session)).id;

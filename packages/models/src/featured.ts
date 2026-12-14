@@ -1,6 +1,6 @@
 /**
  * Models listed first in pickers: the prototype's tested presets (`OPENROUTER_PRESETS`,
- * `ANTHROPIC_PRESETS` in `packages/legacy/src/config.ts`) as provider-prefixed refs (Task 2.5).
+ * `ANTHROPIC_PRESETS` in the prototype's `config.ts`, removed in Task 4.2) as provider-prefixed refs (Task 2.5).
  */
 export const FEATURED_MODELS = [
   'openrouter/deepseek/deepseek-v4-flash',

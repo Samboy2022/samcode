@@ -1,0 +1,65 @@
+/**
+ * `samcode [prompt]` ([S11] §5, Task 4.2): the interactive TUI on the in-process core. The project
+ * root is the git root when inside a repository. Config errors don't stop the TUI: the broken file
+ * keeps its last valid content and a note explains (S7.3 AC2).
+ */
+import { basename } from 'node:path';
+import type { ModelRef } from '@samcode-code/core';
+import { launchTui, readGitBranch } from '@samcode-code/tui';
+import type { CliContext } from '../core.js';
+import { buildSessionCore, findProjectRoot } from '../session-core.js';
+
+export interface InteractiveOptions {
+  prompt: string[];
+  model?: string;
+  yolo?: boolean;
+  config?: string;
+  plain?: boolean;
+}
+
+export async function startInteractive(opts: InteractiveOptions, ctx: CliContext): Promise<void> {
+  const projectDir = findProjectRoot(ctx.cwd);
+  const core = buildSessionCore(ctx, {
+    projectDir,
+    interactive: true,
+    strict: false,
+    ...(opts.model ? { flags: { model: opts.model as ModelRef } } : {}),
+    ...(opts.config ? { extraConfig: opts.config } : {}),
+    ...(opts.yolo ? { modeFlag: 'auto' as const } : {}),
+  });
+  const notes: { text: string; tone?: 'info' | 'warning' | 'error'; hint?: string }[] = core.configService.errors.map(
+    (e) => ({ text: e.message, tone: 'error' as const, hint: 'SamCode uses the last valid settings of that file.' }),
+  );
+  if (!core.trusted) {
+    notes.push({
+      text: 'This folder is not trusted yet: project settings that can run code are off and project permission rules can only be stricter. The trust prompt arrives with the setup wizard (Task 4.10).',
+      tone: 'info',
+    });
+  }
+  // Local only (bundled snapshot + disk cache): no network on the startup path.
+  await core.catalog.load();
+  const watcher = new AbortController();
+  core.configService.watch(watcher.signal);
+  const branch = readGitBranch(projectDir);
+  try {
+    await launchTui({
+      client: core.client,
+      cwd: projectDir,
+      project: basename(projectDir),
+      config: core.config,
+      env: ctx.env,
+      startupNotes: notes,
+      ...(branch ? { branch } : {}),
+      ...(core.model ? { model: core.model } : {}),
+      ...(opts.prompt.length > 0 ? { firstPrompt: opts.prompt.join(' ') } : {}),
+      ...(opts.plain ? { plain: true } : {}),
+      ...(core.permissionMode === 'auto' ? { badge: 'YOLO' } : {}),
+      // /model choices are remembered in the user config (prototype check #14).
+      saveModel: (ref) => core.client.updateConfig('user', { model: ref }),
+    });
+  } finally {
+    watcher.abort();
+    const ckp = core.config.sessions?.checkpoints;
+    await core.checkpoints?.prune(ckp?.maxTurns ? { maxTurns: ckp.maxTurns } : {}).catch(() => undefined);
+  }
+}

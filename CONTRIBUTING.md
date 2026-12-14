@@ -29,8 +29,6 @@ bun run build            # npm bundle + binary for this OS → dist/
 
 `bun run dev` sets `SAMCODE_DATA_DIR=.samcode-dev`, so development never touches your real sessions.
 
-> **Until Phase 4:** the default `samcode` command (and `bun run dev`) launches the frozen prototype UI in `packages/legacy/`. Don't add features there. New work goes into `core`/`tui`.
-
 ### Scripts
 
 | Script | What it does |
@@ -51,11 +49,11 @@ bun run build            # npm bundle + binary for this OS → dist/
 packages/core    engine (no UI code)          packages/tui     Ink UI (talks to core via CoreAPI only)
 packages/cli     the `samcode` binary          packages/sdk     HTTP/SSE client
 packages/plugin  plugin types                  packages/models  bundled model catalogue
-packages/legacy  TEMPORARY prototype UI        specs/           the specification pack (source of truth)
-scripts/         build & release scripts       docs/dev/        developer docs
+specs/           the specification pack        scripts/         build & release scripts
+docs/dev/        developer docs
 ```
 
-Boundaries (enforced by `bun run lint`): `core` never imports `tui`; `tui` imports `core` **types only**; only `cli` launches `legacy`.
+Boundaries (enforced by `bun run lint`): `core` never imports `tui`; `tui` imports `core` **types only**; `tui` never imports `cli`.
 
 ## Contribution flow
 

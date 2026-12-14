@@ -53,3 +53,28 @@ To repeat a check by hand: `npm install && npm run dev` (or `node_modules/.bin/t
 ## Regression rule for Task 4.2
 
 Every row in **Checks** must still pass in the new TUI (names and wording may follow [S03]/[S11], but the behaviour must exist). Check K9 again too: pasted multi-line input must be handled on purpose.
+
+## Results on the new TUI (Task 4.2, 2026-12-14)
+
+Run in a PTY (Python `pty`, 100×30) with `SAMCODE_TEST_MODEL=mock:<script>` and temporary `SAMCODE_CONFIG_DIR`, `SAMCODE_DATA_DIR` and `HOME`. Wording follows [S03]/[S11]; tool names follow [S06] (`read`, `write`, `edit`, `bash`).
+
+| # | Result |
+|---|---|
+| 1 | ✅ Header `✦ samcode · <project> · <branch>` + agent badge, cwd and model line, input box with placeholder, status bar `build · <model>` |
+| 2 | ✅ `bun run dev` launches the same TUI (with `SAMCODE_DATA_DIR=.samcode-dev`) |
+| 3 | ✅ Streaming text in the live region, moved to `<Static>` when done; `Thinking…` spinner (AC1 test) |
+| 4 | ✅ `✓ read hello.txt`, no permission asked |
+| 5 | ✅ `⚠ Allow write?` with the green `+` diff and 5 answers; `1` → file written |
+| 6 | ✅ `edit` with `@@` hunk; `4` (Deny) → `✗ edit hello.txt denied`, file unchanged |
+| 7 | ✅ `bash ls hello.txt` → `✓ … exit 0` (read-only commands are allowed without asking, [S08] §4); asks for other commands as in #5 |
+| 8 | ✅ `/model` picker: prices, filter, `ID:` line, Esc closes |
+| 9 | ✅ Picker Enter → `✓ Model set to …`, status bar updates (unit test) |
+| 10 | ✅ `/model openai/gpt-5.2` → `✓ Model set to openai/gpt-5.2` |
+| 11 | ✅ `/clear` (alias of `/new`) → `✓ Conversation cleared. New session …` |
+| 12 | ✅ `/help` lists the commands and keys |
+| 13 | ✅ `/nope` → `✗ Unknown command /nope. Try /help` |
+| 14 | ✅ Model saved to the user config; relaunch without `-m` shows it |
+| 15 | ✅ `-m` wins over the saved model |
+| 16 | ✅ 429: `Retrying (n/4)…` warnings, then `✗ <model> failed: Rate limit exceeded` + hint to retry, `/model` or `fallbackModels` |
+| 17 | ⏳ Needs a real free model (network, owner approval) |
+| K9 | ✅ Fixed: bracketed paste never submits (unit test) |

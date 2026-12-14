@@ -82,22 +82,22 @@ export function queryOsc11(streams: OscStreams, timeoutMs = 120): Promise<ThemeT
   return new Promise((resolve) => {
     let buf = '';
     const wasRaw = stdin.isRaw;
+    // Read the way Ink does ('readable' + read()): a 'data' listener would switch stdin to flowing
+    // mode, and under Bun Ink then never receives a key press.
     const done = (value: ThemeType | undefined): void => {
       clearTimeout(timer);
-      stdin.off('data', onData);
+      stdin.off('readable', onReadable);
       stdin.setRawMode(wasRaw);
-      stdin.pause();
       resolve(value);
     };
-    const onData = (chunk: Buffer | string): void => {
-      buf += chunk.toString();
+    const onReadable = (): void => {
+      for (let chunk = stdin.read(); chunk !== null; chunk = stdin.read()) buf += String(chunk);
       const parsed = parseOsc11(buf);
       if (parsed || buf.includes('\u0007') || buf.includes('\u001b\\')) done(parsed);
     };
     const timer = setTimeout(() => done(undefined), timeoutMs);
     stdin.setRawMode(true);
-    stdin.on('data', onData);
-    stdin.resume();
+    stdin.on('readable', onReadable);
     stdout.write('\u001b]11;?\u0007');
   });
 }

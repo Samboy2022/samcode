@@ -97,6 +97,10 @@ function migrateLegacy(ctx: CliContext, paths: SamCodePaths): void {
 export interface LoadCliCoreOptions {
   /** Layer 2 values from flags (`-m` → `{ model }`). */
   flags?: SamCodeConfig;
+  /** `--config <file>` (layer 3). */
+  extraConfig?: string;
+  /** Stop on an invalid config file (headless). The TUI passes false: last valid config + a note. */
+  strict?: boolean;
 }
 
 export function loadCliCore(ctx: CliContext, opts: LoadCliCoreOptions = {}): CliCore {
@@ -109,8 +113,9 @@ export function loadCliCore(ctx: CliContext, opts: LoadCliCoreOptions = {}): Cli
     projectDir: ctx.cwd,
     env: ctx.env,
     trusted: trust.isTrusted(ctx.cwd),
-    strict: true,
+    strict: opts.strict ?? true,
     ...(opts.flags ? { flags: opts.flags } : {}),
+    ...(opts.extraConfig ? { extraFile: opts.extraConfig } : {}),
   });
   const config = configService.get();
   for (const w of configService.warnings) ctx.warn?.(`warning: ${w}\n`);

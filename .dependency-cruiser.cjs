@@ -2,17 +2,16 @@
  * Package boundaries from specs/05-ARCHITECTURE.md §3:
  *   cli → tui → sdk | core-types ;  cli → core ;  core never imports tui.
  * "core-types" = type-only imports from core (erased at build time).
- * `legacy` is the frozen prototype (temporary, Phase 4 removes it); only cli may launch it.
  * @type {import('dependency-cruiser').IConfiguration}
  */
 module.exports = {
   forbidden: [
     {
       name: 'core-not-to-ui',
-      comment: 'Golden rule 2: core never imports tui (or cli/legacy). UI state comes from events only.',
+      comment: 'Golden rule 2: core never imports tui (or cli). UI state comes from events only.',
       severity: 'error',
       from: { path: '^packages/core/' },
-      to: { path: '^packages/(tui|cli|legacy)/|node_modules/@samcode-code/(tui|cli|legacy)/' },
+      to: { path: '^packages/(tui|cli)/|node_modules/@samcode-code/(tui|cli)/' },
     },
     {
       name: 'tui-only-core-types',
@@ -25,20 +24,14 @@ module.exports = {
       name: 'tui-not-to-cli',
       severity: 'error',
       from: { path: '^packages/tui/' },
-      to: { path: '^packages/(cli|legacy)/' },
+      to: { path: '^packages/cli/' },
     },
     {
       name: 'libs-not-to-apps',
-      comment: 'sdk, plugin and models are leaf libraries: they must not import core runtime, tui, cli or legacy.',
+      comment: 'sdk, plugin and models are leaf libraries: they must not import core runtime, tui or cli.',
       severity: 'error',
       from: { path: '^packages/(sdk|plugin|models)/' },
-      to: { path: '^packages/(tui|cli|legacy)/' },
-    },
-    {
-      name: 'only-cli-launches-legacy',
-      severity: 'error',
-      from: { path: '^packages/', pathNot: '^packages/(cli|legacy)/' },
-      to: { path: '^packages/legacy/' },
+      to: { path: '^packages/(tui|cli)/' },
     },
     {
       name: 'not-to-unresolvable',

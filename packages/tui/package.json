@@ -12,6 +12,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@samcode-code/core": "workspace:*",
     "ink": "^8.0.0",
     "react": "^19.3.1",
     "supports-color": "^11.0.0",

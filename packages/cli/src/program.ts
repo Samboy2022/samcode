@@ -24,7 +24,7 @@ export interface CliIO {
 }
 
 export interface ProgramHooks {
-  /** Launches the interactive UI. Until Phase 4 this is the frozen prototype (`packages/legacy`). */
+  /** Launches the interactive TUI (`commands/interactive.ts`). */
   launchTui: (opts: RootOptions) => Promise<void>;
   /** Env, cwd and fetch for commands; defaults to the real process. Tests inject their own. */
   context?: CliContext;
@@ -65,11 +65,8 @@ const ROOT_OPTION_TASKS: [Exclude<keyof RootOptions, 'prompt'>, string, string][
   ['continue', '--continue', '5.7'],
   ['resume', '--resume', '5.7'],
   ['agent', '--agent', '6.1'],
-  ['yolo', '--yolo', '4.2'],
   ['plan', '--plan', '6.1'],
-  ['config', '--config', '4.2'],
   ['attach', '--attach', '7.1'],
-  ['plain', '--plain', '4.2'],
 ];
 
 /** Commander collector for repeatable options. */
@@ -102,7 +99,6 @@ export function buildProgram(io: CliIO, hooks: ProgramHooks): Command {
     .option('--plain', 'screen-reader friendly output')
     .option('--debug', 'verbose logs')
     .action(async (prompt: string[], opts: Omit<RootOptions, 'prompt'>) => {
-      if (prompt.length > 0) throw new NotImplementedError('[prompt]', '4.2');
       for (const [key, flag, task] of ROOT_OPTION_TASKS) {
         if (opts[key] !== undefined) throw new NotImplementedError(flag, task);
       }

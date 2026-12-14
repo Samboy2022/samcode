@@ -20,7 +20,7 @@ SamCode: an MIT-licensed terminal coding agent that works with any model provide
 8. **Windows is first-class.** Use `path` helpers, test pwsh + git-bash, no POSIX-only assumptions.
 
 ## Commands
-> `test:e2e`, `evals` and `gen:schema` arrive in later phases (Build Plan Tasks 4.x, 8.x, 4.1). Until Phase 4, `bun run dev` launches the frozen prototype UI in `packages/legacy/`. Don't add features there.
+> `evals` arrives in Phase 8 (Build Plan Task 8.x). `bun run dev` launches the TUI from source (the prototype UI was removed in Task 4.2).
 ```
 bun install
 bun run dev            # run CLI from source (uses SAMCODE_DATA_DIR=.samcode-dev)

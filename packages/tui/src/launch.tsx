@@ -1,0 +1,104 @@
+/**
+ * Starts the interactive TUI ([S04] S6.1): detects colour depth and background (before Ink owns
+ * stdin), loads the theme from config, renders inline with `<Static>` and ≤ 30 fps, and re-themes
+ * live on `config.changed` ([S05] §8 "themes … apply live").
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { CoreAPI, ModelRef, SamCodeConfig } from '@samcode-code/core';
+import { render } from 'ink';
+import { useEffect, useState } from 'react';
+import { App, type AppProps } from './app.js';
+import { t } from './i18n/en.js';
+import type { NoteTone } from './state/reducer.js';
+import { type ThemeContextValue, ThemeProvider, themeContextValue } from './theme/context.js';
+import { detectBackground, detectColorDepth } from './theme/detect.js';
+import { type ColorDepth, loadTheme } from './theme/engine.js';
+import type { ThemeType } from './theme/tokens.js';
+
+/** Current branch from `.git/HEAD` (no subprocess); short sha when detached. */
+export function readGitBranch(root: string): string | undefined {
+  try {
+    const head = readFileSync(join(root, '.git', 'HEAD'), 'utf8').trim();
+    const ref = /^ref: refs\/heads\/(.+)$/.exec(head);
+    return ref ? ref[1] : head.slice(0, 7) || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export interface LaunchOptions extends Omit<AppProps, 'startupNotes'> {
+  config: SamCodeConfig;
+  env?: Readonly<Record<string, string | undefined>>;
+  /** `--no-color`. */
+  noColor?: boolean;
+  /** `--plain`. */
+  plain?: boolean;
+  startupNotes?: { text: string; tone?: NoteTone; hint?: string }[];
+  stdin?: NodeJS.ReadStream;
+  stdout?: NodeJS.WriteStream;
+}
+
+function themeValue(config: SamCodeConfig, depth: ColorDepth, background: ThemeType, plain: boolean) {
+  const { theme, error } = loadTheme(config.theme, { depth, background });
+  const ui = config.ui ?? {};
+  const value = themeContextValue(theme, {
+    asciiOnly: ui.asciiOnly ?? false,
+    reducedMotion: ui.reducedMotion ?? false,
+    plain: plain || (ui.plain ?? false),
+  });
+  return { value, error };
+}
+
+function Root(props: {
+  client: CoreAPI;
+  initial: ThemeContextValue;
+  rebuild: (c: SamCodeConfig) => ThemeContextValue;
+  app: AppProps;
+}) {
+  const [value, setValue] = useState(props.initial);
+  useEffect(
+    () =>
+      props.client.subscribe({ types: ['config.changed'] }, (e) => {
+        const keys = (e.data as { keys: string[] }).keys;
+        if (!keys.includes('theme') && !keys.includes('ui')) return;
+        props.client.getConfig().then(
+          (c) => setValue(props.rebuild(c as SamCodeConfig)),
+          () => undefined,
+        );
+      }),
+    [props.client, props.rebuild],
+  );
+  return (
+    <ThemeProvider value={value}>
+      <App {...props.app} />
+    </ThemeProvider>
+  );
+}
+
+export async function launchTui(o: LaunchOptions): Promise<void> {
+  const stdout = o.stdout ?? process.stdout;
+  const stdin = o.stdin ?? process.stdin;
+  const env = o.env ?? process.env;
+  const depth = detectColorDepth({ env, isTTY: stdout.isTTY === true, ...(o.noColor ? { noColor: true } : {}) });
+  const wantsSystem = !o.config.theme || o.config.theme === 'system';
+  const background = wantsSystem ? await detectBackground({ env, streams: { stdin, stdout } }) : 'dark';
+  const plain = o.plain ?? false;
+  const { value, error } = themeValue(o.config, depth, background, plain);
+  const notes = [...(o.startupNotes ?? [])];
+  if (error) notes.push({ text: `Theme: ${error.message}. Using samcode-dark.`, tone: 'warning' });
+  if (o.config.ui?.fullscreen) notes.push({ text: t('fullscreen.later'), tone: 'info' });
+  const { config: _c, env: _e, noColor: _n, plain: _p, stdin: _i, stdout: _o, startupNotes: _s, ...app } = o;
+  const instance = render(
+    <Root
+      client={o.client}
+      initial={value}
+      rebuild={(c) => themeValue(c, depth, background, plain).value}
+      app={{ ...app, startupNotes: notes }}
+    />,
+    { stdin, stdout, exitOnCtrlC: false, maxFps: 30 },
+  );
+  await instance.waitUntilExit();
+}
+
+export type { ModelRef };

@@ -206,8 +206,17 @@ export class InProcessCoreClient implements CoreAPI {
   async compact(_sessionId: string, _focus?: string): Promise<void> {
     return notImplemented('compact', '5.5');
   }
-  async setModel(_sessionId: string, _model: ModelRef): Promise<void> {
-    return notImplemented('setModel', '5.6');
+  /**
+   * Switch the session's model for its next turns (`/model`). The basic switch (Task 4.2); history
+   * conversion between providers and smaller windows arrive with Task 5.6.
+   */
+  async setModel(sessionId: string, model: ModelRef): Promise<void> {
+    if (!/^[^/\s]+\/\S+$/.test(model)) {
+      throw new SamCodeError('PROVIDER_UNKNOWN', `"${model}" is not a model ref.`, {
+        hint: 'Use provider/model-id, e.g. openrouter/deepseek/deepseek-v4-flash.',
+      });
+    }
+    this.#sessions('setModel').load(sessionId).setMeta({ model });
   }
   async setAgent(_sessionId: string, _agent: string): Promise<void> {
     return notImplemented('setAgent', '6.1');

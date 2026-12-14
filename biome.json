@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!packages/legacy", "!specs", "!**/*.md", "!coverage", "!dist", "!schema"]
+    "includes": ["**", "!specs", "!**/*.md", "!coverage", "!dist", "!schema"]
   },
   "formatter": {
     "enabled": true,

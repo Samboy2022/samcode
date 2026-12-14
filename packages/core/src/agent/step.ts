@@ -99,6 +99,9 @@ export async function runStep(req: StepRequest): Promise<StepResult> {
     providerOptions: req.providerOptions as never,
     abortSignal: req.signal,
     maxRetries: 0,
+    // Errors reach us as stream parts and are handled below; the SDK default would console.error
+    // them over the TUI (golden rule 7: no console output from library code).
+    onError: () => undefined,
   });
 
   const open = new Map<string, { index: number; kind: 'text' | 'reasoning'; text: string }>();

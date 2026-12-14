@@ -112,7 +112,6 @@ describe('stubs and default action', () => {
     [['upgrade'], 'upgrade', '8.4'],
     [['uninstall', '--keep-data'], 'uninstall', '8.4'],
     [['--continue'], '--continue', '5.7'],
-    [['fix the bug'], '[prompt]', '4.2'],
   ])('%j → "not implemented yet", exit 1', async (argv, feature, task) => {
     const r = await run(...argv);
     expect(r.code).toBe(1);
@@ -127,6 +126,17 @@ describe('stubs and default action', () => {
       prompt: [],
       model: 'openrouter/deepseek/deepseek-v4-flash',
       debug: true,
+    });
+  });
+
+  it('passes the first prompt, --yolo, --config and --plain to the TUI', async () => {
+    const r = await run('fix', 'the bug', '--yolo', '--config', 'x.jsonc', '--plain');
+    expect(r.code).toBe(0);
+    expect(r.launchTui).toHaveBeenCalledWith({
+      prompt: ['fix', 'the bug'],
+      yolo: true,
+      config: 'x.jsonc',
+      plain: true,
     });
   });
 });
