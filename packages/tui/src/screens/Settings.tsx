@@ -82,10 +82,10 @@ function rowsFor(
 }
 
 export function Settings(props: { client: CoreAPI; host: SettingsHost; width: number; onClose: () => void }) {
-  const { theme, preview } = useTheme();
+  const { theme, preview, themeNames, themeError } = useTheme();
   const c = theme.color;
   const { rows: termRows } = useWindowSize();
-  const groups = settingGroups();
+  const groups = settingGroups(themeNames);
   const [groupIdx, setGroupIdx] = useState(0);
   const [rowIdx, setRowIdx] = useState(0);
   const [focus, setFocus] = useState<'groups' | 'fields'>('groups');
@@ -102,6 +102,9 @@ export function Settings(props: { client: CoreAPI; host: SettingsHost; width: nu
   const isLocked = (key: string) => locked.some((k) => k === key || k.startsWith(`${key}.`) || key.startsWith(`${k}.`));
   const group = groups[groupIdx] ?? groups[0];
   const rows = group ? rowsFor(group.id, group.fields, { config, providers, host: props.host }) : [];
+  // Problems with custom theme files show under Appearance ([S03] §3.1).
+  if (group?.id === 'appearance' && themeError)
+    for (const line of themeError.split('\n')) rows.push({ kind: 'info', label: `⚠ ${line}` });
   const row = focus === 'fields' ? rows[rowIdx] : undefined;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reload after each save (version)

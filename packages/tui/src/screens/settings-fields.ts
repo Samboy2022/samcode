@@ -45,7 +45,7 @@ const list = { type: 'list' } as const;
 const select = (...options: string[]) => ({ type: 'select', options }) as const;
 const ACTIONS = ['ask', 'allow', 'deny'];
 
-export function settingGroups(): SettingGroup[] {
+export function settingGroups(themes: readonly string[] = themeNames()): SettingGroup[] {
   return [
     {
       id: 'general',
@@ -64,7 +64,7 @@ export function settingGroups(): SettingGroup[] {
       id: 'appearance',
       label: 'Appearance',
       fields: [
-        { key: 'theme', label: 'Theme', kind: select('system', ...themeNames()), help: 'Applies as you move.' },
+        { key: 'theme', label: 'Theme', kind: select(...themes), help: 'Applies as you move.' },
         { key: 'ui.diffStyle', label: 'Diff style', kind: select('auto', 'unified', 'split') },
         { key: 'ui.showReasoning', label: 'Reasoning display', kind: select('collapsed', 'hidden', 'expanded') },
         { key: 'ui.codeLineNumbers', label: 'Line numbers in code', kind: toggle },

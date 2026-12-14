@@ -69,3 +69,10 @@ export function useQueuedMessages(state: UiState) {
   }, [state.busy]);
   return { queued, setQueued, restore };
 }
+
+/** Custom theme problems, at start and whenever a theme file changes ([S04] S7.2 AC2). */
+export function useThemeProblems(error: string | undefined, note: (text: string, tone: 'warning') => void): void {
+  useEffect(() => {
+    if (error) note(t('theme.problem', { error }), 'warning');
+  }, [error, note]);
+}

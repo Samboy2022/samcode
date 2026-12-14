@@ -22,11 +22,11 @@ export function ThemePicker(props: {
   onSelect: (name: string) => void;
   onClose: () => void;
 }) {
-  const { preview } = useTheme();
+  const { preview, themeNames: names } = useTheme();
   return (
     <Picker
       title={t('theme.title')}
-      items={themeItems(props.current)}
+      items={themeItems(props.current, names)}
       width={props.width}
       initialId={props.current ?? 'system'}
       hint={t('theme.keys')}

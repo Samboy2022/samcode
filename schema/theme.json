@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "dark",
+        "light"
+      ]
+    },
+    "extends": {
+      "type": "string"
+    },
+    "defs": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "tokens": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "enum": [
+          "bg",
+          "bgPanel",
+          "bgSelected",
+          "border",
+          "borderFocus",
+          "text",
+          "textMuted",
+          "textSubtle",
+          "primary",
+          "accent",
+          "success",
+          "warning",
+          "danger",
+          "info",
+          "diffAdd",
+          "diffAddBg",
+          "diffDel",
+          "diffDelBg",
+          "diffContext",
+          "diffLineNo",
+          "md.heading",
+          "md.link",
+          "md.code",
+          "md.codeBg",
+          "md.quote",
+          "md.listMarker",
+          "md.emphasis",
+          "syntax.keyword",
+          "syntax.string",
+          "syntax.number",
+          "syntax.comment",
+          "syntax.function",
+          "syntax.type",
+          "syntax.variable",
+          "syntax.operator",
+          "syntax.punctuation",
+          "agent.build",
+          "agent.plan",
+          "agent.ask",
+          "agent.debug",
+          "agent.review",
+          "tool.read",
+          "tool.edit",
+          "tool.bash",
+          "tool.web",
+          "tool.mcp"
+        ]
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "syntax": {
+      "type": "object",
+      "properties": {
+        "shiki": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "required": [
+    "name",
+    "type"
+  ],
+  "$id": "https://samcode.dev/schema/theme.json",
+  "title": "SamCode theme"
+}

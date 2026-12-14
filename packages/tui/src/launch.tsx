@@ -13,8 +13,9 @@ import { App, type AppProps } from './app.js';
 import { t } from './i18n/en.js';
 import type { NoteTone } from './state/reducer.js';
 import { type ThemeContextValue, ThemeProvider, themeContextValue } from './theme/context.js';
+import { type CustomThemes, loadCustomThemes, themeErrorText, watchThemes } from './theme/custom.js';
 import { detectBackground, detectColorDepth, supportsHyperlinks } from './theme/detect.js';
-import { type ColorDepth, loadTheme } from './theme/engine.js';
+import { type ColorDepth, loadTheme, themeNames } from './theme/engine.js';
 import type { ThemeType } from './theme/tokens.js';
 
 /** Current branch from `.git/HEAD` (no subprocess); short sha when detached. */
@@ -50,19 +51,28 @@ export interface LaunchOptions extends Omit<AppProps, 'startupNotes'> {
   noColor?: boolean;
   /** `--plain`. */
   plain?: boolean;
+  /** Ink's console patching (default on; tests turn it off). */
+  patchConsole?: boolean;
+  /** Folder of custom theme files (`<config>/themes`), watched for changes. */
+  themesDir?: string;
   startupNotes?: { text: string; tone?: NoteTone; hint?: string }[];
   stdin?: NodeJS.ReadStream;
   stdout?: NodeJS.WriteStream;
 }
 
-function themeValue(
+export function themeValue(
   config: SamCodeConfig,
   depth: ColorDepth,
   background: ThemeType,
   plain: boolean,
   hyperlinks: boolean,
+  custom: CustomThemes = { themes: new Map(), errors: [] },
 ) {
-  const { theme, error } = loadTheme(config.theme, { depth, background });
+  const { theme, error } = loadTheme(config.theme, { depth, background, custom: custom.themes });
+  const fileErrors = themeErrorText(custom.errors);
+  const themeError = [fileErrors, error ? `${error.message}; using samcode-dark` : undefined]
+    .filter(Boolean)
+    .join('\n');
   const ui = config.ui ?? {};
   const value = themeContextValue(theme, {
     asciiOnly: ui.asciiOnly ?? false,
@@ -74,6 +84,8 @@ function themeValue(
     ...(ui.notifications ? { notifications: ui.notifications } : {}),
     ...(ui.showCost !== undefined ? { showCost: ui.showCost } : {}),
     ...(ui.showTokens !== undefined ? { showTokens: ui.showTokens } : {}),
+    themeNames: themeNames(custom.themes),
+    ...(themeError ? { themeError } : {}),
   });
   return { value, error };
 }
@@ -83,11 +95,30 @@ function Root(props: {
   initial: ThemeContextValue;
   config: SamCodeConfig;
   rebuild: (c: SamCodeConfig) => ThemeContextValue;
+  /** Re-read custom theme files; then `rebuild` uses them. */
+  reloadThemes?: () => void;
+  themesDir?: string;
   app: AppProps;
 }) {
   const [value, setValue] = useState(props.initial);
   const [preview, setPreview] = useState<ThemeContextValue | undefined>();
   const config = useRef(props.config);
+  // Custom theme files apply as they are saved ([S04] S7.2 AC2).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one watcher for the session
+  useEffect(() => {
+    const dir = props.themesDir;
+    if (!dir) return;
+    const ac = new AbortController();
+    watchThemes(
+      dir,
+      () => {
+        props.reloadThemes?.();
+        setValue(props.rebuild(config.current));
+      },
+      ac.signal,
+    );
+    return () => ac.abort();
+  }, []);
   useEffect(
     () =>
       props.client.subscribe({ types: ['config.changed'] }, (e) => {
@@ -125,20 +156,35 @@ export async function launchTui(o: LaunchOptions): Promise<void> {
   const background = wantsSystem ? await detectBackground({ env, streams: { stdin, stdout } }) : 'dark';
   const plain = o.plain ?? false;
   const hyperlinks = supportsHyperlinks({ env, isTTY: stdout.isTTY === true });
-  const { value, error } = themeValue(o.config, depth, background, plain, hyperlinks);
+  let custom = loadCustomThemes(o.themesDir);
+  const { value } = themeValue(o.config, depth, background, plain, hyperlinks, custom);
   const notes = [...(o.startupNotes ?? [])];
-  if (error) notes.push({ text: `Theme: ${error.message}. Using samcode-dark.`, tone: 'warning' });
   if (o.config.ui?.fullscreen) notes.push({ text: t('fullscreen.later'), tone: 'info' });
-  const { config: _c, env: _e, noColor: _n, plain: _p, stdin: _i, stdout: _o, startupNotes: _s, ...app } = o;
+  const {
+    config: _c,
+    env: _e,
+    noColor: _n,
+    plain: _p,
+    stdin: _i,
+    stdout: _o,
+    startupNotes: _s,
+    themesDir: _t,
+    patchConsole: _pc,
+    ...app
+  } = o;
   const instance = render(
     <Root
       client={o.client}
       initial={value}
       config={o.config}
-      rebuild={(c) => themeValue(c, depth, background, plain, hyperlinks).value}
+      rebuild={(c) => themeValue(c, depth, background, plain, hyperlinks, custom).value}
+      reloadThemes={() => {
+        custom = loadCustomThemes(o.themesDir);
+      }}
+      {...(o.themesDir ? { themesDir: o.themesDir } : {})}
       app={{ ...app, startupNotes: notes }}
     />,
-    { stdin, stdout, exitOnCtrlC: false, maxFps: 30 },
+    { stdin, stdout, exitOnCtrlC: false, maxFps: 30, patchConsole: o.patchConsole ?? true },
   );
   await instance.waitUntilExit();
 }

@@ -3,7 +3,7 @@
  * root is the git root when inside a repository. Config errors don't stop the TUI: the broken file
  * keeps its last valid content and a note explains (S7.3 AC2).
  */
-import { basename } from 'node:path';
+import { basename, join } from 'node:path';
 import type { ModelRef } from '@samcode-code/core';
 import { launchTui, readGitBranch, readGitDirty } from '@samcode-code/tui';
 import { createAuthBridge } from '../auth-bridge.js';
@@ -95,6 +95,7 @@ export async function startInteractive(opts: InteractiveOptions, ctx: CliContext
             },
           }
         : {}),
+      themesDir: join(core.paths.config, 'themes'),
       settings: createSettingsHost({ configService: core.configService, trust: core.trust, client: core.client }),
       host: createHostInfo({ version: samcodeVersion(), configService: core.configService, tracker: core.tracker }),
       input: createInputServices({

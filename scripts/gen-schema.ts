@@ -1,17 +1,20 @@
 /**
  * `bun run gen:schema` ([S10] intro, [SAG] rule 4): writes the config JSON Schema and the generated
- * configuration reference from the Zod schema in packages/core/src/config/schema.ts.
- *   bun scripts/gen-schema.ts          write schema/config.json and docs/user/configuration.md
+ * configuration reference from the Zod schema in packages/core/src/config/schema.ts, and the theme
+ * file schema from packages/tui/src/theme/tokens.ts ([S04] S7.2 AC3).
+ *   bun scripts/gen-schema.ts          write schema/config.json, schema/theme.json, docs/user/configuration.md
  *   bun scripts/gen-schema.ts --check  exit 1 if either file is out of date
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { configJsonSchema, configReferenceMarkdown } from '../packages/core/src/config/json-schema.js';
+import { themeJsonSchema } from '../packages/tui/src/theme/json-schema.js';
 
 const ROOT = resolve(import.meta.dir, '..');
 
 export const OUTPUTS: [string, () => string][] = [
   ['schema/config.json', () => `${JSON.stringify(configJsonSchema(), null, 2)}\n`],
+  ['schema/theme.json', () => `${JSON.stringify(themeJsonSchema(), null, 2)}\n`],
   ['docs/user/configuration.md', configReferenceMarkdown],
 ];
 

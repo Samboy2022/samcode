@@ -24,7 +24,7 @@ import { buildPrompt, shellNote, submitKind } from './input/submit.js';
 import { createNotifier, type Notifier } from './notify.js';
 import type { SettingsHost } from './screens/Settings.js';
 import { WIZARD_STEPS, Wizard, type WizardResult, type WizardStep } from './screens/Wizard.js';
-import { useModelInfo, useQueuedMessages, useTurnNotifications } from './state/app-hooks.js';
+import { useModelInfo, useQueuedMessages, useThemeProblems, useTurnNotifications } from './state/app-hooks.js';
 import { type DoneItem, initialState, type NoteTone, reducer } from './state/reducer.js';
 import { useStaticGate } from './state/static-gate.js';
 import { useTheme } from './theme/context.js';
@@ -74,7 +74,7 @@ export interface AppProps {
 export function App(props: AppProps) {
   const { client } = props;
   const { exit } = useApp();
-  const { spinner, notifications, showCost, showTokens } = useTheme();
+  const { spinner, notifications, showCost, showTokens, themeNames, themeError } = useTheme();
   const { columns } = useWindowSize();
   const width = Math.max(20, (columns || 80) - 1);
   const [state, dispatch] = useReducer(reducer, props.model, (model) => initialState(model ? { model } : {}));
@@ -144,6 +144,7 @@ export function App(props: AppProps) {
     setReasoning,
     openSetup: () => setWizard(WIZARD_STEPS),
     hasSettings: props.settings !== undefined,
+    themeNames: () => themeNames,
     exit,
     hasAuth: props.auth !== undefined,
     snapshot: () => ({
@@ -211,6 +212,8 @@ export function App(props: AppProps) {
       });
     }
   };
+
+  useThemeProblems(themeError, note);
 
   // First prompt and startup notes, once.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once at mount

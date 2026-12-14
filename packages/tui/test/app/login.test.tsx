@@ -1,5 +1,5 @@
 import { render } from 'ink';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/app.js';
 import type { AuthBridge, AuthProviderRow } from '../../src/auth/bridge.js';
 import { loginChoices } from '../../src/dialogs/LoginDialog.js';
@@ -109,10 +109,11 @@ describe('/login and /logout', () => {
     const { stdout, type } = mount(bridge);
     await tick();
     await type('/login anthropic', '\r', 'bad', '\r');
-    expect(plain(stdout.output)).toContain('The key was rejected.');
+    // Under load the verify round-trip can take longer than one tick.
+    await vi.waitFor(() => expect(plain(stdout.output)).toContain('The key was rejected.'));
     await type('good-key', '\r');
-    expect(calls).toEqual(['key anthropic 3', 'key anthropic 8']);
-    expect(plain(stdout.output)).toContain('✓ anthropic key verified');
+    await vi.waitFor(() => expect(calls).toEqual(['key anthropic 3', 'key anthropic 8']));
+    await vi.waitFor(() => expect(plain(stdout.output)).toContain('✓ anthropic key verified'));
   });
 
   it('offers browser login for OpenRouter and shows the URL', async () => {

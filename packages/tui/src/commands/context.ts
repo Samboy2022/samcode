@@ -4,7 +4,6 @@ import type { Dispatch, MutableRefObject } from 'react';
 import { type ModelPrefsStore, pushRecent } from '../dialogs/ModelPicker.js';
 import { t } from '../i18n/en.js';
 import type { NoteTone, UiAction } from '../state/reducer.js';
-import { themeNames } from '../theme/engine.js';
 import type { CommandContext, CommandSnapshot, HostInfo, ReasoningEffort } from './registry.js';
 
 export interface CommandDeps {
@@ -19,6 +18,7 @@ export interface CommandDeps {
   setReasoning: (effort: ReasoningEffort) => void;
   openSetup: () => void;
   hasSettings: boolean;
+  themeNames: () => readonly string[];
   snapshot: () => CommandSnapshot;
   exit: () => void;
   hasAuth: boolean;
@@ -68,7 +68,7 @@ export function createCommandContext(d: CommandDeps): CommandContext {
       note(t('agent.set', { agent: name }), 'success');
     },
     setTheme: async (name) => {
-      if (!themeNames().includes(name)) return note(t('theme.unknown', { theme: name }), 'error');
+      if (!d.themeNames().includes(name)) return note(t('theme.unknown', { theme: name }), 'error');
       d.setThemeName(name);
       await (d.saveTheme ?? ((n: string) => client.updateConfig('user', { theme: n })))(name).catch((e: Error) =>
         note(e.message, 'warning'),

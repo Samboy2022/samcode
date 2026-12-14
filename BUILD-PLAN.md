@@ -233,7 +233,7 @@ Update this table whenever a task changes state (R10).
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
 | 2 — Providers & core loop | M1 | 10 | 6 | 🟨 | 2026-12-14 | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 12 | 🟨 (macOS done; 3-OS runs + CODEOWNERS approvals open, D16) | 2026-12-14 | |
-| 4 — TUI, themes & settings | M3 | 12 | 11 | 🟨 | 2026-12-14 | |
+| 4 — TUI, themes & settings | M3 | 12 | 12 | 🟨 | 2026-12-14 | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
 | 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
 | 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
@@ -1018,14 +1018,14 @@ Update this table whenever a task changes state (R10).
 ### Task 4.12 — S7.2 Custom themes with hot reload
 **Meta:** P0 · 3 pts · Depends on 4.3, 4.1 · FRs FR-8.2
 📚 **Specs:** [S04] S7.2 · [S03] §3.1 (file format, `extends`, `defs`)
-- [ ] Load `~/.config/samcode/themes/*.json`; resolve `extends` + `defs`
-- [ ] Watcher → live apply; invalid → error in `/settings` + `samcode doctor`, fall back to `samcode-dark`
-- [ ] Publish `schema/theme.json` via `gen:schema`
-- [ ] AC tests 1–3
+- [x] Load `~/.config/samcode/themes/*.json`; resolve `extends` + `defs` — 2026-12-14 · claude-code (`theme/custom.ts`, `<config>/themes` (`%APPDATA%\samcode\themes` on Windows))
+- [x] Watcher → live apply; invalid → error in `/settings` + `samcode doctor`, fall back to `samcode-dark` — 2026-12-14 · claude-code (polling every 400 ms (D46); errors as a note and under `/settings → Appearance`; `samcode doctor` lists them from Task 8.5)
+- [x] Publish `schema/theme.json` via `gen:schema` — 2026-12-14 · claude-code
+- [x] AC tests 1–3 — 2026-12-14 · claude-code (`test/theme/custom.test.tsx`)
 
 **Task DoD**
-- [ ] AC tests pass · docs "Custom themes" · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · docs "Custom themes" · changeset — 2026-12-14 · claude-code (docs/user/themes.md “Custom themes”)
+- [x] Tracker + Progress log updated — 2026-12-14 · claude-code
 
 🚦 **Phase 4 exit gate (M3)**
 - [ ] All Phase 4 tasks ticked
@@ -1593,6 +1593,7 @@ Add a row whenever a spec is unclear, two specs conflict, or you deviate from th
 | D43 | 2026-12-14 | `/think` and `/cost` without new CoreAPI methods (Task 4.9) | (a) `/think` sends `UserInput.reasoning` with each prompt; the runner stores it on the session (runtime only, like the permission mode) and it beats the configured `reasoning.effort`. A per-message field fits the existing per-message `agent`/`model` and needs no new endpoint. (b) `/cost` reads the CostTracker ledger through a host `HostInfo.costReport(sessionId)` passed by the CLI, as `/status` does for version and config files. A remote client (Phase 7) gets a `getCost` method then, if needed; until then the dialog falls back to the session totals from `cost.updated` events. | claude-code | Task 4.9 |
 | D44 | 2026-12-14 | First-run wizard behaviour (Task 4.10) | (a) Each step writes its choice to the user config as it is made (theme, model, smallModel, telemetry) and trust via `setTrust`, so leaving early keeps what was chosen; esc skips a step, ctrl+x the rest. (b) First run = no user config file and no `<state>/setup.json`; `samcode "<prompt>"` skips the wizard. An undecided folder gets the trust step alone on every start until decided ([S16] §3 "prompt on first run in a directory"). (c) PTY E2E uses `@lydell/node-pty` (prebuilt `node-pty` fork, no native build) with `@xterm/headless` ([S15] §2 names node-pty). | claude-code | Task 4.10 |
 | D45 | 2026-12-14 | Settings screen behaviour (Task 4.11) | (a) Each change is saved when made (like the wizard), so there is no ctrl+s; the bottom line shows the target file and keys instead of [S11] §6 “ctrl+s save”. (b) Per-file values, managed keys and trust decisions come from a CLI `SettingsHost` (as with D43), not new CoreAPI methods; writes use `updateConfig(scope, {dotted.key: value})`, and `undefined` removes the key from that file. (c) String lists and `permission.bash` rules are edited as comma-separated text (`pattern = action`). (d) Keybindings (Task 9.6) and MCP servers (Task 6.4) are listed read-only, apart from `mcp.<name>.enabled`. | claude-code | Task 4.11 |
+| D46 | 2026-12-14 | Custom theme loading (Task 4.12) | (a) The themes folder is polled (names, sizes, mtimes every 400 ms; unref’d timer) instead of `fs.watch`, which fires unreliably on macOS temp folders and differs per OS ([SAG] rule 8). (b) Theme files are read by the TUI launcher (the engine and `ThemeFileSchema` live in tui); the CLI only passes `<config>/themes`. `gen:schema` imports `themeJsonSchema` from tui. (c) Problems surface as a conversation note and in `/settings → Appearance`; `samcode doctor` gets them in Task 8.5. (d) `launchTui` takes `patchConsole` (tests turn it off). | claude-code | Task 4.12 |
 
 ## Progress log
 
@@ -1654,6 +1655,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 4.9 | claude-code | Slash command registry (`commands/registry.ts`: types, parsing, menu, help lines; `builtin.ts` the list; `info.ts` the info commands; `context.ts` the App’s command context). Wired `/think` (core `UserInput.reasoning`, kept per session), `/cost` (session/today/month/by model), `/status`, `/permissions`, `/keys`, `/help` + `?` as a scrolling info dialog. PTY: `?`, `/status`, `/cost` | D43 |
 | 2026-12-14 | 4.10 | claude-code | First-run wizard `screens/Wizard.tsx`: theme → provider (free options first) → login (skipped for keyless/ready providers) → default model → small model → telemetry (exact [S16] §5 event list, default off) → folder trust. `/setup` re-runs it. The CLI shows it on first run (no user config, no `setup.json`), otherwise only the trust step while the folder is undecided; this replaces the "trust prompt arrives in 4.10" note. PTY E2E harness `cli/e2e/pty.ts` (`@lydell/node-pty` + `@xterm/headless`), `wizard.e2e.ts` AC1–AC2 pass. **AC3 (< 60 s by a person with a key) still needs the owner.** | D44 |
 | 2026-12-14 | 4.11 | claude-code | `/settings` screen: the nine [S10] §5 groups, toggle/select/text/number/list/rules fields, tab cycles the target file (User / Project / Project local), each change saved through `updateConfig` (core keeps JSONC comments and validates; an invalid value is shown inline), ⌫ resets a key in that file, relaxations confirmed (y/n), managed keys 🔒, decided folders listed with ⏎ to forget (`TrustStore.list`). Theme previews while choosing and applies on save. CLI `SettingsHost`. PTY: theme change kept the file’s comment | D45 |
+| 2026-12-14 | 4.12 | claude-code | Custom themes: `<config>/themes/*.json` loaded at start (`extends` + `defs`, built-in names refused, bad files reported), checked every 400 ms and applied live; problems show as a note and under `/settings → Appearance`, falling back to samcode-dark. `/theme`, `/settings` and the wizard list custom themes from the theme context. `schema/theme.json` from `gen:schema`; docs “Custom themes”. Also: `/settings` theme list no longer shows `system` twice; a timing-sensitive login test now waits. PTY: custom theme chosen and painted | D46 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

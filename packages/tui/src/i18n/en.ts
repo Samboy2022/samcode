@@ -149,6 +149,7 @@ export const en = {
   'quit.again': 'Press ctrl+c again to quit.',
   'keys.title': 'Keys:',
   'settings.title': 'Settings',
+  'theme.problem': 'Theme: {error}',
   'settings.unavailable': 'Settings are not available here; edit your config file instead.',
   'settings.target': 'Save to:',
   'settings.keys': '↑↓ move · ←→ groups/fields · ⏎ change · ⌫ reset · tab file · esc close',

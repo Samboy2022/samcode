@@ -1,6 +1,6 @@
 /** `ThemeProvider` + `useTheme()` ([S04] S7.1): components read colours and glyphs only from here. */
 import { createContext, type ReactNode, useContext } from 'react';
-import { createTheme, resolveTheme, type Theme } from './engine.js';
+import { createTheme, resolveTheme, type Theme, themeNames } from './engine.js';
 import { type Glyphs, glyphsFor, spinnerFrames } from './glyphs.js';
 
 export interface ThemeContextValue {
@@ -22,6 +22,10 @@ export interface ThemeContextValue {
   showTokens: boolean;
   /** Live theme preview for the theme picker; undefined restores the configured theme. */
   preview?: (name: string | undefined) => void;
+  /** Every theme that can be chosen: `system`, built-ins, then custom ones ([S04] S7.2). */
+  themeNames: readonly string[];
+  /** Problems with custom theme files or the chosen theme (shown in `/settings`). */
+  themeError?: string;
 }
 
 export interface UiOptions {
@@ -34,6 +38,8 @@ export interface UiOptions {
   notifications?: 'off' | 'bell' | 'os';
   showCost?: boolean;
   showTokens?: boolean;
+  themeNames?: readonly string[];
+  themeError?: string;
 }
 
 export function themeContextValue(theme: Theme, ui: UiOptions = {}): ThemeContextValue {
@@ -48,6 +54,8 @@ export function themeContextValue(theme: Theme, ui: UiOptions = {}): ThemeContex
     notifications: ui.notifications ?? 'bell',
     showCost: ui.showCost ?? true,
     showTokens: ui.showTokens ?? true,
+    themeNames: ui.themeNames ?? themeNames(),
+    ...(ui.themeError ? { themeError: ui.themeError } : {}),
   };
 }
 
