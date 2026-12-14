@@ -1,0 +1,11 @@
+{
+  "description": "bom kept",
+  "before": "﻿hello\nworld\n",
+  "edits": [
+    {
+      "old_string": "world",
+      "new_string": "there"
+    }
+  ],
+  "after": "﻿hello\nthere\n"
+}

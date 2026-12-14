@@ -1,0 +1,11 @@
+{
+  "description": "not found no similar for blank",
+  "before": "abc\n",
+  "edits": [
+    {
+      "old_string": "\n\n",
+      "new_string": "x"
+    }
+  ],
+  "error": "old_string was not found in file.txt.\n\nCopy the text exactly as it is in the file (read it again if unsure) and retry."
+}

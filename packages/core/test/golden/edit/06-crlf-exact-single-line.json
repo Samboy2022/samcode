@@ -1,0 +1,11 @@
+{
+  "description": "crlf exact single line",
+  "before": "a\r\nb\r\n",
+  "edits": [
+    {
+      "old_string": "b",
+      "new_string": "B\nC"
+    }
+  ],
+  "after": "a\r\nB\r\nC\r\n"
+}

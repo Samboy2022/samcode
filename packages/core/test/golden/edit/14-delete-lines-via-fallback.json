@@ -1,0 +1,11 @@
+{
+  "description": "delete lines via fallback",
+  "before": "keep\n  drop   \nkeep2\n",
+  "edits": [
+    {
+      "old_string": "drop\n",
+      "new_string": ""
+    }
+  ],
+  "after": "keep\nkeep2\n"
+}

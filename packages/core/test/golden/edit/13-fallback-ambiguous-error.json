@@ -1,0 +1,11 @@
+{
+  "description": "fallback ambiguous error",
+  "before": "  a()\n  b()\n\n    a()\n    b()\n",
+  "edits": [
+    {
+      "old_string": "a()\nb()",
+      "new_string": "c()"
+    }
+  ],
+  "error": "old_string matches 2 times; include more surrounding context or use replace_all."
+}

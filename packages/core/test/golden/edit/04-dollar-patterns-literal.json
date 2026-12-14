@@ -1,0 +1,11 @@
+{
+  "description": "dollar patterns literal",
+  "before": "price\n",
+  "edits": [
+    {
+      "old_string": "price",
+      "new_string": "$& $1 $$"
+    }
+  ],
+  "after": "$& $1 $$\n"
+}

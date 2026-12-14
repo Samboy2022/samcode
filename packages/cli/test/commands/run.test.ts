@@ -18,7 +18,7 @@ function home(script: unknown[], extra: Partial<CliContext> = {}, config?: unkno
 }
 
 const HELLO = [
-  { tool: 'edit', input: { path: 'hello.ts', old_string: '', new_string: "console.log('hello')\n" } },
+  { tool: 'write', input: { path: 'hello.ts', content: "console.log('hello')\n" } },
   { tool: 'bash', input: { command: 'cat hello.ts' } },
   'Created hello.ts and ran it.',
 ];

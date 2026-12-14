@@ -1,0 +1,11 @@
+{
+  "description": "empty old string",
+  "before": "x\n",
+  "edits": [
+    {
+      "old_string": "",
+      "new_string": "y"
+    }
+  ],
+  "error": "old_string is empty. Use the write tool to create a file or replace all of it."
+}

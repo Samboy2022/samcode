@@ -116,7 +116,8 @@ describe('image attachments in the model history', () => {
       },
     ],
   });
-  const result = (m: ReturnType<typeof toModelMessages>) => (m.at(-1)?.content as { output: unknown }[])[0]?.output;
+  const result = (m: ReturnType<typeof toModelMessages>) =>
+    (m.at(-1)?.content as { output: unknown }[] | undefined)?.[0]?.output;
 
   it('vision models get the image as file data; others get a note', () => {
     const img = { type: 'image' as const, mime: 'image/png', data: 'AAAA' };

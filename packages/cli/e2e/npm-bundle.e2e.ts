@@ -23,7 +23,7 @@ describe.skipIf(!existsSync(bin))('npm bundle on Node', () => {
     mkdirSync(project);
     writeFileSync(
       join(root, 's.json'),
-      JSON.stringify([{ tool: 'edit', input: { path: 'a.txt', old_string: '', new_string: 'ok' } }, 'done']),
+      JSON.stringify([{ tool: 'write', input: { path: 'a.txt', content: 'ok' } }, 'done']),
     );
     const r = spawnSync('node', [bin, 'run', 'go', '-m', 'openai/gpt-5', '--permission-default', 'allow'], {
       cwd: project,

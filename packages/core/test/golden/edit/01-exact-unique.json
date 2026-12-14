@@ -1,0 +1,11 @@
+{
+  "description": "exact unique",
+  "before": "a = 1\nb = 2\n",
+  "edits": [
+    {
+      "old_string": "b = 2",
+      "new_string": "b = 3"
+    }
+  ],
+  "after": "a = 1\nb = 3\n"
+}

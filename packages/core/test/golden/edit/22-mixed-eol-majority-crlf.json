@@ -1,0 +1,11 @@
+{
+  "description": "mixed eol majority crlf",
+  "before": "a\r\nb\r\nc\n",
+  "edits": [
+    {
+      "old_string": "a\nb",
+      "new_string": "x\ny"
+    }
+  ],
+  "after": "x\r\ny\r\nc\r\n"
+}

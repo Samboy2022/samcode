@@ -1,0 +1,11 @@
+{
+  "description": "trailing whitespace",
+  "before": "if (a) {  \n  go();\t\n}\n",
+  "edits": [
+    {
+      "old_string": "if (a) {\n  go();",
+      "new_string": "if (b) {\n  stop();"
+    }
+  ],
+  "after": "if (b) {\n  stop();\n}\n"
+}

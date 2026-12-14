@@ -3,13 +3,14 @@
  * goes through the permission engine (golden rule 1). Consecutive read-only calls of a step run in
  * parallel (max 8); every other call runs alone, in the order the model asked.
  */
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 import type { PermissionAnswer, ToolCallPart } from '../api/types.js';
 import type { EventBus } from '../bus/bus.js';
 import type { PermissionEngine } from '../permission/engine.js';
 import type { Session } from '../session/session.js';
 import type { ToolRegistry } from '../tool/registry.js';
 import { truncateOutput } from '../tool/truncate.js';
-import type { Question, ToolDef } from '../tool/types.js';
+import type { PermissionSubject, Question, ToolDef } from '../tool/types.js';
 import { newId } from '../util/id.js';
 
 export const MAX_PARALLEL = 8;
@@ -57,6 +58,53 @@ function finish(ctx: DispatchContext, p: Prepared, patch: Partial<ToolCallPart>)
   );
 }
 
+/** Absolute paths (of `paths`, relative to `cwd`) that are outside the project folder. */
+export function outsidePaths(cwd: string, paths: readonly string[]): string[] {
+  return paths
+    .map((x) => (isAbsolute(x) ? resolve(x) : resolve(cwd, x)))
+    .filter((abs) => {
+      const rel = relative(cwd, abs);
+      return rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel);
+    });
+}
+
+/** One permission check, with the ask flow. false ⇒ the call was finished as denied. */
+async function authorize(
+  ctx: DispatchContext,
+  p: Prepared,
+  toolName: string,
+  subject: PermissionSubject,
+  input: unknown,
+): Promise<boolean> {
+  const decision = await ctx.permissions.check({ tool: toolName, subject, input, sessionId: ctx.session.id });
+  if (decision.decision === 'deny') {
+    finish(ctx, p, { state: 'denied', output: decision.reason });
+    return false;
+  }
+  if (decision.decision === 'ask') {
+    const requestId = newId('req');
+    const asked = {
+      requestId,
+      callId: p.call.callId,
+      tool: toolName,
+      input,
+      ...(decision.suggestedPattern ? { suggestedPattern: decision.suggestedPattern } : {}),
+    };
+    ctx.onAsk?.();
+    p.part.state = 'asking';
+    ctx.session.setPart(ctx.messageId, p.call.index, structuredClone(p.part), { persist: false });
+    ctx.bus?.emit('permission.asked', asked, { sessionId: ctx.session.id });
+    const answer: PermissionAnswer = ctx.askPermission ? await ctx.askPermission(asked) : { answer: 'deny' };
+    ctx.bus?.emit('permission.answered', { requestId, callId: p.call.callId, answer }, { sessionId: ctx.session.id });
+    if (answer.answer === 'deny') {
+      const why = answer.feedback ? `Denied by user: ${answer.feedback}` : 'Denied by user.';
+      finish(ctx, p, { state: 'denied', output: why });
+      return false;
+    }
+  }
+  return true;
+}
+
 /** Validate input and resolve permission. Returns the calls allowed to run. */
 async function prepare(ctx: DispatchContext, call: DispatchCall): Promise<Prepared | undefined> {
   const part: ToolCallPart = {
@@ -88,36 +136,17 @@ async function prepare(ctx: DispatchContext, call: DispatchCall): Promise<Prepar
     finish(ctx, p, { state: 'failed', output: `Invalid input: ${issues}` });
     return undefined;
   }
-  const decision = await ctx.permissions.check({
-    tool: tool.name,
-    subject: tool.permissionKey(parsed.data),
-    input: parsed.data,
-    sessionId: ctx.session.id,
-  });
-  if (decision.decision === 'deny') {
-    finish(ctx, p, { state: 'denied', output: decision.reason });
-    return undefined;
-  }
-  if (decision.decision === 'ask') {
-    const requestId = newId('req');
-    const asked = {
-      requestId,
-      callId: call.callId,
-      tool: tool.name,
-      input: parsed.data,
-      ...(decision.suggestedPattern ? { suggestedPattern: decision.suggestedPattern } : {}),
-    };
-    ctx.onAsk?.();
-    p.part.state = 'asking';
-    ctx.session.setPart(ctx.messageId, call.index, structuredClone(p.part), { persist: false });
-    ctx.bus?.emit('permission.asked', asked, { sessionId: ctx.session.id });
-    const answer: PermissionAnswer = ctx.askPermission ? await ctx.askPermission(asked) : { answer: 'deny' };
-    ctx.bus?.emit('permission.answered', { requestId, callId: call.callId, answer }, { sessionId: ctx.session.id });
-    if (answer.answer === 'deny') {
-      const why = answer.feedback ? `Denied by user: ${answer.feedback}` : 'Denied by user.';
-      finish(ctx, p, { state: 'denied', output: why });
-      return undefined;
-    }
+  // The tool's own subject, then one `external_directory` subject per path outside the project
+  // ([S08] §2.1 step 1). Extra folders are allowed through `external_directory` rules (D24).
+  const subjects: PermissionSubject[] = [
+    tool.permissionKey(parsed.data),
+    ...outsidePaths(ctx.cwd, tool.affectedPaths?.(parsed.data) ?? []).map((value) => ({
+      tool: 'external_directory',
+      value,
+    })),
+  ];
+  for (const subject of subjects) {
+    if (!(await authorize(ctx, p, tool.name, subject, parsed.data))) return undefined;
   }
   p.part.state = 'allowed';
   return { ...p, tool, input: parsed.data };
@@ -142,6 +171,7 @@ async function execute(ctx: DispatchContext, p: Prepared): Promise<void> {
     const meta: ToolCallPart['meta'] = {};
     if (truncatedPath) meta.truncatedPath = truncatedPath;
     if (typeof result.meta?.exitCode === 'number') meta.exitCode = result.meta.exitCode;
+    if (typeof result.meta?.diff === 'string') meta.diff = result.meta.diff;
     finish(ctx, p, {
       state: result.isError ? 'failed' : 'completed',
       output,

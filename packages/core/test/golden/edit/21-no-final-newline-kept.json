@@ -1,0 +1,11 @@
+{
+  "description": "no final newline kept",
+  "before": "a\n  b",
+  "edits": [
+    {
+      "old_string": "b  ",
+      "new_string": "c"
+    }
+  ],
+  "after": "a\n  c"
+}

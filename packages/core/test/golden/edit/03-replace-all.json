@@ -1,0 +1,12 @@
+{
+  "description": "replace all",
+  "before": "foo bar foo\nfoo\n",
+  "edits": [
+    {
+      "old_string": "foo",
+      "new_string": "baz",
+      "replace_all": true
+    }
+  ],
+  "after": "baz bar baz\nbaz\n"
+}

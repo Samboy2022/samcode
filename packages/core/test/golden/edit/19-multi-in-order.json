@@ -1,0 +1,19 @@
+{
+  "description": "multi in order",
+  "before": "let a = 1;\nlet b = 2;\n",
+  "edits": [
+    {
+      "old_string": "let a = 1;",
+      "new_string": "let a = 10;"
+    },
+    {
+      "old_string": "a = 10",
+      "new_string": "a = 11"
+    },
+    {
+      "old_string": "let b",
+      "new_string": "const b"
+    }
+  ],
+  "after": "let a = 11;\nconst b = 2;\n"
+}

@@ -1,0 +1,11 @@
+{
+  "description": "indentation tabs",
+  "before": "func main() {\n\tif ok {\n\t\tdo()\n\t}\n}\n",
+  "edits": [
+    {
+      "old_string": "if ok {\n\tdo()\n}",
+      "new_string": "if !ok {\n\treturn\n}"
+    }
+  ],
+  "after": "func main() {\n\tif !ok {\n\t\treturn\n\t}\n}\n"
+}

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { bashTool } from '../../src/tool/bash/index.js';
-import { editTool } from '../../src/tool/edit/index.js';
 import type { ToolContext } from '../../src/tool/types.js';
 import { tempProject } from '../fixtures.js';
 
@@ -12,27 +11,7 @@ const ctx = (cwd: string, out: string[] = []): ToolContext =>
     ask: async () => '',
   }) as unknown as ToolContext;
 
-describe('temporary Phase 2 tools (read moved to read.test.ts)', () => {
-  it('edit: exactly-once replace, create with empty old_string, errors otherwise', async () => {
-    const p = tempProject({ 'a.txt': 'one two two' });
-    expect(await editTool.execute({ path: 'a.txt', old_string: 'one', new_string: '1' }, ctx(p.dir))).toEqual({
-      output: 'Edited a.txt.',
-    });
-    expect(p.read('a.txt')).toBe('1 two two');
-    expect(await editTool.execute({ path: 'a.txt', old_string: 'two', new_string: '2' }, ctx(p.dir))).toEqual({
-      output: 'Error: old_string found 2 times; it must be found exactly once.',
-      isError: true,
-    });
-    expect(await editTool.execute({ path: 'new/b.txt', old_string: '', new_string: '$&' }, ctx(p.dir))).toEqual({
-      output: 'Wrote new/b.txt.',
-    });
-    expect(p.read('new/b.txt')).toBe('$&');
-    expect((await editTool.execute({ path: 'nope.txt', old_string: 'x', new_string: 'y' }, ctx(p.dir))).isError).toBe(
-      true,
-    );
-    expect(editTool.affectedPaths?.({ path: 'a.txt', old_string: '', new_string: '' })).toEqual(['a.txt']);
-  });
-
+describe('temporary Phase 2 bash tool (read/edit have their own suites)', () => {
   it('bash: output streamed, exit code reported', async () => {
     const p = tempProject();
     const out: string[] = [];

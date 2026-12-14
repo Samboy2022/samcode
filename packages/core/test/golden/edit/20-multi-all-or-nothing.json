@@ -1,0 +1,15 @@
+{
+  "description": "multi all or nothing",
+  "before": "one\ntwo\n",
+  "edits": [
+    {
+      "old_string": "one",
+      "new_string": "1"
+    },
+    {
+      "old_string": "three",
+      "new_string": "3"
+    }
+  ],
+  "error": "Edit 2 of 2 failed, so no edits were made. old_string was not found in file.txt.\n\nThe most similar parts of the file:\n\nLine 2:\n     2\ttwo\n\nLine 1:\n     1\t1\n\nCopy the text exactly as it is in the file (read it again if unsure) and retry."
+}

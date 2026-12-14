@@ -31,8 +31,8 @@ describe('samcode run (smoke, mock model)', () => {
       script,
       JSON.stringify([
         {
-          tool: 'edit',
-          input: { path: 'hello.ts', old_string: '', new_string: "console.log('hello from samcode')\n" },
+          tool: 'write',
+          input: { path: 'hello.ts', content: "console.log('hello from samcode')\n" },
         },
         { tool: 'bash', input: { command: 'bun hello.ts' } },
         'Created hello.ts; it prints "hello from samcode".',

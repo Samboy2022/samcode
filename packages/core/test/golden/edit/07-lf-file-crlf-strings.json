@@ -1,0 +1,11 @@
+{
+  "description": "lf file crlf strings",
+  "before": "one\ntwo\n",
+  "edits": [
+    {
+      "old_string": "one\r\ntwo",
+      "new_string": "1\r\n2"
+    }
+  ],
+  "after": "1\n2\n"
+}

@@ -1,0 +1,11 @@
+{
+  "description": "indentation reindent shallower",
+  "before": "def f():\n  return 1\n",
+  "edits": [
+    {
+      "old_string": "        def f():\n          return 1",
+      "new_string": "        def f():\n          return 2"
+    }
+  ],
+  "after": "def f():\n  return 2\n"
+}

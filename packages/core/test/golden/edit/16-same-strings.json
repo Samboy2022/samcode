@@ -1,0 +1,11 @@
+{
+  "description": "same strings",
+  "before": "x\n",
+  "edits": [
+    {
+      "old_string": "x",
+      "new_string": "x"
+    }
+  ],
+  "error": "old_string and new_string are the same; there is nothing to change."
+}

@@ -1,0 +1,11 @@
+{
+  "description": "exact multiple error",
+  "before": "x\nx\n",
+  "edits": [
+    {
+      "old_string": "x",
+      "new_string": "y"
+    }
+  ],
+  "error": "old_string matches 2 times; include more surrounding context or use replace_all."
+}

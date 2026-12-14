@@ -1,0 +1,11 @@
+{
+  "description": "indentation reindent deeper",
+  "before": "class A {\n    run() {\n        x();\n    }\n}\n",
+  "edits": [
+    {
+      "old_string": "run() {\n    x();\n}",
+      "new_string": "run() {\n    y();\n    z();\n}"
+    }
+  ],
+  "after": "class A {\n    run() {\n        y();\n        z();\n    }\n}\n"
+}

@@ -59,7 +59,15 @@ describe('ToolRegistry ([S08] §1)', () => {
       expect(typeof t.readOnly).toBe('boolean');
       const sample = t.input.safeParse({}).success
         ? {}
-        : { path: 'a', command: 'x', content: '', old_string: 'a', new_string: 'b', pattern: 'x' };
+        : {
+            path: 'a',
+            command: 'x',
+            content: '',
+            old_string: 'a',
+            new_string: 'b',
+            pattern: 'x',
+            edits: [{ old_string: 'a', new_string: 'b' }],
+          };
       const key = t.permissionKey(
         t.input.parse(
           Object.fromEntries(Object.entries(sample).filter(([k]) => k in (toolJsonSchema(t).properties as object))),

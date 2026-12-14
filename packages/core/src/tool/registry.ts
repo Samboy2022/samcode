@@ -11,9 +11,11 @@ import { editTool } from './edit/index.js';
 import { createGlobTool } from './glob/index.js';
 import { createGrepTool } from './grep/index.js';
 import { createListTool } from './list/index.js';
+import { multiEditTool } from './multi_edit/index.js';
 import { readTool } from './read/index.js';
 import type { ToolOptions } from './shared/options.js';
 import type { ToolCategory, ToolDef } from './types.js';
+import { writeTool } from './write/index.js';
 
 const NAME = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$|^mcp__[A-Za-z0-9_-]+__[A-Za-z0-9_-]+$/;
 const CATEGORIES: readonly ToolCategory[] = ['read', 'edit', 'execute', 'network', 'meta', 'mcp'];
@@ -76,5 +78,14 @@ export class ToolRegistry {
 
 /** The built-in tool set. */
 export function defaultTools(options: ToolOptions = {}): ToolDef[] {
-  return [readTool, createListTool(options), createGlobTool(options), createGrepTool(options), editTool, bashTool];
+  return [
+    readTool,
+    createListTool(options),
+    createGlobTool(options),
+    createGrepTool(options),
+    editTool,
+    multiEditTool,
+    writeTool,
+    bashTool,
+  ];
 }
