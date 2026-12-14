@@ -3,17 +3,19 @@
  * goes through the permission engine (golden rule 1). Consecutive read-only calls of a step run in
  * parallel (max 8); every other call runs alone, in the order the model asked.
  */
-import { isAbsolute, relative, resolve, sep } from 'node:path';
 import type { PermissionAnswer, ToolCallPart } from '../api/types.js';
 import type { EventBus } from '../bus/bus.js';
 import type { PermissionEngine } from '../permission/engine.js';
 import type { Session } from '../session/session.js';
+import { shellCwd } from '../tool/bash/background.js';
 import type { ToolRegistry } from '../tool/registry.js';
 import { truncateOutput } from '../tool/truncate.js';
 import type { PermissionSubject, Question, ToolDef } from '../tool/types.js';
 import { newId } from '../util/id.js';
 
 export const MAX_PARALLEL = 8;
+
+export const NO_USER_DENIAL = 'Denied: no user is available to approve this (--permission-default deny).';
 
 export interface DispatchCall {
   callId: string;
@@ -58,16 +60,6 @@ function finish(ctx: DispatchContext, p: Prepared, patch: Partial<ToolCallPart>)
   );
 }
 
-/** Absolute paths (of `paths`, relative to `cwd`) that are outside the project folder. */
-export function outsidePaths(cwd: string, paths: readonly string[]): string[] {
-  return paths
-    .map((x) => (isAbsolute(x) ? resolve(x) : resolve(cwd, x)))
-    .filter((abs) => {
-      const rel = relative(cwd, abs);
-      return rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel);
-    });
-}
-
 /** One permission check, with the ask flow. false ⇒ the call was finished as denied. */
 async function authorize(
   ctx: DispatchContext,
@@ -76,7 +68,13 @@ async function authorize(
   subject: PermissionSubject,
   input: unknown,
 ): Promise<boolean> {
-  const decision = await ctx.permissions.check({ tool: toolName, subject, input, sessionId: ctx.session.id });
+  const decision = await ctx.permissions.check({
+    tool: toolName,
+    subject,
+    input,
+    sessionId: ctx.session.id,
+    cwd: shellCwd(ctx.session, ctx.cwd),
+  });
   if (decision.decision === 'deny') {
     finish(ctx, p, { state: 'denied', output: decision.reason });
     return false;
@@ -94,7 +92,17 @@ async function authorize(
     p.part.state = 'asking';
     ctx.session.setPart(ctx.messageId, p.call.index, structuredClone(p.part), { persist: false });
     ctx.bus?.emit('permission.asked', asked, { sessionId: ctx.session.id });
-    const answer: PermissionAnswer = ctx.askPermission ? await ctx.askPermission(asked) : { answer: 'deny' };
+    if (ctx.askPermission === undefined) {
+      // Headless with --permission-default deny ([S08] §3.2): nobody can answer.
+      ctx.bus?.emit(
+        'permission.answered',
+        { requestId, callId: p.call.callId, answer: { answer: 'deny' } },
+        { sessionId: ctx.session.id },
+      );
+      finish(ctx, p, { state: 'denied', output: NO_USER_DENIAL });
+      return false;
+    }
+    const answer: PermissionAnswer = await ctx.askPermission(asked);
     ctx.bus?.emit('permission.answered', { requestId, callId: p.call.callId, answer }, { sessionId: ctx.session.id });
     if (answer.answer === 'deny') {
       const why = answer.feedback ? `Denied by user: ${answer.feedback}` : 'Denied by user.';
@@ -136,18 +144,8 @@ async function prepare(ctx: DispatchContext, call: DispatchCall): Promise<Prepar
     finish(ctx, p, { state: 'failed', output: `Invalid input: ${issues}` });
     return undefined;
   }
-  // The tool's own subject, then one `external_directory` subject per path outside the project
-  // ([S08] §2.1 step 1). Extra folders are allowed through `external_directory` rules (D24).
-  const subjects: PermissionSubject[] = [
-    tool.permissionKey(parsed.data),
-    ...outsidePaths(ctx.cwd, tool.affectedPaths?.(parsed.data) ?? []).map((value) => ({
-      tool: 'external_directory',
-      value,
-    })),
-  ];
-  for (const subject of subjects) {
-    if (!(await authorize(ctx, p, tool.name, subject, parsed.data))) return undefined;
-  }
+  // The engine expands the subject (bash splitting, paths outside the project, [S08] §2.1 step 1).
+  if (!(await authorize(ctx, p, tool.name, tool.permissionKey(parsed.data), parsed.data))) return undefined;
   p.part.state = 'allowed';
   return { ...p, tool, input: parsed.data };
 }

@@ -1,7 +1,9 @@
 import { chmodSync, readdirSync, readFileSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { PermissionCheck } from '../../src/permission/engine.js';
+import { NO_USER_DENIAL } from '../../src/agent/dispatch.js';
+import { type PermissionCheck, RulePermissionEngine } from '../../src/permission/engine.js';
+import { builtinRules } from '../../src/permission/rules.js';
 import { editTool } from '../../src/tool/edit/index.js';
 import { multiEditTool } from '../../src/tool/multi_edit/index.js';
 import { readTool } from '../../src/tool/read/index.js';
@@ -131,18 +133,18 @@ describe('S4.2 AC5 — unified diff', () => {
 });
 
 describe('[S08] §2.1 step 1 — paths outside the project', () => {
-  it('ask an external_directory permission for each outside path; inside paths ask only edit', async () => {
+  it('edits outside the project need external_directory on top of edit; headless asks become denials', async () => {
     const outside = tempProject({ 'o.txt': 'out\n' });
-    const checks: PermissionCheck[] = [];
+    const target = join(outside.dir, 'o.txt');
+    let real: RulePermissionEngine | undefined;
+    const decisions: string[] = [];
     const permissions = {
       check: async (c: PermissionCheck) => {
-        checks.push(c);
-        return c.subject.tool === 'external_directory'
-          ? ({ decision: 'deny', reason: 'Denied: outside the project.' } as const)
-          : ({ decision: 'allow' } as const);
+        const d = await (real as RulePermissionEngine).check(c);
+        decisions.push(d.decision);
+        return d;
       },
     };
-    const target = join(outside.dir, 'o.txt');
     const h = harness(
       [
         step(toolCall('write', { path: 'in.txt', content: 'x' }), toolCall('write', { path: target, content: 'y' })),
@@ -150,14 +152,25 @@ describe('[S08] §2.1 step 1 — paths outside the project', () => {
       ],
       { permissions },
     );
+    real = new RulePermissionEngine({
+      projectDir: h.project.dir,
+      home: outside.path('home'),
+      layers: [
+        { name: 'builtin', rules: builtinRules() },
+        { name: 'user', rules: { edit: 'allow' } },
+      ],
+    });
+    expect(
+      await real.check({ tool: 'write', subject: { tool: 'edit', value: target }, input: {}, sessionId: 's' }),
+    ).toEqual({
+      decision: 'ask',
+      suggestedPattern: `${outside.dir.split('\\').join('/')}/**`,
+    });
     await h.run('go');
-    expect(checks.map((c) => c.subject)).toEqual([
-      { tool: 'edit', value: 'in.txt' },
-      { tool: 'edit', value: target },
-      { tool: 'external_directory', value: target },
-    ]);
+    expect(decisions).toEqual(['allow', 'ask']);
     const parts = h.session.messages.flatMap((m) => m.parts).filter((p) => p.type === 'tool_call');
     expect(parts.map((p) => p.type === 'tool_call' && p.state)).toEqual(['completed', 'denied']);
+    expect(parts[1]?.type === 'tool_call' && parts[1].output).toBe(NO_USER_DENIAL);
     expect(readFileSync(target, 'utf8')).toBe('out\n');
   });
 });

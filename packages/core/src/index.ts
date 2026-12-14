@@ -35,12 +35,27 @@ export {
   stepCostUsd,
   type UsageLine,
 } from './cost/tracker.js';
+export { type SimpleCommand, type SplitResult, splitCommand } from './permission/bash-split.js';
 export {
   type PermissionCheck,
   type PermissionDecision,
   type PermissionEngine,
+  type RuleEngineOptions,
+  RulePermissionEngine,
   StubPermissionEngine,
+  suggestPattern,
 } from './permission/engine.js';
+export {
+  builtinRules,
+  LAYER_ORDER,
+  type LayerName,
+  type PermissionAction,
+  type PermissionConfig,
+  PermissionConfigSchema,
+  type PermissionMode,
+  PermissionModeSchema,
+  type RuleLayer,
+} from './permission/rules.js';
 export {
   type AuthStatus,
   AuthStore,

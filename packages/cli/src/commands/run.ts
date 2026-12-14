@@ -7,6 +7,7 @@
 import { join } from 'node:path';
 import {
   AgentRunner,
+  builtinRules,
   CostTracker,
   defaultTools,
   EventBus,
@@ -15,9 +16,9 @@ import {
   type Message,
   type ModelRef,
   projectDataDir,
+  RulePermissionEngine,
   SamCodeError,
   SessionManager,
-  StubPermissionEngine,
   ToolRegistry,
   type TurnResult,
   type Usage,
@@ -125,7 +126,17 @@ export async function runCommand(
   });
   const runner = new AgentRunner({
     models: registry,
-    permissions: new StubPermissionEngine(opts.permissionDefault ?? 'deny'),
+    // Rules: built-in defaults + user config. Project rules wait for folder trust (Task 3.8).
+    permissions: new RulePermissionEngine({
+      projectDir: ctx.cwd,
+      configDir: paths.config,
+      layers: [
+        { name: 'builtin', rules: builtinRules() },
+        ...(config.permission ? [{ name: 'user' as const, rules: config.permission }] : []),
+      ],
+    }),
+    // Headless: asks are answered by --permission-default ([S08] §3.2); deny = no answerer.
+    ...(opts.permissionDefault === 'allow' ? { askPermission: async () => ({ answer: 'once' as const }) } : {}),
     cwd: ctx.cwd,
     tools: new ToolRegistry(
       defaultTools({

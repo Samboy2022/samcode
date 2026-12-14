@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { ModelRefSchema } from '../api/schemas.js';
+import { PermissionConfigSchema } from '../permission/rules.js';
 
 /** One model declared under a provider ([S09] §2.1). Prices are USD per 1M tokens. */
 export const ProviderModelConfigSchema = z.object({
@@ -62,6 +63,8 @@ export const ConfigSchema = z.looseObject({
       windows: z.enum(['pwsh', 'powershell', 'git-bash', 'cmd']).optional(),
     })
     .optional(),
+  /** Permission rules and mode ([S08] §3.1, [S10] §4). */
+  permission: PermissionConfigSchema.optional(),
   /** Globs `list`, `glob` and `grep` skip, on top of .gitignore ([S10] §2). */
   ignore: z.array(z.string()).optional(),
   budget: z
