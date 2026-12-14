@@ -4,25 +4,35 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-const loaded = vi.hoisted(() => [] as string[]);
+const { loaded, track } = vi.hoisted(() => {
+  const loaded: string[] = [];
+  /** A mock factory that records the load, then returns the real module. */
+  const track =
+    (name: string) =>
+    async (orig: () => Promise<unknown>): Promise<unknown> => {
+      loaded.push(name);
+      return orig();
+    };
+  return { loaded, track };
+});
 
-vi.mock('@ai-sdk/anthropic', async (orig) => (loaded.push('@ai-sdk/anthropic'), orig()));
-vi.mock('@ai-sdk/openai', async (orig) => (loaded.push('@ai-sdk/openai'), orig()));
-vi.mock('@ai-sdk/google', async (orig) => (loaded.push('@ai-sdk/google'), orig()));
-vi.mock('@ai-sdk/google-vertex', async (orig) => (loaded.push('@ai-sdk/google-vertex'), orig()));
-vi.mock('@ai-sdk/groq', async (orig) => (loaded.push('@ai-sdk/groq'), orig()));
-vi.mock('@ai-sdk/deepseek', async (orig) => (loaded.push('@ai-sdk/deepseek'), orig()));
-vi.mock('@ai-sdk/mistral', async (orig) => (loaded.push('@ai-sdk/mistral'), orig()));
-vi.mock('@ai-sdk/xai', async (orig) => (loaded.push('@ai-sdk/xai'), orig()));
-vi.mock('@ai-sdk/azure', async (orig) => (loaded.push('@ai-sdk/azure'), orig()));
-vi.mock('@ai-sdk/amazon-bedrock', async (orig) => (loaded.push('@ai-sdk/amazon-bedrock'), orig()));
-vi.mock('@ai-sdk/togetherai', async (orig) => (loaded.push('@ai-sdk/togetherai'), orig()));
-vi.mock('@ai-sdk/fireworks', async (orig) => (loaded.push('@ai-sdk/fireworks'), orig()));
-vi.mock('@ai-sdk/cerebras', async (orig) => (loaded.push('@ai-sdk/cerebras'), orig()));
-vi.mock('@ai-sdk/openai-compatible', async (orig) => (loaded.push('@ai-sdk/openai-compatible'), orig()));
-vi.mock('@openrouter/ai-sdk-provider', async (orig) => (loaded.push('@openrouter/ai-sdk-provider'), orig()));
+vi.mock('@ai-sdk/anthropic', track('@ai-sdk/anthropic'));
+vi.mock('@ai-sdk/openai', track('@ai-sdk/openai'));
+vi.mock('@ai-sdk/google', track('@ai-sdk/google'));
+vi.mock('@ai-sdk/google-vertex', track('@ai-sdk/google-vertex'));
+vi.mock('@ai-sdk/groq', track('@ai-sdk/groq'));
+vi.mock('@ai-sdk/deepseek', track('@ai-sdk/deepseek'));
+vi.mock('@ai-sdk/mistral', track('@ai-sdk/mistral'));
+vi.mock('@ai-sdk/xai', track('@ai-sdk/xai'));
+vi.mock('@ai-sdk/azure', track('@ai-sdk/azure'));
+vi.mock('@ai-sdk/amazon-bedrock', track('@ai-sdk/amazon-bedrock'));
+vi.mock('@ai-sdk/togetherai', track('@ai-sdk/togetherai'));
+vi.mock('@ai-sdk/fireworks', track('@ai-sdk/fireworks'));
+vi.mock('@ai-sdk/cerebras', track('@ai-sdk/cerebras'));
+vi.mock('@ai-sdk/openai-compatible', track('@ai-sdk/openai-compatible'));
+vi.mock('@openrouter/ai-sdk-provider', track('@openrouter/ai-sdk-provider'));
 // `ai` itself is heavy and pulls in the gateway provider: also kept off the import path.
-vi.mock('ai', async (orig) => (loaded.push('ai'), orig()));
+vi.mock('ai', track('ai'));
 
 describe('provider packages load lazily', () => {
   it('importing core loads none of them; using a model loads only its package', async () => {

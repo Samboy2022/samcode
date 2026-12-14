@@ -2,7 +2,11 @@
  * The `samcode` command line ([S11] §5). Every command from the reference is registered now;
  * the ones not built yet print which Build Plan task delivers them and exit 1.
  */
+
+import { SamCodeError } from '@samcode-code/core';
 import { Command, CommanderError, Option } from 'commander';
+import { modelsCommand } from './commands/models.js';
+import { type CliContext, defaultContext } from './core.js';
 import { versionString } from './version.js';
 
 export interface CliIO {
@@ -15,6 +19,20 @@ export interface CliIO {
 export interface ProgramHooks {
   /** Launches the interactive UI. Until Phase 4 this is the frozen prototype (`packages/legacy`). */
   launchTui: (opts: RootOptions) => Promise<void>;
+  /** Env, cwd and fetch for commands; defaults to the real process. Tests inject their own. */
+  context?: CliContext;
+}
+
+/** Thrown by a command to end with a specific exit code. */
+export class CliExit extends Error {
+  constructor(readonly code: number) {
+    super(`exit ${code}`);
+  }
+}
+
+async function exitWith(code: Promise<number>): Promise<void> {
+  const c = await code;
+  if (c !== 0) throw new CliExit(c);
 }
 
 export interface RootOptions {
@@ -59,6 +77,7 @@ const ROOT_OPTION_TASKS: [Exclude<keyof RootOptions, 'prompt'>, string, string][
 
 export function buildProgram(io: CliIO, hooks: ProgramHooks): Command {
   const program = new Command();
+  const context = (): CliContext => ({ warn: io.err, ...(hooks.context ?? defaultContext()) });
 
   program
     .name('samcode')
@@ -129,7 +148,9 @@ export function buildProgram(io: CliIO, hooks: ProgramHooks): Command {
     .argument('[provider]', 'only this provider')
     .option('--refresh', 'refresh the catalogue from the network')
     .option('--json', 'print JSON')
-    .action(stub('models', '2.5'));
+    .action((provider: string | undefined, opts: { refresh?: boolean; json?: boolean }) =>
+      exitWith(modelsCommand(provider, opts, context(), io.out)),
+    );
 
   const mcp = program.command('mcp').description('manage MCP servers');
   mcp
@@ -202,6 +223,11 @@ export async function main(argv: string[], io: CliIO, hooks: ProgramHooks): Prom
     await program.parseAsync(argv, { from: 'user' });
     return 0;
   } catch (error) {
+    if (error instanceof CliExit) return error.code;
+    if (error instanceof SamCodeError) {
+      io.err(`error: ${error.message}\n${error.hint}\n`);
+      return 1;
+    }
     if (error instanceof NotImplementedError) {
       io.err(`${error.message}\n`);
       return 1;

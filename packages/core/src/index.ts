@@ -26,6 +26,13 @@ export {
 } from './config/schema.js';
 export { type SubstituteContext, substitute } from './config/substitute.js';
 export {
+  DEFAULT_REMOTE_CATALOGUE,
+  isChatOnly,
+  ModelCatalog,
+  type ModelCatalogOptions,
+  type RefreshResult,
+} from './provider/catalog.js';
+export {
   configModelInfo,
   guessFamily,
   isPriceUnknown,

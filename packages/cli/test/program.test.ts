@@ -108,7 +108,6 @@ describe('stubs and default action', () => {
     [['run', 'hello'], 'run', '2.10'],
     [['serve'], 'serve', '7.1'],
     [['auth', 'login', 'openrouter'], 'auth login', '2.4'],
-    [['models'], 'models', '2.5'],
     [['mcp', 'add', 'fs', '--', 'npx', 'server'], 'mcp add', '6.4'],
     [['config', 'path'], 'config path', '4.1'],
     [['sessions', 'list'], 'sessions list', '5.7'],

@@ -8,6 +8,8 @@
  */
 import { EventBus } from '../bus/bus.js';
 import type { EventFilter, SamCodeEvent, Unsubscribe } from '../bus/events.js';
+import type { ModelCatalog } from '../provider/catalog.js';
+import type { ProviderRegistry } from '../provider/registry.js';
 import { SamCodeError } from '../util/errors.js';
 import type {
   AgentInfo,
@@ -55,6 +57,9 @@ export interface CoreAPI {
 
 export interface InProcessCoreClientOptions {
   bus?: EventBus;
+  registry?: ProviderRegistry;
+  /** Loaded on first use (disk only, no network). */
+  catalog?: ModelCatalog;
 }
 
 function notImplemented(method: string, task: string): never {
@@ -63,9 +68,14 @@ function notImplemented(method: string, task: string): never {
 
 export class InProcessCoreClient implements CoreAPI {
   readonly bus: EventBus;
+  readonly #registry: ProviderRegistry | undefined;
+  readonly #catalog: ModelCatalog | undefined;
+  #catalogLoad: Promise<void> | undefined;
 
   constructor(options: InProcessCoreClientOptions = {}) {
     this.bus = options.bus ?? new EventBus();
+    this.#registry = options.registry;
+    this.#catalog = options.catalog;
   }
 
   async createSession(_opts: { cwd: string; agent?: string; model?: ModelRef; title?: string }): Promise<SessionInfo> {
@@ -112,10 +122,17 @@ export class InProcessCoreClient implements CoreAPI {
     return notImplemented('exportSession', '5.7');
   }
   async listProviders(): Promise<ProviderInfo[]> {
-    return notImplemented('listProviders', '2.2');
+    if (this.#registry === undefined) return notImplemented('listProviders', '2.2');
+    return this.#registry.listProviders();
   }
-  async listModels(_provider?: string): Promise<ModelInfo[]> {
-    return notImplemented('listModels', '2.5');
+  /** Catalogue models; with a registry, only providers that are enabled. */
+  async listModels(provider?: string): Promise<ModelInfo[]> {
+    const catalog = this.#catalog;
+    if (catalog === undefined) return notImplemented('listModels', '2.5');
+    this.#catalogLoad ??= catalog.load();
+    await this.#catalogLoad;
+    const allowed = this.#registry ? new Set(this.#registry.providerIds()) : undefined;
+    return catalog.list(provider).filter((m) => allowed === undefined || allowed.has(m.provider));
   }
   async listAgents(): Promise<AgentInfo[]> {
     return notImplemented('listAgents', '6.1');

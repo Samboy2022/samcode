@@ -231,7 +231,7 @@ Update this table whenever a task changes state (R10).
 |---|---|---|---|---|---|---|
 | 0 — Baseline & migration prep | — | 5 | 5 | ✅ | 2026-12-09 | 2026-12-10 |
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
-| 2 — Providers & core loop | M1 | 10 | 2 | 🟨 | 2026-12-14 | |
+| 2 — Providers & core loop | M1 | 10 | 3 | 🟨 | 2026-12-14 | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 0 | ⬜ | | |
 | 4 — TUI, themes & settings | M3 | 12 | 0 | ⬜ | | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
@@ -485,7 +485,7 @@ Update this table whenever a task changes state (R10).
 - [x] Models declared in config become `ModelInfo` entries with their prices (`provider/custom.ts`; no `cost` → price unknown (D18)) — 2026-12-14 · claude-code
 - [x] AC1 test: config from [S09] §2.1 resolves, including env substitution and headers (mock HTTP) (real HTTP round-trip to a local server checks `Authorization` + `X-Team`) — 2026-12-14 · claude-code
 - [ ] AC2: manual smoke against LM Studio and vLLM (record in Progress log) ⛔ owner — neither is installed on the dev Mac (2026-12-14); adapter path covered by the AC1 HTTP test
-- [ ] AC3 test: configured models appear in `listModels()` with given prices (in progress — conversion tested; `listModels()` lands with the catalogue in Task 2.5)
+- [x] AC3 test: configured models appear in `listModels()` with given prices (`test/provider/catalog.test.ts`) — 2026-12-14 · claude-code
 
 **Task DoD**
 - [ ] AC tests pass · docs "Custom providers" stub · changeset
@@ -516,19 +516,19 @@ Update this table whenever a task changes state (R10).
 **Meta:** P0 · 5 pts · Depends on 2.2 · FRs FR-5.3
 📚 **Specs:** [S04] S2.4 · [S09] §3 (`ModelInfo`, merge order) · [S05] §5.1 (`cache/models.json`)
 ♻️ **Prototype:** turn `OPENROUTER_PRESETS` / `ANTHROPIC_PRESETS` in `src/config.ts` into the first entries of the bundled snapshot, with provider-prefixed refs (`openrouter/deepseek/deepseek-v4-flash`, `anthropic/claude-sonnet-5-5`).
-- [ ] `packages/models`: snapshot JSON + generator script (pulls from a `models.dev`-style source at release time)
-- [ ] `core/src/provider/catalog.ts`: merge bundled → remote cache (daily, `cache/models.json`) → provider lists (OpenRouter `/models`, Ollama `/api/tags`) → config overrides
-- [ ] Remote refresh runs **after** startup, never on the startup path ([SAG] rule 6)
-- [ ] Flag `capabilities.tools === false` as "chat only"; block from `build` agent (enforced in Task 6.1; expose flag now)
-- [ ] `samcode models [provider] [--refresh] [--json]`
-- [ ] AC1 test: merge order (later wins) with fixtures
-- [ ] AC2 test: remote refresh failure is silent and keeps cache
-- [ ] AC3 test: model without tools is flagged chat-only
-- [ ] AC4 test: `samcode models openrouter --json` prints merged list
+- [x] `packages/models`: snapshot JSON + generator script (pulls from a `models.dev`-style source at release time) (`scripts/generate.ts` from models.dev (976 models, 366 KB, featured prototype presets first, `togetherai`→`together`, `fireworks-ai`→`fireworks`)) — 2026-12-14 · claude-code
+- [x] `core/src/provider/catalog.ts`: merge bundled → remote cache (daily, `cache/models.json`) → provider lists (OpenRouter `/models`, Ollama `/api/tags`) → config overrides (config layer patches only the given fields) — 2026-12-14 · claude-code
+- [x] Remote refresh runs **after** startup, never on the startup path ([SAG] rule 6) (`load()` is disk-only; `refreshInBackground()` only when the cache is > 24 h old; snapshot JSON is a dynamic import) — 2026-12-14 · claude-code
+- [x] Flag `capabilities.tools === false` as "chat only"; block from `build` agent (enforced in Task 6.1; expose flag now) (`isChatOnly()`) — 2026-12-14 · claude-code
+- [x] `samcode models [provider] [--refresh] [--json]` — 2026-12-14 · claude-code
+- [x] AC1 test: merge order (later wins) with fixtures — 2026-12-14 · claude-code
+- [x] AC2 test: remote refresh failure is silent and keeps cache (cache file byte-identical after a failed refresh) — 2026-12-14 · claude-code
+- [x] AC3 test: model without tools is flagged chat-only — 2026-12-14 · claude-code
+- [x] AC4 test: `samcode models openrouter --json` prints merged list — 2026-12-14 · claude-code
 
 **Task DoD**
-- [ ] AC tests pass · docs "Models" stub · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · docs "Models" stub · changeset (`docs/user/models.md`; macOS only, D16) — 2026-12-14 · claude-code
+- [x] Tracker + Progress log updated — 2026-12-14 · claude-code
 
 ### Task 2.6 — Mock model and test harness
 **Meta:** P0 · 3 pts · Depends on 2.2 · (enabler for every loop test)
@@ -1591,6 +1591,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 2.1 | claude-code | `SamCodeEvent` (22 names, spec-checked) + `EventBus` (filters, ordered re-entrant delivery, listener isolation); [S05] §5 types + Zod schemas (type-equality tested); `CoreAPI` + `InProcessCoreClient` stubs; `TurnStateMachine`; 166 tests, core 100 % lines (macOS) | D17; Windows/Linux pending D16. Next: Task 2.2 |
 | 2026-12-14 | 2.2 | claude-code | `ProviderRegistry` on AI SDK 7.1.5: 16 lazy adapters (factory per provider, cached, retried after a failed load), `samcode` reserved (cloud token only), `disabledProviders`/`enabledProviders`, `AUTH_FAILED` for missing keys, `CredentialSource` seam for Task 2.4; nightly.yml stub; 201 tests (macOS) | AC1 real-key run is Task 2.6 + owner secrets |
 | 2026-12-14 | 2.3 (partial) | claude-code | JSONC user-config loader with file:line errors, `{env:}`/`{file:}` substitution, minimal schema, custom OpenAI-compatible providers + built-in overrides, config models → `ModelInfo`; AC1 proven over real HTTP; 214 tests (macOS) | AC2 needs LM Studio + vLLM (owner); AC3 completes in 2.5 |
+| 2026-12-14 | 2.5 | claude-code | `@samcode-code/models` (models.dev/OpenRouter/Ollama mappers, generator, 976-model snapshot), `ModelCatalog` (4 layers, disk-only load, silent daily refresh, shared concurrent refresh, atomic cache write), `CoreAPI.listModels/listProviders`, `samcode models`; closes 2.3 AC3; 231 tests (macOS) | 2.3 still open on AC2 (owner) |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md
