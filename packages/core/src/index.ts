@@ -1,6 +1,30 @@
 /** Package name, used in diagnostics and by the scaffold test. */
 export const PACKAGE_NAME = '@samcode-code/core';
 
+export { type CoreAPI, InProcessCoreClient, type InProcessCoreClientOptions } from './api/core-api.js';
+export * from './api/schemas.js';
+export type * from './api/types.js';
+export { EventBus, type EventBusOptions, type EventListener, matchesFilter } from './bus/bus.js';
+export {
+  type ErrorData,
+  type EventFilter,
+  isSamCodeEventType,
+  SAMCODE_EVENT_TYPES,
+  type SamCodeEvent,
+  type SamCodeEventDataMap,
+  type SamCodeEventOf,
+  type SamCodeEventType,
+  type Unsubscribe,
+} from './bus/events.js';
+export {
+  ACTIVE_TURN_STATES,
+  canTransition,
+  END_TURN_STATES,
+  isActiveTurnState,
+  TURN_TRANSITIONS,
+  type TurnStateListener,
+  TurnStateMachine,
+} from './session/turn-state.js';
 export { ERROR_CODES, type ErrorCode, type ErrorCodeInfo, isSamCodeError, SamCodeError } from './util/errors.js';
 export {
   createLogger,

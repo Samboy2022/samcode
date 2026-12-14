@@ -29,6 +29,9 @@
     "packages/core": {
       "name": "@samcode-code/core",
       "version": "0.0.0",
+      "dependencies": {
+        "zod": "^4.1.8",
+      },
     },
     "packages/legacy": {
       "name": "@samcode-code/legacy",

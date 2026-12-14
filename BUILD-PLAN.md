@@ -231,7 +231,7 @@ Update this table whenever a task changes state (R10).
 |---|---|---|---|---|---|---|
 | 0 — Baseline & migration prep | — | 5 | 5 | ✅ | 2026-12-09 | 2026-12-10 |
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
-| 2 — Providers & core loop | M1 | 10 | 0 | 🟨 | 2026-12-14 | |
+| 2 — Providers & core loop | M1 | 10 | 1 | 🟨 | 2026-12-14 | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 0 | ⬜ | | |
 | 4 — TUI, themes & settings | M3 | 12 | 0 | ⬜ | | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
@@ -447,17 +447,17 @@ Update this table whenever a task changes state (R10).
 ### Task 2.1 — EventBus, CoreAPI skeleton and core types
 **Meta:** P0 · 3 pts · Depends on Phase 1 · (enabler for S3.2, S6.1)
 📚 **Specs:** [S05] §4 (CoreAPI, classes), §5 (data model), §6 (events), §7 (state machines) · [S02] §4 (status models)
-- [ ] `core/src/bus/events.ts`: `SamCodeEvent` union with every event name from [S05] §6, shape `{ type, sessionId?, at, data }`
-- [ ] `core/src/bus/bus.ts`: typed `EventBus` (subscribe with filter, unsubscribe, emit)
-- [ ] `core/src/api/types.ts`: `ModelRef`, `SessionInfo`, `Message`, `Part`, `Usage`, `ToolCallState` exactly as [S05] §5
-- [ ] `core/src/api/schemas.ts`: Zod schemas for the same (reused by server in Phase 7)
-- [ ] `core/src/api/core-api.ts`: `CoreAPI` interface exactly as [S05] §4; `InProcessCoreClient` class with methods throwing `NOT_IMPLEMENTED` until filled in
-- [ ] Turn state machine helper (`idle → streaming → tool_pending_permission → tool_running → … → done|interrupted|error|budget_exceeded`) with a transition test table
-- [ ] Unit tests: event ordering helper, state machine illegal transitions throw
+- [x] `core/src/bus/events.ts`: `SamCodeEvent` union with every event name from [S05] §6, shape `{ type, sessionId?, at, data }` (names test-checked against the spec text) — 2026-12-14 · claude-code
+- [x] `core/src/bus/bus.ts`: typed `EventBus` (subscribe with filter, unsubscribe, emit) — 2026-12-14 · claude-code
+- [x] `core/src/api/types.ts`: `ModelRef`, `SessionInfo`, `Message`, `Part`, `Usage`, `ToolCallState` exactly as [S05] §5 — 2026-12-14 · claude-code
+- [x] `core/src/api/schemas.ts`: Zod schemas for the same (reused by server in Phase 7) — 2026-12-14 · claude-code
+- [x] `core/src/api/core-api.ts`: `CoreAPI` interface exactly as [S05] §4; `InProcessCoreClient` class with methods throwing `NOT_IMPLEMENTED` until filled in (method list test-checked against [S05] §4; each stub names its task) — 2026-12-14 · claude-code
+- [x] Turn state machine helper (`idle → streaming → tool_pending_permission → tool_running → … → done|interrupted|error|budget_exceeded`) with a transition test table (`core/src/session/turn-state.ts`, 64-case table) — 2026-12-14 · claude-code
+- [x] Unit tests: event ordering helper, state machine illegal transitions throw (bus queues re-entrant emits so all subscribers see one global order) — 2026-12-14 · claude-code
 
 **Task DoD**
-- [ ] Tests pass · names match [S05] exactly (reviewer checks) · changeset
-- [ ] Tracker + Progress log updated
+- [x] Tests pass · names match [S05] exactly (reviewer checks) · changeset (macOS only; Windows/Linux pending D16) — 2026-12-14 · claude-code
+- [x] Tracker + Progress log updated — 2026-12-14 · claude-code
 
 ### Task 2.2 — S2.1 ProviderRegistry on AI SDK
 **Meta:** P0 · 5 pts · Depends on 1.2, 2.1 · FRs FR-5.1, FR-15.1
@@ -1564,6 +1564,7 @@ Add a row whenever a spec is unclear, two specs conflict, or you deviate from th
 | D14 | 2026-12-10 | Branch protection + private vulnerability reporting on a **private** repo on GitHub Free | Repo made public 2026-12-14 (owner); branch protection to be enabled once CI can run (D15). Was not available (403 "Upgrade to GitHub Pro or make this repository public"). Options: GitHub Pro, or enable when the repo goes public (Phase 8). Until then `main` is protected by convention only. | owner (pending) | Task 1.5, 1.6 |
 | D15 | 2026-12-10 | GitHub Actions: every run ends in `startup_failure` before any job starts, even a one-step `echo hello` probe | Account-level problem (most likely Actions billing for private repos: payment method / spending limit / minutes, or a locked account), not the workflow (actionlint clean). **Owner to check github.com/settings/billing**, or make the repo public. Tasks 1.4 (AC2/AC3), 1.5 and the Phase 1 exit gate wait on this. **Re-checked 2026-12-14:** still failing (runs on aa2f6aa, 2026-12-12). `GET /actions/workflows` returns `total_count: 0` and every run is bound to a placeholder workflow `path: "BuildFailed"`, `state: deleted`, so GitHub never parses `ci.yml`. Repo Actions permissions are fine (`enabled: true`, `allowed_actions: all`). Billing can't be read with the current token (needs `gh auth refresh -s user`). **Cause confirmed 2026-12-14:** repo made public; `ci.yml` now registers, but every job is annotated "The job was not started because your account is locked due to a billing issue." Owner must clear the lock at github.com/settings/billing (public repos then run free). | owner (pending) | Phase 1 |
 | D16 | 2026-12-14 | Phase 1 can't close: CI can't run while the GitHub account is billing-locked (D15) | **Owner decision: Mac first.** Phase 1 is closed except its CI-dependent items (1.4 AC2/AC3, all of 1.5, branch protection, DCO, PR #2 merge), which stay open. Phase 2 starts now (R6 waiver). Until CI runs, every task is verified on macOS only (`bun run typecheck && bun run lint && bun run test`) and its Windows/Linux checks are marked "pending D16". Code must still be written Windows-safe (golden rule 8). The owner tests Windows and Linux after the implementations. Close before public beta (Phase 5) at the latest. | owner (samboy) | Phase 1 → 2 |
+| D17 | 2026-12-14 | [S05] §4 uses types the specs never define (`SessionDetail`, `UserInput`, `TurnHandle`, `PermissionAnswer`, `CostTotals`, `FinishReason`, `EventFilter`, `ProviderInfo`, `AgentInfo`, `CommandInfo`, `ResolvedConfig`, `ConfigScope`, `McpServerStatus`), and event `data` shapes are not specified | Follow [S14] §2–§3 wherever it shows a wire shape (`PermissionAnswer = { answer: once\|session\|project\|deny, pattern?, feedback? }`, `UserInput = { parts, agent?, model? }`, `TurnHandle = { sessionId, turnId }`, `permission.asked.data.requestId`, `message.part.delta.data.text`). Everything else is minimal and grows with its owning task; `FinishReason` mirrors the AI SDK; `ConfigScope = user\|project\|local` ([S10] §1 layers 6/5/4); `ResolvedConfig` is a placeholder until Task 4.1. New error codes `NOT_IMPLEMENTED`, `INTERNAL`. Open for Task 2.8/3.11: [S05] §7.1 has no edge for ending a turn from `tool_running` (repetition stop, `maxSteps` reached); add one then. | claude-code | Task 2.1 |
 
 ## Progress log
 
@@ -1586,6 +1587,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-10 | 1.6 | claude-code | CONTRIBUTING, PR template, CODE_OF_CONDUCT (Contributor Covenant 2.1 official text), SECURITY, CODEOWNERS, issue templates | Owner: install DCO app; contact emails need a domain (D8); merge PR #2 |
 | 2026-12-14 | 1.4/1.5 | claude-code | Synced aa2f6aa (removed committed `*.bun-build` files). Re-checked D15: GitHub Actions still won't start (0 registered workflows, runs tied to a `BuildFailed` placeholder). No Docker or Rosetta on this machine, so other-OS binaries can't be checked locally. | Owner: fix Actions billing or make the repo public (D15). The 4×58 MB binaries are still in git history; purge them before going public. |
 | 2026-12-14 | Phase 1→2 | claude-code | D16 recorded (owner): Mac-first; Phase 1 closed except CI items; Phase 2 started | Windows/Linux checks pending D16 |
+| 2026-12-14 | 2.1 | claude-code | `SamCodeEvent` (22 names, spec-checked) + `EventBus` (filters, ordered re-entrant delivery, listener isolation); [S05] §5 types + Zod schemas (type-equality tested); `CoreAPI` + `InProcessCoreClient` stubs; `TurnStateMachine`; 166 tests, core 100 % lines (macOS) | D17; Windows/Linux pending D16. Next: Task 2.2 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

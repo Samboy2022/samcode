@@ -40,6 +40,14 @@ export const ERROR_CODES = {
     summary: 'A token, cost or step budget for the session or turn was reached.',
     hint: 'Raise the limit in settings (`limits.*`) or start a new session.',
   },
+  NOT_IMPLEMENTED: {
+    summary: 'This feature is not built yet in this version of SamCode.',
+    hint: 'Check the release notes for when it arrives, or use another command for now.',
+  },
+  INTERNAL: {
+    summary: 'SamCode reached a state that should be impossible (a bug).',
+    hint: 'Please report it at https://github.com/Samboy2022/samcode/issues with the steps that led to it.',
+  },
 } as const satisfies Record<string, ErrorCodeInfo>;
 
 export type ErrorCode = keyof typeof ERROR_CODES;
