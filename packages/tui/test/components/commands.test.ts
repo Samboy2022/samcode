@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { type CommandContext, runSlashCommand } from '../../src/commands/builtin.js';
+import { type CommandContext, runSlashCommand, suggestCommands } from '../../src/commands/builtin.js';
 
 function ctx() {
   const notes: [string, string | undefined][] = [];
@@ -37,5 +37,21 @@ describe('slash commands', () => {
     };
     await runSlashCommand('/new', c);
     expect(notes.at(-1)).toEqual(['disk full', 'error']);
+  });
+});
+
+describe('/ menu suggestions', () => {
+  const names = (text: string) => suggestCommands(text)?.map((c) => c.name);
+  it('lists every command for a bare slash and filters by prefix, aliases after names', () => {
+    expect(names('/')).toEqual(['model', 'new', 'help', 'quit']);
+    expect(names('/m')).toEqual(['model']);
+    expect(names('/c')).toEqual(['new']);
+    expect(names('/e')).toEqual(['quit']);
+    expect(names('/zzz')).toEqual([]);
+  });
+  it('closes once there are arguments or the text is not a command', () => {
+    expect(names('/model openai/gpt-5.2')).toBeUndefined();
+    expect(names('hello /m')).toBeUndefined();
+    expect(names('')).toBeUndefined();
   });
 });

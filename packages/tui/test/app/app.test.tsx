@@ -135,6 +135,47 @@ describe('App', () => {
     expect(client.called('prompt')[0]?.[1]).toEqual({ parts: [{ type: 'text', text: 'line one\nline two\n' }] });
   });
 
+  it('shows the command menu on / and runs the highlighted command with ⏎', async () => {
+    const client = new FakeClient();
+    const { stdout, stdin } = mount(client);
+    await tick();
+    stdin.write('/');
+    await tick(30);
+    const menu = plain(stdout.output);
+    for (const line of [
+      '/model [provider/model]',
+      'Start a new conversation (/clear)',
+      '/help',
+      'Leave SamCode',
+      'tab complete',
+    ])
+      expect(menu).toContain(line);
+    stdin.write('he');
+    await tick(30);
+    stdin.write('\r');
+    await tick(50);
+    expect(plain(stdout.output)).toContain('Commands:');
+  });
+
+  it('moves with ↓, completes with Tab and closes with Esc without interrupting', async () => {
+    const client = new FakeClient();
+    const { stdout, stdin } = mount(client);
+    await tick();
+    stdin.write('/');
+    await tick(80);
+    stdin.write('\u001b[B'); // ↓ → /new
+    await tick(80);
+    expect(plain(stdout.output)).toContain('› /new');
+    stdin.write('\t');
+    await tick(80);
+    expect(plain(stdout.output)).toContain('│ › /new');
+    stdin.write('\u001b');
+    await tick(60);
+    const after = plain(stdout.output.slice(stdout.output.lastIndexOf('╭')));
+    expect(after).not.toContain('tab complete');
+    expect(client.called('interrupt')).toEqual([]);
+  });
+
   it('shows open todos in the live region', async () => {
     const client = new FakeClient();
     const { stdout } = mount(client, { firstPrompt: 'plan' });

@@ -7,7 +7,7 @@ import type { CoreAPI, ModelRef, PermissionAnswer } from '@samcode-code/core';
 import { Box, Static, useApp, useInput, useWindowSize } from 'ink';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { subscribeBatched } from './client/in-process.js';
-import { type CommandContext, runSlashCommand } from './commands/builtin.js';
+import { BUILTIN_COMMANDS, type CommandContext, runSlashCommand } from './commands/builtin.js';
 import { InputBox } from './components/InputBox.js';
 import { DoneItemView, LiveRegion } from './components/Messages.js';
 import { StatusBar } from './components/StatusBar.js';
@@ -48,6 +48,7 @@ export function App(props: AppProps) {
   const [state, dispatch] = useReducer(reducer, props.model, (model) => initialState(model ? { model } : {}));
   const [frame, setFrame] = useState(0);
   const [quitArmed, setQuitArmed] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const sessionRef = useRef<string | undefined>(undefined);
   const modelRef = useRef<ModelRef | undefined>(props.model);
   modelRef.current = state.model;
@@ -141,7 +142,8 @@ export function App(props: AppProps) {
       setTimeout(() => setQuitArmed(false), 2000);
       return;
     }
-    if (key.escape && state.busy && !dialog && sessionRef.current) void client.interrupt(sessionRef.current);
+    if (key.escape && state.busy && !dialog && !menuOpen && sessionRef.current)
+      void client.interrupt(sessionRef.current);
   });
 
   const answerPermission = (requestId: string, answer: PermissionAnswer): void => {
@@ -203,7 +205,14 @@ export function App(props: AppProps) {
               }}
             />
           ) : (
-            <InputBox isActive={!dialog} busy={state.busy} width={width} onSubmit={(text) => void submit(text)} />
+            <InputBox
+              isActive={!dialog}
+              busy={state.busy}
+              width={width}
+              commands={BUILTIN_COMMANDS}
+              onMenuChange={setMenuOpen}
+              onSubmit={(text) => void submit(text)}
+            />
           )}
         </Box>
         <StatusBar

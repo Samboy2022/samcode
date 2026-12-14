@@ -19,6 +19,12 @@ export const en = {
   'model.empty': 'No models match "{filter}".',
   'model.loading': 'Loading models…',
   'model.free': 'free',
+  'command.model.desc': 'Pick a model, or switch with /model provider/model-id',
+  'command.new.desc': 'Start a new conversation',
+  'command.help.desc': 'Show commands and keys',
+  'command.quit.desc': 'Leave SamCode',
+  'command.menu.keys': '↑↓ select · tab complete · ⏎ run · esc close',
+  'command.menu.none': 'No command starts with /{query}',
   'command.unknown': 'Unknown command /{name}. Try /help',
   'command.help':
     'Commands:\n  /model           pick a model\n  /model <ref>     switch to provider/model-id\n  /new, /clear     start a new conversation\n  /help            this list\n  /quit, /exit     leave SamCode\nKeys: esc stops a running turn · ctrl+c twice quits',

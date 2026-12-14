@@ -3,7 +3,7 @@
  * `if/else`. Task 4.9 turns this into the full registry with the palette and the rest of [S11] §4.
  */
 import type { ModelRef } from '@samcode-code/core';
-import { t } from '../i18n/en.js';
+import { type MessageKey, t } from '../i18n/en.js';
 
 export interface CommandContext {
   /** Show a line in the conversation. */
@@ -17,6 +17,10 @@ export interface CommandContext {
 export interface SlashCommand {
   name: string;
   aliases?: string[];
+  /** One line for the `/` menu. */
+  description: MessageKey;
+  /** Argument hint shown in the menu, e.g. `[provider/model]`. */
+  args?: string;
   run: (args: string, ctx: CommandContext) => Promise<void> | void;
 }
 
@@ -26,6 +30,8 @@ export const MODEL_REF = /^[^/\s]+\/\S+$/;
 export const BUILTIN_COMMANDS: readonly SlashCommand[] = [
   {
     name: 'model',
+    description: 'command.model.desc',
+    args: '[provider/model]',
     run: async (args, ctx) => {
       if (!args) return ctx.openModelPicker();
       if (!MODEL_REF.test(args)) {
@@ -37,10 +43,27 @@ export const BUILTIN_COMMANDS: readonly SlashCommand[] = [
       await ctx.setModel(args as ModelRef);
     },
   },
-  { name: 'new', aliases: ['clear'], run: (_a, ctx) => ctx.newSession() },
-  { name: 'help', run: (_a, ctx) => ctx.note(t('command.help')) },
-  { name: 'quit', aliases: ['exit'], run: (_a, ctx) => ctx.exit() },
+  { name: 'new', aliases: ['clear'], description: 'command.new.desc', run: (_a, ctx) => ctx.newSession() },
+  { name: 'help', description: 'command.help.desc', run: (_a, ctx) => ctx.note(t('command.help')) },
+  { name: 'quit', aliases: ['exit'], description: 'command.quit.desc', run: (_a, ctx) => ctx.exit() },
 ];
+
+/**
+ * Commands for the `/` menu ([S11] §4 "`/` command palette"): shown while the input is a single
+ * `/word` with no space yet. Name matches first, then alias matches; an empty query lists them all.
+ * Returns undefined when the menu should be closed.
+ */
+export function suggestCommands(
+  text: string,
+  commands: readonly SlashCommand[] = BUILTIN_COMMANDS,
+): SlashCommand[] | undefined {
+  const m = /^\/(\S*)$/.exec(text);
+  if (!m) return undefined;
+  const q = (m[1] ?? '').toLowerCase();
+  const byName = commands.filter((c) => c.name.startsWith(q));
+  const byAlias = commands.filter((c) => !byName.includes(c) && c.aliases?.some((a) => a.startsWith(q)));
+  return [...byName, ...byAlias];
+}
 
 /** Run `/name args`. Unknown names get the prototype's hint ([S11] §4, prototype check #13). */
 export async function runSlashCommand(line: string, ctx: CommandContext, commands = BUILTIN_COMMANDS): Promise<void> {
