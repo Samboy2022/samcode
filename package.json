@@ -23,6 +23,7 @@
     "lint:deps": "depcruise packages --config .dependency-cruiser.cjs",
     "format": "biome format --write .",
     "check:size": "bun scripts/check-size.ts",
+    "check:contrast": "bun scripts/check-contrast.ts",
     "gen:schema": "bun scripts/gen-schema.ts",
     "evals": "bun evals/run.ts",
     "changeset": "changeset",

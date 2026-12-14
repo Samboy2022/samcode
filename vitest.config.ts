@@ -20,7 +20,8 @@ export default defineConfig({
         root: `packages/${name}`,
         include: ['test/**/*.test.{ts,tsx}'],
         environment: 'node',
-        env,
+        // Theme snapshots must keep colour codes ([S04] S7.1 AC1).
+        env: name === 'tui' ? { ...env, FORCE_COLOR: '3' } : env,
       },
     })),
     coverage: {

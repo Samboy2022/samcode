@@ -233,7 +233,7 @@ Update this table whenever a task changes state (R10).
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
 | 2 — Providers & core loop | M1 | 10 | 6 | 🟨 | 2026-12-14 | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 12 | 🟨 (macOS done; 3-OS runs + CODEOWNERS approvals open, D16) | 2026-12-14 | |
-| 4 — TUI, themes & settings | M3 | 12 | 1 | 🟨 | 2026-12-14 | |
+| 4 — TUI, themes & settings | M3 | 12 | 2 | 🟨 | 2026-12-14 | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
 | 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
 | 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
@@ -885,18 +885,18 @@ Update this table whenever a task changes state (R10).
 **Meta:** P0 · 5 pts · Depends on 1.1 · FRs FR-8.1, FR-8.3, NFR-7
 📚 **Specs:** [S04] S7.1 · [S03] §1 (brand), §2 (tokens + default values), §3 (themes), §3.2 (colour depth), §5 (glyphs), §9 (a11y)
 ♻️ **Prototype:** replace hard-coded colours (`cyan`, `magenta`, `#0e3b1a`, `#4a1219`) with tokens.
-- [ ] `tui/src/theme/engine.ts`: token types for every token in [S03] §2; `useTheme()` hook
-- [ ] Themes as JSON in `tui/src/theme/themes/`: `samcode-dark`, `samcode-light`, `high-contrast-dark`, `high-contrast-light`, `tokyo-night`, `catppuccin-mocha`, `catppuccin-latte`, `dracula`, `gruvbox-dark`, `nord`, `one-dark`, `solarized-light`, `ansi`
-- [ ] `system` theme: OSC 11 query → `COLORFGBG` → dark
-- [ ] `theme/detect.ts`: truecolor → 256 (precomputed nearest index) → 16 (`ansi`) → monochrome (`NO_COLOR`, `--no-color`)
-- [ ] Glyph set with ASCII fallback (`ui.asciiOnly`) and spinner frames, reduced motion
-- [ ] `THEMES-CREDITS.md` with licences of palettes
-- [ ] WCAG AA contrast check script for painted pairs
-- [ ] AC1 snapshot tests per theme (80×24 and 140×40); AC2 detection tests; AC3 degradation tests
+- [x] `tui/src/theme/engine.ts`: token types for every token in [S03] §2; `useTheme()` hook — 2026-12-14 · claude-code
+- [x] Themes as JSON in `tui/src/theme/themes/`: `samcode-dark`, `samcode-light`, `high-contrast-dark`, `high-contrast-light`, `tokyo-night`, `catppuccin-mocha`, `catppuccin-latte`, `dracula`, `gruvbox-dark`, `nord`, `one-dark`, `solarized-light`, `ansi` — 2026-12-14 · claude-code
+- [x] `system` theme: OSC 11 query → `COLORFGBG` → dark — 2026-12-14 · claude-code (reply parsing + fallbacks unit-tested; live terminal query checked with the TUI in 4.2)
+- [x] `theme/detect.ts`: truecolor → 256 (precomputed nearest index) → 16 (`ansi`) → monochrome (`NO_COLOR`, `--no-color`) — 2026-12-14 · claude-code
+- [x] Glyph set with ASCII fallback (`ui.asciiOnly`) and spinner frames, reduced motion — 2026-12-14 · claude-code
+- [x] `THEMES-CREDITS.md` with licences of palettes — 2026-12-14 · claude-code
+- [x] WCAG AA contrast check script for painted pairs — 2026-12-14 · claude-code
+- [x] AC1 snapshot tests per theme (80×24 and 140×40); AC2 detection tests; AC3 degradation tests — 2026-12-14 · claude-code
 
 **Task DoD**
-- [ ] AC tests pass · docs "Themes" gallery stub · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · docs "Themes" gallery stub · changeset — 2026-12-14 · claude-code
+- [x] Tracker + Progress log updated — 2026-12-14 · claude-code
 
 ### Task 4.4 — S6.2 Markdown and code rendering
 **Meta:** P0 · 5 pts · Depends on 4.2, 4.3 · FRs FR-7.2
@@ -1582,6 +1582,7 @@ Add a row whenever a spec is unclear, two specs conflict, or you deviate from th
 | D32 | 2026-12-14 | Repetition detector and budgets (Task 3.11) | (a) "Fails" counts `failed` and `denied` results (a model retrying a denied command is also stuck); invalid input counts ([S07] §1.2). Calls are keyed by tool + input with object keys sorted. (b) The 80 % heuristic: step ≥ ceil(0.8 × maxSteps), no completed edit-tool or bash call in the turn, and the last 3 steps brought no call not seen before in the turn. (c) Stuck → a system note with the exact [S07] §1.3 text, turn ends `done` with `limit: 'repetition'` (the user replies to continue); `run` maps it to exit 2 in Task 3.12. (d) Budgets are checked before every model call (so a new turn over the daily limit makes no call), using the session's totals and the day's usage file (all sessions). A warning is a system note given once per session / per day; at 100 % the turn ends `budget_exceeded` (`limit: 'budget'`, `run` exit 3, `exitReason: 'budget'`). Raising the limit inline is TUI work (Phase 4). `--max-cost` keeps its own per-run check. | claude-code | Task 3.11 |
 | D33 | 2026-12-14 | Complete `samcode run` (Task 3.12) | (a) `--allow`/`--deny` take `tool` or `tool(pattern)` (pattern may contain parentheses; empty = `*`), are repeatable, and form the `flags` layer ([S10] §1 layer 2, above project and user, below managed); `--deny` wins on the same pattern; hard denies still apply. Unknown tool keys are `CONFIG_INVALID`. Nothing is saved. (b) Exit 2 ([S14] §1): `needs_input` when the turn stopped as stuck (repetition) or `ask_user` returned the no-user text; otherwise `permission_denied` when any call in the turn was denied, for any reason (CI cannot tell whether the model worked around it). Error, interrupt and limits (3) take precedence. (c) `exitReason` values: done, error, permission_denied, needs_input, max_steps, max_cost, budget, interrupted. (d) A text-mode run prints a one-line hint for exit 2 on stderr. | claude-code | Task 3.12 |
 | D34 | 2026-12-14 | ConfigService (Task 4.1) | (a) `protectedBranches` is the top-level key of [S10] §2. Inside `permission` it is refused (Task 3.5 had put it there); engine layers get it through `layerRules()`. The 3.8 loader also reads the top-level key. (b) Untrusted folders: project layers (`project` and `projectLocal`) keep an allow-list of keys (model, smallModel, fallbackModels, reasoning, disabledProviders, agent, maxSteps, instructions, compaction, edit, ignore, theme, ui, keybinds, language, currency); everything else ([S16] §3 plus provider, budget, telemetry, sessions, sandbox, autoupdate/channel, cloud) is dropped with a warning. Project `permission` still reaches the engine as stricter-only layers. A new key stays out until someone decides it is safe. (c) Invalid files: headless commands are `strict` (first error, exit 1); otherwise the file keeps its last valid content (empty at startup), is listed in `errors` and published as an `error` event. Schema errors now carry the line (`file:line: key: message`). (d) `SAMCODE_CONFIG` and `--config` files sit in layer 3 below the `SAMCODE_*` variables; their `permission` becomes a `flags`-named engine layer. Root `--config` stays a placeholder until the TUI (Task 4.2). (e) Managed keys are locked: `set` refuses them with a new code `CONFIG_LOCKED`. (f) D7 migration: the prototype choice is kept (OpenRouter when `OPENROUTER_API_KEY` is set, else Anthropic); an existing `model` wins; a broken new config postpones it. It runs only into the real user config: with `SAMCODE_CONFIG_DIR`/`SAMCODE_DATA_DIR` set, it runs only if a home is passed (tests, `bun run dev`). Unit tests now run with temp config/data folders (`vitest.config.ts`) after a test reached the real home (restored). (g) `config get` masks `apiKey` and every `headers`/`env` value; `config get` without `--scope` shows the merged value, `set`/`edit` default to user. | claude-code | Task 4.1 |
+| D35 | 2026-12-14 | Theme engine (Task 4.3) | (a) [S03] §2.1 gives values for part of the tokens only; the rest (diffContext, diffLineNo, md.*, syntax.*, tool.*) were chosen from the same palette. Every built-in file defines all 46 tokens itself. (b) Popular palettes are mapped onto SamCode tokens. A few values were changed so that the painted pairs meet AA (THEMES-CREDITS.md): diff deletion colours in gruvbox, nord and one-dark, plus solarized-light and catppuccin-latte text and diff colours. (c) The AA pairs checked are the ones the UI paints: text and textMuted on bg and bgPanel, text on bgSelected, primary on bg, diff fg on diff bg, md.code on md.codeBg. `primary` on `bgPanel` is not one of them: the spec's samcode-light primary is 4.36:1 there, and dialogs mark the selection with text on bgSelected. (d) Colour values are `#RRGGBB`, the 16 ANSI names, or `default` (the terminal's own colour, painted as nothing). 16-colour terminals always use the `ansi` theme, and 256 colours use the nearest cube or grey index (16–231 and 232–255; terminals redefine the system colours). `FORCE_COLOR` 0/1/2/3 maps to none/16/256/truecolor; output that is not a terminal gets no colour. (e) A theme without `extends` inherits missing tokens from samcode-dark. An unknown or broken theme falls back to samcode-dark and returns the error. (f) The tui test project runs with FORCE_COLOR=3, so the theme snapshots keep their colour codes. | claude-code | Task 4.3 |
 
 ## Progress log
 
@@ -1628,6 +1629,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 3.11 | claude-code | `RepetitionDetector` (3 failures / 4 identical / 80 % heuristic, [S07] §1.3 message), `BudgetGuard` (session + daily, warn 80 %, `budget_exceeded`), runner + `run` wired (exit 3). 893 tests + 3 E2E (macOS) | inline budget raise → Phase 4 |
 | 2026-12-14 | 3.12 + gate | claude-code | `--allow`/`--deny` flags layer, exit 2 (`permission_denied`/`needs_input`), headless docs page; permission gate test (fake tool, fail closed); core coverage 96.1 %. 903 tests + 3 E2E (macOS). Phase 3: 12/12 tasks implemented | Gate items open: 3-OS suite + hard-deny on 3 OSes (D16), CODEOWNERS approvals (3.4, 3.5, 3.8), evals (3.10) |
 | 2026-12-14 | 4.1 | claude-code | `ConfigService` (7 layers, merge rules, untrusted allow-list, last-valid + `config.changed`, watch, scoped JSONC writes, managed lock), full [S10] §2 schema, `gen:schema` → `schema/config.json` + docs/user/configuration.md (sync test), D7 migration, `samcode config get|set|edit|path`, `run` on `ruleLayers()`. 933 tests + 3 E2E (macOS) | D34 |
+| 2026-12-14 | 4.3 | claude-code | Theme engine: 46 tokens, 13 built-in themes (all AA on painted pairs, `bun run check:contrast`), extends/defs, depth adaptation (truecolor/256/16/none), OSC 11 + COLORFGBG detection, glyphs + spinner (ASCII, reduced motion), `useTheme()`, ThemePreview; 26 snapshots (80×24, 140×40), THEMES-CREDITS.md, docs/user/themes.md. 998 tests (macOS) | D35 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

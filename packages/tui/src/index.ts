@@ -1,2 +1,10 @@
 /** Package name, used in diagnostics and by the scaffold test. Real exports arrive with their Build Plan tasks. */
 export const PACKAGE_NAME = '@samcode-code/tui';
+export * from './theme/color.js';
+export * from './theme/context.js';
+export * from './theme/contrast.js';
+export * from './theme/detect.js';
+export * from './theme/engine.js';
+export * from './theme/glyphs.js';
+export { ThemePreview } from './theme/preview.js';
+export * from './theme/tokens.js';
