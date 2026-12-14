@@ -232,7 +232,7 @@ Update this table whenever a task changes state (R10).
 | 0 — Baseline & migration prep | — | 5 | 5 | ✅ | 2026-12-09 | 2026-12-10 |
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
 | 2 — Providers & core loop | M1 | 10 | 6 | 🟨 | 2026-12-14 | |
-| 3 — Tools, permissions & checkpoints | M2 | 12 | 0 | 🟨 | 2026-12-14 | |
+| 3 — Tools, permissions & checkpoints | M2 | 12 | 1 | 🟨 | 2026-12-14 | |
 | 4 — TUI, themes & settings | M3 | 12 | 0 | ⬜ | | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
 | 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
@@ -659,18 +659,18 @@ Update this table whenever a task changes state (R10).
 **Meta:** P0 · 5 pts · Depends on 3.1 · FRs FR-3.1, FR-3.8
 📚 **Specs:** [S04] S4.1 · [S08] §2 (rows `read`, `list`, `glob`, `grep`) · [S10] §2 (`ignore`)
 ♻️ **Prototype:** `read_file` (raw `readFile`) becomes `read` with numbered lines and limits.
-- [ ] `tool/read/`: `cat -n` numbering, `offset`/`limit` (default 2,000), long lines cut at 2,000 chars, binary refused with type info
-- [ ] Images → image part (vision models); PDFs → text (≤ 50 pages/call); `.ipynb` → cells
-- [ ] Record `readSnapshot(path, mtime, hash)` on the session
-- [ ] `tool/list/`: tree, max 500 entries, `.gitignore` + `ignore` aware
-- [ ] `tool/glob/`: sorted by mtime desc, max 200
-- [ ] `util/ripgrep.ts`: locate `rg`, download to `cache/ripgrep/` on first use, JS fallback
-- [ ] `tool/grep/`: modes `files|content|count`, `-i`, `-n`, `context`, `glob`, `type`; max 200 matches / 30k chars
-- [ ] AC tests 1–4 from [S04] S4.1 (numbering/binary/images; ripgrep modes; ignore files; snapshot recorded)
+- [x] `tool/read/`: `cat -n` numbering, `offset`/`limit` (default 2,000), long lines cut at 2,000 chars, binary refused with type info — 2026-12-14 · claude-code
+- [x] Images → image part (vision models); PDFs → text (≤ 50 pages/call); `.ipynb` → cells — 2026-12-14 · claude-code
+- [x] Record `readSnapshot(path, mtime, hash)` on the session — 2026-12-14 · claude-code
+- [x] `tool/list/`: tree, max 500 entries, `.gitignore` + `ignore` aware — 2026-12-14 · claude-code
+- [x] `tool/glob/`: sorted by mtime desc, max 200 — 2026-12-14 · claude-code
+- [x] `util/ripgrep.ts`: locate `rg`, download to `cache/ripgrep/` on first use, JS fallback — 2026-12-14 · claude-code
+- [x] `tool/grep/`: modes `files|content|count`, `-i`, `-n`, `context`, `glob`, `type`; max 200 matches / 30k chars — 2026-12-14 · claude-code
+- [x] AC tests 1–4 from [S04] S4.1 (numbering/binary/images; ripgrep modes; ignore files; snapshot recorded) — 2026-12-14 · claude-code
 
 **Task DoD**
-- [ ] AC tests pass · tool descriptions reviewed · changeset · eval pending
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · tool descriptions reviewed · changeset · eval pending — 2026-12-14 · claude-code
+- [x] Tracker + Progress log updated — 2026-12-14 · claude-code
 
 ### Task 3.3 — S4.2 Edit, multi_edit, write with stale-read protection
 **Meta:** P0 · 8 pts · Depends on 3.2 · FRs FR-3.2, FR-3.8
@@ -1570,6 +1570,7 @@ Add a row whenever a spec is unclear, two specs conflict, or you deviate from th
 | D20 | 2026-12-14 | Loop details the specs leave open (Task 2.8) | (a) D17's open item: [S05] §7.1 gains `tool_running → done` (turn stops after tools: `maxSteps`, repetition detector). (b) `Retrying (n/4)…` status has no event in [S05] §6, so it is an `error` event with code `PROVIDER_RETRY` (non-fatal). New catalogue codes `PROVIDER_ERROR` (retries and fallbacks exhausted) and `CONTEXT_TOO_LONG`. (c) Fallback switches, the `maxSteps` stop and the unsupported-reasoning notice are `system_note` messages (persisted, never sent to the model). (d) The assistant message is created on its first content, so it records the model that answered. (e) Reasoning budgets: low 4,000 / medium 16,000 / high 32,000 tokens; unsupported = provider without a mapping or `capabilities.reasoning: false`; notice once per session and model. (f) Retry jitter is up to +25 %; `retry-after` is capped at 60 s. | claude-code | Task 2.8 |
 | D21 | 2026-12-14 | Interrupt and cost details (Task 2.9) | (a) `prompt()` on a session with a running turn is refused with new code `TURN_IN_PROGRESS` until queued messages (FR-2.9) arrive. (b) On interrupt, streamed text and reasoning are kept, tool calls that never ran are `cancelled`, and the message's `finish` is `interrupted` with zero usage (the provider sends none). (c) `bash` runs in its own process group and an interrupt or timeout sends SIGKILL to the group (`taskkill /T /F` on Windows, untested until D16). (d) Cost: AI SDK `inputTokens` includes cache reads/writes, so fresh = input − cacheRead − cacheWrite; cache prices fall back to the input price; reasoning is inside output. Unknown price (D18c) → `costUsd: null` in the usage file, 0 in session totals, and the model listed as `unpriced`. (e) A non-USD currency without a `rate` is shown in USD. | claude-code | Task 2.9 |
 | D22 | 2026-12-14 | `samcode run` details and the npm bundle (Task 2.10) | (a) Exit code 3 already covers `--max-steps` / `--max-cost` ([S14] §1); 2 waits for the permission engine (Task 3.12). `--max-cost` counts this run's cost from `cost.updated` and interrupts the turn (`exitReason: max_cost`); the budget turn state comes with S3.4. (b) `--allow` refuses with NOT_IMPLEMENTED (Task 3.12). (c) Root options are positional (`enablePositionalOptions`) so `samcode run -m x` reaches `run`. (d) The npm bundle is minified and split (entry 0.1 MB + lazy chunks, 7.7 MB in total); the size budget now counts every file of the bundle. (e) Since Task 2.3 the npm bundle crashed on Node at startup (`jsonc-parser` UMD `require('./impl/format')`); the build resolves `jsonc-parser` to its ESM build, and an E2E test runs the bundle on Node. | claude-code | Task 2.10 |
+| D23 | 2026-12-14 | Exploration tool details (Task 3.2) | (a) `ToolResult` and the `tool_call` part gain optional `attachments` (image parts) — [S08] §1 has no image field. Vision models get them as tool-result file data; other models get a note instead. (b) Read snapshots live in memory on the `Session` (`recordRead`/`readSnapshot`), not in the session file: after a resume the model must read again before editing. (c) Tools take options at creation (`ignore`, ripgrep cache dir), so `ToolContext` stays as [S08] §1 has it. (d) ripgrep 14.1.1 is pinned with SHA-256 values checked into `util/ripgrep.ts`; Windows on ARM uses the x64 build. Order: `SAMCODE_RIPGREP_PATH`, PATH, cache, download; any failure → built-in JS search with the same output. (e) PDFs use `unpdf` (lazy chunk); `offset`/`limit` count pages for PDFs. (f) `.git` is always skipped; nested `.gitignore` files apply like in git; symlinked folders are listed, not followed. | claude-code | Task 3.2 |
 
 ## Progress log
 
@@ -1604,6 +1605,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 2.10 (partial) | claude-code | `samcode run` (text/`--json`/`--stream-json`, -m/-a/--max-steps/--max-cost/--permission-default/--continue/--session, stdin, exits 0/1/3/130); E2E smoke (source, compiled binary, npm bundle on Node 22); startup-path test; nightly provider job wired. Found + fixed: npm bundle crashed on Node since 2.3 (jsonc-parser UMD); bundle now minified + split (7.7 MB, 0.1 MB entry). 314 unit + 3 E2E tests (macOS) | D22. Open: M1 runs (owner keys/money), CI (D15) |
 | 2026-12-14 | 2.10 M1 · OpenRouter | claude-code | `samcode run "create hello.ts and run it" -m openrouter/deepseek/deepseek-v4-flash --permission-default allow --max-steps 10 --max-cost 0.05 --json` (owner approved the spend): exit 0, `exitReason: done`, `filesChanged: [hello.ts]`, 3 steps (`read .` → error result, the model carried on; `edit` created hello.ts; `bash npx tsx hello.ts` printed `Hello, world!`), 3,189 in / 254 out tokens (1,280 cache read, 33 reasoning), cost $0.00024, usage line written. macOS. | ✅ OpenRouter. Pending: Anthropic, OpenAI, Gemini, Ollama. Seen: the model reads `.` to list the folder; `list` tool arrives in Phase 3 |
 | 2026-12-14 | 3.1 (partial) | claude-code | Phase 3 started (branch `phase-3`). `ToolRegistry` contract checks, Zod → provider JSON schema with schema quirks, `render()` metadata, `PERMISSION_TOOL_KEYS`; 318 tests (macOS) | Temp tools deleted when 3.2–3.4 land |
+| 2026-12-14 | 3.2 | claude-code | `read` (numbered, limits, binary refusal, images, PDF, notebooks, snapshot), `list`, `glob`, `grep` (ripgrep + JS fallback, both tested), ripgrep locator with pinned-checksum download, config `ignore`; D23. 336 tests + 3 E2E; Node bundle mock run with PDF/grep/list OK (macOS) | Tool descriptions reviewed; eval pending (Phase 8) |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

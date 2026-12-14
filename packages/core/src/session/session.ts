@@ -30,6 +30,12 @@ export interface SessionDeps {
   onSync?: (session: Session) => void;
 }
 
+export interface ReadSnapshot {
+  mtimeMs: number;
+  /** sha256 of the file bytes. */
+  hash: string;
+}
+
 export const zeroCost = (): CostTotals => ({
   input: 0,
   output: 0,
@@ -56,6 +62,8 @@ export class Session {
   cost: CostTotals = zeroCost();
   readonly turn: TurnStateMachine;
   readonly #deps: SessionDeps;
+  /** What each file looked like when it was last read ([S08] §2.1 stale-read check). Not persisted (D23). */
+  readonly #reads = new Map<string, ReadSnapshot>();
 
   private constructor(header: HeaderRecord, deps: SessionDeps) {
     this.id = header.id;
@@ -168,6 +176,15 @@ export class Session {
   setTodos(todos: TodoItem[]): void {
     this.todos = structuredClone(todos);
     this.#deps.bus?.emit('todo.updated', { todos: structuredClone(todos) }, { sessionId: this.id });
+  }
+
+  /** Record that `path` (absolute) was read at this version. */
+  recordRead(path: string, snapshot: ReadSnapshot): void {
+    this.#reads.set(path, { ...snapshot });
+  }
+
+  readSnapshot(path: string): ReadSnapshot | undefined {
+    return this.#reads.get(path);
   }
 
   /** fsync the session file (once per step) and let the manager update the index. */

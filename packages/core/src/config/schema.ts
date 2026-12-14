@@ -55,6 +55,8 @@ export const ConfigSchema = z.looseObject({
   disabledProviders: z.array(z.string()).optional(),
   enabledProviders: z.array(z.string()).nullable().optional(),
   maxSteps: z.number().int().positive().optional(),
+  /** Globs `list`, `glob` and `grep` skip, on top of .gitignore ([S10] §2). */
+  ignore: z.array(z.string()).optional(),
   budget: z
     .object({
       session: z.number().positive().nullable().optional(),

@@ -1,5 +1,6 @@
 /** Tool contract ([S08] §1). Every call goes through `PermissionEngine.check()` before `execute`. */
 import type { z } from 'zod';
+import type { ImagePart } from '../api/types.js';
 import type { Session } from '../session/session.js';
 
 export type ToolCategory = 'read' | 'edit' | 'execute' | 'network' | 'meta' | 'mcp';
@@ -28,6 +29,8 @@ export interface ToolResult {
   output: string;
   meta?: Record<string, unknown>;
   isError?: boolean;
+  /** Images for vision models (SamCode extension of [S08] §1, D23). */
+  attachments?: ImagePart[];
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: the registry holds tools of any input type

@@ -146,6 +146,7 @@ async function execute(ctx: DispatchContext, p: Prepared): Promise<void> {
       state: result.isError ? 'failed' : 'completed',
       output,
       ...(Object.keys(meta).length ? { meta } : {}),
+      ...(result.attachments?.length ? { attachments: result.attachments } : {}),
     });
   } catch (err) {
     if (ctx.signal.aborted) return finish(ctx, p, { state: 'cancelled', output: 'Cancelled by the user.' });

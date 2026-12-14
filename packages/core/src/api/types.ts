@@ -81,6 +81,8 @@ export interface ToolCallPart {
   output?: string;
   error?: string;
   meta?: { diff?: string; exitCode?: number; truncatedPath?: string };
+  /** Images a tool returned (e.g. `read` of a .png), sent to vision models. */
+  attachments?: ImagePart[];
   startedAt?: string;
   endedAt?: string;
   checkpointId?: string;

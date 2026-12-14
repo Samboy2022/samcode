@@ -6,14 +6,34 @@ function toolInput(part: ToolCallPart): unknown {
   return part.input !== null && typeof part.input === 'object' ? part.input : {};
 }
 
-function toolOutput(part: ToolCallPart) {
+export interface HistoryOptions {
+  /** The model can read images; otherwise image attachments are replaced by a note. */
+  vision?: boolean;
+}
+
+function toolOutput(part: ToolCallPart, o: HistoryOptions) {
+  if (part.state === 'completed' && part.attachments?.length) {
+    if (!o.vision) {
+      return {
+        type: 'text' as const,
+        value: `${part.output ?? ''}\n(This model cannot view images, so the image itself is not included.)`,
+      };
+    }
+    return {
+      type: 'content' as const,
+      value: [
+        { type: 'text' as const, text: part.output ?? '' },
+        ...part.attachments.map((a) => ({ type: 'file-data' as const, data: a.data, mediaType: a.mime })),
+      ],
+    };
+  }
   if (part.state === 'completed') return { type: 'text' as const, value: part.output ?? '' };
   if (part.state === 'denied') return { type: 'error-text' as const, value: part.output ?? part.error ?? 'Denied.' };
   if (part.state === 'cancelled') return { type: 'error-text' as const, value: 'Cancelled by the user.' };
   return { type: 'error-text' as const, value: part.output ?? part.error ?? 'Tool failed.' };
 }
 
-export function toModelMessages(messages: readonly Message[]): ModelMessage[] {
+export function toModelMessages(messages: readonly Message[], options: HistoryOptions = {}): ModelMessage[] {
   const out: ModelMessage[] = [];
   for (const m of messages) {
     if (m.role === 'system_note') continue;
@@ -44,7 +64,7 @@ export function toModelMessages(messages: readonly Message[]): ModelMessage[] {
           type: 'tool-result' as const,
           toolCallId: p.callId,
           toolName: p.tool,
-          output: toolOutput(p),
+          output: toolOutput(p, options),
         })),
       });
     }

@@ -15,7 +15,10 @@
     "@ai-sdk/provider": "4.0.40",
     "@samcode-code/models": "workspace:*",
     "ai": "7.1.5",
+    "ignore": "7.0.17",
     "jsonc-parser": "3.3.1",
+    "picomatch": "4.0.7",
+    "unpdf": "3.1.0",
     "zod": "^4.1.8"
   },
   "optionalDependencies": {
@@ -35,5 +38,8 @@
     "@ai-sdk/xai": "5.0.62",
     "@napi-rs/keyring": "2.1.2",
     "@openrouter/ai-sdk-provider": "3.1.0"
+  },
+  "devDependencies": {
+    "@types/picomatch": "4.0.3"
   }
 }

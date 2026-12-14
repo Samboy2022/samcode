@@ -24,11 +24,13 @@ describe('AgentRunner — S3.2 AC1', () => {
     const h = harness([toolCall('read', { path: 'a.txt' }), text('It says alpha.')]);
     const r = await h.run('what is in a.txt?');
     expect(r).toMatchObject({ state: 'done', steps: 2 });
-    expect(toolParts(h)).toEqual([expect.objectContaining({ tool: 'read', state: 'completed', output: 'alpha\n' })]);
+    expect(toolParts(h)).toEqual([
+      expect.objectContaining({ tool: 'read', state: 'completed', output: '     1\talpha' }),
+    ]);
     const second = h.mock.calls[1]?.prompt ?? [];
     expect(second.at(-1)).toMatchObject({
       role: 'tool',
-      content: [{ type: 'tool-result', output: { type: 'text', value: 'alpha\n' } }],
+      content: [{ type: 'tool-result', output: { type: 'text', value: '     1\talpha' } }],
     });
   });
 
@@ -127,7 +129,7 @@ describe('AgentRunner — S3.2 AC2/AC3', () => {
     expect(malformed?.output).toMatch(/^Invalid input: the arguments were not valid JSON/);
     expect(unknown).toMatchObject({
       state: 'failed',
-      output: 'Error: unknown tool "nope". Available tools: read, edit, bash.',
+      output: 'Error: unknown tool "nope". Available tools: read, list, glob, grep, edit, bash.',
     });
     expect(h.mock.calls[1]?.prompt.at(-1)).toMatchObject({
       role: 'tool',

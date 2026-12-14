@@ -18,6 +18,7 @@ import {
   SamCodeError,
   SessionManager,
   StubPermissionEngine,
+  ToolRegistry,
   type TurnResult,
   type Usage,
 } from '@samcode-code/core';
@@ -126,6 +127,13 @@ export async function runCommand(
     models: registry,
     permissions: new StubPermissionEngine(opts.permissionDefault ?? 'deny'),
     cwd: ctx.cwd,
+    tools: new ToolRegistry(
+      defaultTools({
+        ...(config.ignore ? { ignore: config.ignore } : {}),
+        ripgrepDir: join(paths.cache, 'ripgrep'),
+        fetch: ctx.fetch,
+      }),
+    ),
     bus,
     modelInfo: (ref) => catalog.get(ref),
     ...(maxSteps !== undefined || config.maxSteps !== undefined ? { maxSteps: maxSteps ?? config.maxSteps } : {}),

@@ -289,6 +289,7 @@ export class AgentRunner {
       tools: this.#tools,
       providerOptions,
       signal,
+      vision: o.modelInfo?.(ref)?.capabilities.vision ?? false,
       ensureMessage,
       ...(o.bus ? { bus: o.bus } : {}),
     });

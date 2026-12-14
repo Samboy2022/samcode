@@ -21,6 +21,8 @@ export interface StepRequest {
   providerOptions: ProviderOptions;
   signal: AbortSignal;
   bus?: EventBus;
+  /** The model accepts images (tool image attachments are sent only then). */
+  vision?: boolean;
   /** Adds the assistant message to the session if it is not there yet (first content, or step end). */
   ensureMessage: () => void;
 }
@@ -89,7 +91,10 @@ export async function runStep(req: StepRequest): Promise<StepResult> {
   const result = streamText({
     model: req.model,
     instructions: req.instructions,
-    messages: toModelMessages(session.messages.filter((m) => m.id !== messageId)),
+    messages: toModelMessages(
+      session.messages.filter((m) => m.id !== messageId),
+      { vision: req.vision ?? false },
+    ),
     tools: await sdkTools(req.tools, req.modelRef),
     providerOptions: req.providerOptions as never,
     abortSignal: req.signal,

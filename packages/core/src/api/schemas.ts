@@ -81,6 +81,8 @@ export const ToolCallPartSchema = z.object({
       truncatedPath: z.string().optional(),
     })
     .optional(),
+  /** Images a tool returned (e.g. `read` of a .png), sent to vision models. */
+  attachments: z.array(ImagePartSchema).optional(),
   startedAt: z.string().optional(),
   endedAt: z.string().optional(),
   checkpointId: z.string().optional(),

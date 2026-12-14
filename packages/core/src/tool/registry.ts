@@ -8,7 +8,11 @@ import { applySchemaQuirks, type JsonSchema, QUIRKS, type Quirk } from '../provi
 import { SamCodeError } from '../util/errors.js';
 import { bashTool } from './bash/index.js';
 import { editTool } from './edit/index.js';
+import { createGlobTool } from './glob/index.js';
+import { createGrepTool } from './grep/index.js';
+import { createListTool } from './list/index.js';
 import { readTool } from './read/index.js';
+import type { ToolOptions } from './shared/options.js';
 import type { ToolCategory, ToolDef } from './types.js';
 
 const NAME = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$|^mcp__[A-Za-z0-9_-]+__[A-Za-z0-9_-]+$/;
@@ -71,6 +75,6 @@ export class ToolRegistry {
 }
 
 /** The built-in tool set. */
-export function defaultTools(): ToolDef[] {
-  return [readTool, editTool, bashTool];
+export function defaultTools(options: ToolOptions = {}): ToolDef[] {
+  return [readTool, createListTool(options), createGlobTool(options), createGrepTool(options), editTool, bashTool];
 }

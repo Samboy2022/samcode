@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bashTool } from '../../src/tool/bash/index.js';
 import { editTool } from '../../src/tool/edit/index.js';
-import { readTool } from '../../src/tool/read/index.js';
 import type { ToolContext } from '../../src/tool/types.js';
 import { tempProject } from '../fixtures.js';
 
@@ -13,14 +12,7 @@ const ctx = (cwd: string, out: string[] = []): ToolContext =>
     ask: async () => '',
   }) as unknown as ToolContext;
 
-describe('temporary Phase 2 tools', () => {
-  it('read: file contents, or an error result', async () => {
-    const p = tempProject({ 'a.txt': 'alpha' });
-    expect(await readTool.execute({ path: 'a.txt' }, ctx(p.dir))).toEqual({ output: 'alpha' });
-    expect((await readTool.execute({ path: 'missing.txt' }, ctx(p.dir))).isError).toBe(true);
-    expect(readTool.permissionKey({ path: 'a.txt' })).toEqual({ tool: 'read', value: 'a.txt' });
-  });
-
+describe('temporary Phase 2 tools (read moved to read.test.ts)', () => {
   it('edit: exactly-once replace, create with empty old_string, errors otherwise', async () => {
     const p = tempProject({ 'a.txt': 'one two two' });
     expect(await editTool.execute({ path: 'a.txt', old_string: 'one', new_string: '1' }, ctx(p.dir))).toEqual({
