@@ -103,16 +103,26 @@ export class AgentRunner {
     let steps = 0;
 
     session.turn.transition('streaming');
-    session.addMessage({
-      id: newId('msg'),
-      sessionId: session.id,
-      role: 'user',
-      createdAt: this.#now(),
-      agent,
-      parts: structuredClone(input.parts),
-    });
+    const addUser = (parts: UserInput['parts']) =>
+      session.addMessage({
+        id: newId('msg'),
+        sessionId: session.id,
+        role: 'user',
+        createdAt: this.#now(),
+        agent,
+        parts: structuredClone(parts),
+      });
+    addUser(input.parts);
+    /** Messages typed during the turn join the conversation between steps (FR-2.9, [S07] §1). */
+    const drainQueuedUserMessages = (): boolean => {
+      const queued = session.queuedInputs.splice(0);
+      for (const q of queued) addUser(q.parts);
+      return queued.length > 0;
+    };
 
     const finishTurn = (state: TurnResult['state'], error?: SamCodeError, limit?: TurnResult['limit']): TurnResult => {
+      // Messages still queued were never sent; clients keep them (the TUI puts them back in the input).
+      session.queuedInputs.length = 0;
       session.turn.transition(state);
       if (state === 'error' && error) {
         emit('turn.failed', { turnId, error: { code: error.code, message: error.message, hint: error.hint } }, sid);
@@ -258,7 +268,8 @@ export class AgentRunner {
         emit('cost.updated', { totals: { ...session.cost } }, sid);
         session.sync();
         if (signal.aborted) throw signal.reason;
-        if (result.calls.length === 0) return finishTurn('done');
+        // The model is done, but the user wrote meanwhile: answer that in the same turn.
+        if (result.calls.length === 0 && !drainQueuedUserMessages()) return finishTurn('done');
         const stuck = repetition.observe(steps, this.#observed(session, messageId));
         if (stuck !== undefined) {
           session.note(stuckMessage(stuck), newId('msg'), agent);
@@ -268,7 +279,9 @@ export class AgentRunner {
           session.note(`Stopped after ${maxSteps} steps (maxSteps). Send a message to continue.`, newId('msg'), agent);
           return finishTurn('done', undefined, 'max_steps');
         }
-        session.turn.transition('streaming');
+        drainQueuedUserMessages();
+        // A step without tool calls (answered a queued message) never left `streaming`.
+        if (session.turn.state !== 'streaming') session.turn.transition('streaming');
       }
     } catch (err) {
       if (signal.aborted) {

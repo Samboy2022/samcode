@@ -147,6 +147,11 @@ export interface UserInput {
   parts: (TextPart | FilePart | ImagePart)[];
   agent?: string;
   model?: ModelRef;
+  /**
+   * While the session runs a turn, queue this message for the turn's next step boundary (FR-2.9)
+   * instead of failing with `TURN_IN_PROGRESS`. Ignored when the session is idle.
+   */
+  queue?: boolean;
 }
 
 /** Returned by `prompt()` once the turn has started ([S14] §2 `202 { turnId }`); progress arrives as events. */

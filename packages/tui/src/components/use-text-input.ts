@@ -9,11 +9,14 @@ export interface TextInputOptions {
   /** Keys the field does not handle (arrows on an empty field, escape, tab…). */
   onKey?: (input: string, key: Key) => boolean | undefined;
   initial?: string;
+  /** Rewrites pasted text (a dropped image path becomes an `@` mention). */
+  onPaste?: (text: string) => string;
 }
 
 export function useTextInput(o: TextInputOptions): {
   buffer: tb.TextBuffer;
   setText: (text: string) => void;
+  setBuffer: (b: tb.TextBuffer) => void;
 } {
   const [buffer, setBuffer] = useState<tb.TextBuffer>(() => (o.initial ? tb.set(o.initial) : tb.EMPTY));
   useInput(
@@ -41,6 +44,6 @@ export function useTextInput(o: TextInputOptions): {
     { isActive: o.isActive },
   );
   // Pasted text never submits, even when it ends with a newline (prototype bug K9).
-  usePaste((text) => setBuffer((b) => tb.insert(b, text)), { isActive: o.isActive });
-  return { buffer, setText: (text) => setBuffer(tb.set(text)) };
+  usePaste((text) => setBuffer((b) => tb.insert(b, o.onPaste ? o.onPaste(text) : text)), { isActive: o.isActive });
+  return { buffer, setText: (text) => setBuffer(tb.set(text)), setBuffer };
 }

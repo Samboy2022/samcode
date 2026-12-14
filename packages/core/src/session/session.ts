@@ -15,6 +15,7 @@ import type {
   TodoItem,
   TurnState,
   Usage,
+  UserInput,
 } from '../api/types.js';
 import type { EventBus } from '../bus/bus.js';
 import type { JsonlWriter } from '../storage/jsonl.js';
@@ -65,6 +66,8 @@ export class Session {
   messages: Message[] = [];
   todos: TodoItem[] = [];
   cost: CostTotals = zeroCost();
+  /** Messages typed while a turn runs (FR-2.9), added at the next step boundary. Runtime only. */
+  readonly queuedInputs: UserInput[] = [];
   readonly turn: TurnStateMachine;
   readonly #deps: SessionDeps;
   /** What each file looked like when it was last read ([S08] §2.1 stale-read check). Not persisted (D23). */

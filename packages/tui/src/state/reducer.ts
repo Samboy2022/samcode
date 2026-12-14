@@ -96,10 +96,17 @@ const userDialog = (d: Dialog): boolean => d.kind !== 'permission' && d.kind !==
 const FINISHED: ReadonlySet<ToolCallPart['state']> = new Set(['completed', 'failed', 'denied', 'cancelled']);
 
 function textOf(m: Message): string {
-  return m.parts
-    .map((p) => (p.type === 'text' ? p.text : p.type === 'file' ? `[@${p.path}]` : p.type === 'image' ? '[image]' : ''))
-    .filter(Boolean)
+  const text = m.parts
+    .filter((p) => p.type === 'text')
+    .map((p) => p.text)
     .join('\n');
+  // Attachments as chips after the text ([S03] §6 `MessageUser`).
+  let n = 0;
+  const chips = m.parts
+    .map((p) => (p.type === 'file' ? `[@${p.path}]` : p.type === 'image' ? `[image ${++n}]` : ''))
+    .filter(Boolean)
+    .join(' ');
+  return [text, chips].filter(Boolean).join(' ');
 }
 
 /** Input tokens of the last step of a message (core's `input` includes cached ones): the context in use. */

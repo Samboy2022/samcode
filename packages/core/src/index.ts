@@ -180,7 +180,14 @@ export {
 } from './session/turn-state.js';
 export { JsonlWriter, readJsonl } from './storage/jsonl.js';
 export { askUserTool, NO_USER_ANSWER } from './tool/ask_user/index.js';
+export {
+  runUserShell,
+  USER_SHELL_TIMEOUT_MS,
+  type UserShellOptions,
+  type UserShellResult,
+} from './tool/bash/user-shell.js';
 export { defaultTools, ToolRegistry } from './tool/registry.js';
+export { DEFAULT_IGNORE, type WalkEntry, type WalkOptions, walk } from './tool/shared/walk.js';
 export { formatTodos, todoReadTool, todoWriteTool } from './tool/todo/index.js';
 export { truncateOutput } from './tool/truncate.js';
 export {

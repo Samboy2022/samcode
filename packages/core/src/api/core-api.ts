@@ -141,7 +141,13 @@ export class InProcessCoreClient implements CoreAPI {
   async prompt(sessionId: string, input: UserInput): Promise<TurnHandle> {
     const runner = this.#o.runner ?? notImplemented('prompt', '2.8');
     const session = this.#sessions('prompt').load(sessionId);
-    if (this.#turns.has(sessionId) || session.turn.active) {
+    const running = this.#turns.get(sessionId);
+    if (running && input.queue) {
+      const { queue: _q, ...queued } = input;
+      session.queuedInputs.push(structuredClone(queued));
+      return { sessionId, turnId: running.turnId };
+    }
+    if (running || session.turn.active) {
       throw new SamCodeError('TURN_IN_PROGRESS', 'This session is already running a turn.', {
         hint: 'Wait for it to finish, or interrupt it (Esc) first.',
       });

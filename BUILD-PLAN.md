@@ -233,7 +233,7 @@ Update this table whenever a task changes state (R10).
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
 | 2 — Providers & core loop | M1 | 10 | 6 | 🟨 | 2026-12-14 | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 12 | 🟨 (macOS done; 3-OS runs + CODEOWNERS approvals open, D16) | 2026-12-14 | |
-| 4 — TUI, themes & settings | M3 | 12 | 7 | 🟨 | 2026-12-14 | |
+| 4 — TUI, themes & settings | M3 | 12 | 8 | 🟨 | 2026-12-14 | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
 | 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
 | 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
@@ -962,18 +962,18 @@ Update this table whenever a task changes state (R10).
 **Meta:** P0 · 8 pts · Depends on 4.2 · FRs FR-2.9, FR-6.2 (UI), FR-7.3, FR-7.4
 📚 **Specs:** [S04] S6.4 · [S03] §6 (`InputBox`), §7 (keybindings) · [S11] §4 (prefixes) · [S07] §6
 ♻️ **Prototype:** `ink-text-input` single-line input in `src/cli.tsx` — replace with a multi-line editor.
-- [ ] `components/InputBox.tsx`: multi-line (Shift+Enter / Alt+Enter / `\`+Enter), placeholder from [S11] §2
-- [ ] History ↑/↓ on empty input, persisted to `state/input-history.jsonl`; Ctrl+R search
-- [ ] Ctrl+G opens `$EDITOR`
-- [ ] `@` → fuzzy file picker (uses `.gitignore` + `ignore`); `/` → command palette; `!` → shell mode (output as note, no model call); `#` → memory (wired in Task 5.2)
-- [ ] Image paste / `@image.png` attachments as chips
-- [ ] Typing while busy queues messages; core injects at next step boundary (FR-2.9 — add `drainQueuedUserMessages` in runner)
-- [ ] Esc: interrupt when busy / close dialog / double-Esc clears input; Ctrl+C twice quits; Ctrl+D on empty quits
-- [ ] AC tests 1–4
+- [x] `components/InputBox.tsx`: multi-line (Shift+Enter / Alt+Enter / `\`+Enter), placeholder from [S11] §2 — 2026-12-14 · claude-code
+- [x] History ↑/↓ on empty input, persisted to `state/input-history.jsonl`; Ctrl+R search — 2026-12-14 · claude-code (`<state>/input-history.jsonl` via the CLI’s `InputServices`)
+- [x] Ctrl+G opens `$EDITOR` — 2026-12-14 · claude-code
+- [x] `@` → fuzzy file picker (uses `.gitignore` + `ignore`); `/` → command palette; `!` → shell mode (output as note, no model call); `#` → memory (wired in Task 5.2) — 2026-12-14 · claude-code (`@` resolves to file content with `MentionResolver` (Task 5.x); `!` runs via core `runUserShell` (hard-deny list applies); `#` says Task 5.2)
+- [x] Image paste / `@image.png` attachments as chips — 2026-12-14 · claude-code (dropped image paths become `@` mentions; Ctrl+V clipboard images need terminal support and are not read)
+- [x] Typing while busy queues messages; core injects at next step boundary (FR-2.9 — add `drainQueuedUserMessages` in runner) — 2026-12-14 · claude-code (`UserInput.queue`, D42)
+- [x] Esc: interrupt when busy / close dialog / double-Esc clears input; Ctrl+C twice quits; Ctrl+D on empty quits — 2026-12-14 · claude-code
+- [x] AC tests 1–4 — 2026-12-14 · claude-code (`test/components/input.test.tsx`, core `interrupt.test.ts` FR-2.9, `user-shell.test.ts`, CLI `input-services.test.ts`)
 
 **Task DoD**
-- [ ] AC tests pass · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · changeset — 2026-12-14 · claude-code
+- [x] Tracker + Progress log updated — 2026-12-14 · claude-code
 
 ### Task 4.9 — Slash command registry and built-in commands
 **Meta:** P0 · 3 pts · Depends on 4.7, 4.8 · FRs FR-7.4
@@ -1589,6 +1589,7 @@ Add a row whenever a spec is unclear, two specs conflict, or you deviate from th
 | D39 | 2026-12-14 | Syntax highlighting (Task 4.4) | (a) `shiki/core` with the JavaScript regex engine (no WASM) and an explicit list of 32 grammars, each a lazy chunk; `shiki/langs` (all ~200) is not used because the bundler would emit every grammar. Unknown fence labels stay plain. (b) No shiki themes: a generated theme maps TextMate scopes to placeholder colours that map back to `syntax.*` tokens, so all 13 themes and every colour depth work. (c) `<Static>` writes once, so a finished item whose code is not highlighted yet stays in the live region until it is (cap 1.5 s, then plain). (d) OSC 8 only on known terminals (`FORCE_HYPERLINK` overrides; off in tmux/screen/CI/Apple Terminal); elsewhere the URL follows the label. (e) Cost: npm bundle +2.6 MB (8.1 of 10 MB); revisit the grammar list if the budget gets tight. | claude-code | Task 4.4 |
 | D40 | 2026-12-14 | Ctrl+E and `<Static>` (Task 4.5) | Finished cards are in `<Static>` and cannot be redrawn, so Ctrl+E toggles the last card while it is still live and otherwise prints the last finished card again below, in full. Ctrl+E no longer moves to the line end in the input box (End does), because [S03] §7 gives it to expand. | claude-code | Task 4.5 |
 | D41 | 2026-12-14 | Model picker key and pick-lists (Task 4.7) | Ctrl+M sends the same byte as Enter (CR) in terminals without the kitty keyboard protocol, so the model picker opens with Ctrl+O, the alternative [S03] §7 names. Favourite and recent models live in `<state>/model-prefs.json` (written by the CLI), not in config, because they are usage history rather than settings. | claude-code | Task 4.7 |
+| D42 | 2026-12-14 | Message queueing and `!` shell (Task 4.8) | (a) `prompt()` still allows one turn at a time (server 409 semantics kept); `UserInput.queue: true` queues instead, and the runner drains the queue at each step boundary and also when the model would finish, so a queued message is answered in the same turn. Leftovers (interrupt, error) are dropped by core and restored into the input by the TUI. (b) `!command` is the user’s own command, so it does not go through `PermissionEngine.check()` (not a tool call, never seen by the model), but core’s hard-deny list still refuses it. (c) Input history and model prefs are host files in `<state>/`, written by the CLI. | claude-code | Task 4.8 |
 
 ## Progress log
 
@@ -1646,6 +1647,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 4.5 | claude-code | Tool cards: one line with key arg, diff stat, exit badge, elapsed; DiffView unified/split (≥ 140 cols) with line numbers and word-level highlights; BashOutput live 10-line tail; cards grouped across the Static/live boundary; Ctrl+E (input box Ctrl+E end-of-line dropped, End stays). Fixed: failed tool errors (sent in `output`) were shown as just "failed". PTY: read → edit (diff) → bash exit 3 → Ctrl+E | D40 |
 | 2026-12-14 | 4.6 | claude-code | Status bar: agent · model, mode badge (YOLO/PLAN/EDITS), context meter from the last step’s input tokens / catalogue window, ↑↓ tokens, cost est.; < 100 cols no tokens, < 80 short model; `ui.showCost`/`showTokens`. Todo panel boxed, docked right ≥ 120 cols, Ctrl+T hides. Notifications (bell / OS) when a turn > 30 s ends or asks permission. `ui.diffStyle` honoured. Dirty `●` after the branch. CLI passes the permission mode instead of a YOLO badge | |
 | 2026-12-14 | 4.7 | claude-code | Shared fuzzy `Picker` (fuzzysort, groups, secondary column, tags, live `onMove`); ModelPicker groups Favourites/Recent/provider, context + price + tags, Tab ★ (prefs file in state dir), Ctrl+O; AgentPicker (graceful until Task 6.1); ThemePicker with live preview through the theme context, ⏎ saves to user config; SessionPicker shell; PermissionDialog DiffView/domain previews + editable rule; AskUser multiple; dialogs moved to `DialogHost.tsx` (app.tsx < 400 lines). PTY: /theme preview + save | D41 |
+| 2026-12-14 | 4.8 | claude-code | Input box: placeholder with prefixes, persisted history (↑/↓, Ctrl+R), Ctrl+G $EDITOR, `@` fuzzy file menu (walk with .gitignore + `ignore`), `!` shell via core `runUserShell` (hard-deny list), `#` placeholder, image attachments from `@x.png` and dropped paths (vision check), queued messages (core `UserInput.queue` + `drainQueuedUserMessages` at step boundaries; leftovers restored into the input), Esc Esc clears, Ctrl+D quits. App effects moved to `state/app-hooks.ts`. PTY: `!echo`, `@rout`→Tab, history file | D42 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

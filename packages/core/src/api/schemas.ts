@@ -141,6 +141,7 @@ export const UserInputSchema = z.object({
   parts: z.array(z.union([TextPartSchema, FilePartSchema, ImagePartSchema])),
   agent: z.string().optional(),
   model: ModelRefSchema.optional(),
+  queue: z.boolean().optional(),
 });
 
 export const TurnHandleSchema = z.object({ sessionId: z.string(), turnId: z.string() });

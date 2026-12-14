@@ -5,6 +5,7 @@ export type { AuthBridge, AuthProviderRow } from './auth/bridge.js';
 export { createEventBatcher, FRAME_MS, subscribeBatched } from './client/in-process.js';
 export type { WelcomeInfo } from './components/Welcome.js';
 export type { ModelPrefs, ModelPrefsStore } from './dialogs/ModelPicker.js';
+export type { InputHistoryStore, InputServices } from './input/services.js';
 export { type LaunchOptions, launchTui, readGitBranch, readGitDirty } from './launch.js';
 export { initialState, reducer, type UiState } from './state/reducer.js';
 export * from './theme/color.js';

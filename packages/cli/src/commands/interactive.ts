@@ -8,6 +8,7 @@ import type { ModelRef } from '@samcode-code/core';
 import { launchTui, readGitBranch, readGitDirty } from '@samcode-code/tui';
 import { createAuthBridge } from '../auth-bridge.js';
 import type { CliContext } from '../core.js';
+import { createInputServices } from '../input-services.js';
 import { createModelPrefsStore } from '../model-prefs.js';
 import { buildSessionCore, findProjectRoot } from '../session-core.js';
 import { samcodeVersion } from '../version.js';
@@ -72,6 +73,12 @@ export async function startInteractive(opts: InteractiveOptions, ctx: CliContext
       welcome,
       saveModel: (ref) => core.client.updateConfig('user', { model: ref }),
       modelPrefs: createModelPrefsStore(core.paths.state),
+      input: createInputServices({
+        projectDir,
+        stateDir: core.paths.state,
+        configDir: core.paths.config,
+        config: core.config,
+      }),
       ...(core.config.theme ? { theme: core.config.theme } : {}),
       auth: createAuthBridge({
         auth: core.auth,

@@ -17,7 +17,10 @@ import type { WelcomeInfo } from './components/Welcome.js';
 import { DialogHost } from './DialogHost.js';
 import { type ModelPrefsStore, pushRecent } from './dialogs/ModelPicker.js';
 import { t } from './i18n/en.js';
-import { createNotifier, NOTIFY_AFTER_MS, type Notifier } from './notify.js';
+import type { InputServices } from './input/services.js';
+import { buildPrompt, shellNote, submitKind } from './input/submit.js';
+import { createNotifier, type Notifier } from './notify.js';
+import { useModelInfo, useQueuedMessages, useTurnNotifications } from './state/app-hooks.js';
 import { type DoneItem, initialState, type NoteTone, reducer } from './state/reducer.js';
 import { useStaticGate } from './state/static-gate.js';
 import { useTheme } from './theme/context.js';
@@ -55,6 +58,8 @@ export interface AppProps {
   theme?: string;
   /** Persist a theme chosen with /theme (user config). */
   saveTheme?: (name: string) => Promise<void>;
+  /** History, `@` files, `!` shell and image files for the input box. */
+  input?: InputServices;
 }
 
 export function App(props: AppProps) {
@@ -68,8 +73,7 @@ export function App(props: AppProps) {
   const [quitArmed, setQuitArmed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [todoHidden, setTodoHidden] = useState(false);
-  const [contextWindow, setContextWindow] = useState<number | undefined>(undefined);
-  const turnStart = useRef<number | undefined>(undefined);
+  const shellAbort = useRef<AbortController | undefined>(undefined);
   const [agent, setAgentName] = useState(props.agent ?? 'build');
   const agentRef = useRef(agent);
   agentRef.current = agent;
@@ -95,43 +99,10 @@ export function App(props: AppProps) {
     return () => clearInterval(id);
   }, [state.busy, spinner.length]);
 
-  // The model's context window for the meter (catalogue on disk; no network).
-  useEffect(() => {
-    let live = true;
-    const ref = state.model;
-    if (!ref) return;
-    client
-      .listModels()
-      .then((models) => live && setContextWindow(models.find((m) => m.ref === ref)?.context))
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [client, state.model]);
-
-  // Bell / OS notification when a turn that ran > 30 s ends or stops for permission (S6.6 AC3).
-  const notifier = props.notify ?? createNotifier(notifications);
-  const notifyRef = useRef(notifier);
-  notifyRef.current = notifier;
-  const waitingFor = state.dialogs.find((d) => d.kind === 'permission');
-  useEffect(() => {
-    if (state.busy) {
-      turnStart.current ??= Date.now();
-      return;
-    }
-    const start = turnStart.current;
-    turnStart.current = undefined;
-    if (start !== undefined && Date.now() - start > NOTIFY_AFTER_MS)
-      notifyRef.current('samcode', t('notify.done', { what: props.project }));
-  }, [state.busy, props.project]);
-  const askedId = waitingFor && 'requestId' in waitingFor ? waitingFor.requestId : undefined;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once per permission request
-  useEffect(() => {
-    if (waitingFor?.kind !== 'permission') return;
-    const start = turnStart.current;
-    if (start !== undefined && Date.now() - start > NOTIFY_AFTER_MS)
-      notifyRef.current('samcode', t('notify.permission', { tool: waitingFor.tool }));
-  }, [askedId]);
+  const modelInfo = useModelInfo(client, state.model);
+  const contextWindow = modelInfo?.context;
+  useTurnNotifications(state, props.notify ?? createNotifier(notifications), props.project);
+  const { queued, setQueued, restore } = useQueuedMessages(state);
 
   const note = useCallback((text: string, tone: NoteTone = 'info', hint?: string) => {
     dispatch({ type: 'note', text, tone, ...(hint ? { hint } : {}) });
@@ -211,13 +182,41 @@ export function App(props: AppProps) {
     exit: () => exit(),
   };
 
+  const runShell = async (command: string): Promise<void> => {
+    const run = props.input?.runShell;
+    if (!run || !command) return note(t('shell.unavailable'), 'warning');
+    const ac = new AbortController();
+    shellAbort.current = ac;
+    try {
+      const r = shellNote(command, await run(command, ac.signal));
+      note(r.text, r.tone);
+    } finally {
+      shellAbort.current = undefined;
+    }
+  };
+
   const submit = async (text: string): Promise<void> => {
-    if (text.trim().startsWith('/')) return runSlashCommand(text, commands);
+    const kind = submitKind(text);
+    if (kind === 'command') return runSlashCommand(text, commands);
+    if (kind === 'shell') return runShell(text.trimStart().slice(1).trim());
+    if (kind === 'memory') return note(t('memory.later'), 'info');
     try {
       const sessionId = await ensureSession();
       if (!sessionId) return;
+      const built = await buildPrompt(text, {
+        ...(props.input ? { services: props.input } : {}),
+        ...(modelInfo ? { vision: modelInfo.capabilities.vision } : {}),
+        ...(state.model ? { model: state.model } : {}),
+      });
+      for (const n of built.notes) note(n.text, n.tone);
+      // Typed while the agent works: queued for the next step boundary (FR-2.9).
+      if (state.busy) {
+        setQueued((q) => [...q, text]);
+        await client.prompt(sessionId, { parts: built.parts, queue: true });
+        return;
+      }
       dispatch({ type: 'submitted' });
-      await client.prompt(sessionId, { parts: [{ type: 'text', text }] });
+      await client.prompt(sessionId, { parts: built.parts });
     } catch (err) {
       const e = err as Error & { hint?: string };
       dispatch({
@@ -252,6 +251,7 @@ export function App(props: AppProps) {
     if (key.ctrl && input === 't') return setTodoHidden((h) => !h);
     // Ctrl+M is Enter in most terminals, so the model picker is on Ctrl+O ([S03] §7 alternative).
     if (key.ctrl && input === 'o' && !dialog) return dispatch({ type: 'openDialog', dialog: { kind: 'model' } });
+    if (key.escape && shellAbort.current && !dialog && !menuOpen) return shellAbort.current.abort();
     if (key.escape && state.busy && !dialog && !menuOpen && sessionRef.current)
       void client.interrupt(sessionRef.current);
   });
@@ -342,6 +342,19 @@ export function App(props: AppProps) {
               commands={BUILTIN_COMMANDS}
               onMenuChange={setMenuOpen}
               onSubmit={(text) => void submit(text)}
+              queued={queued}
+              {...(restore ? { restore } : {})}
+              {...(props.input?.history ? { history: props.input.history } : {})}
+              {...(props.input?.listFiles ? { listFiles: props.input.listFiles } : {})}
+              onNote={(text, tone) => note(text, tone)}
+              onKey={(input, key, empty) => {
+                // Ctrl+D on an empty input quits ([S03] §7).
+                if (key.ctrl && input === 'd' && empty) {
+                  exit();
+                  return true;
+                }
+                return undefined;
+              }}
             />
           )}
         </Box>

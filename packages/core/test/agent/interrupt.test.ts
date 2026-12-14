@@ -116,3 +116,52 @@ describe('S3.3 interrupts', () => {
     expect(await h.client.listSessions()).toHaveLength(1);
   });
 });
+
+describe('FR-2.9 message queueing ([S04] S6.4 AC4)', () => {
+  const texts = (m: { role: string; parts: { type: string; text?: string }[] }[]) =>
+    m.map((x) => `${x.role}:${x.parts.map((p) => p.text ?? p.type).join('+')}`);
+
+  it('a queued message joins the turn at the next step boundary', async () => {
+    const h = setup([toolCall('read', { path: 'a.txt' }), text('after queue')]);
+    h.project.write('a.txt', 'A');
+    const s = await h.client.createSession({ cwd: h.project.dir });
+    const first = await h.client.prompt(s.id, prompt('one'));
+    const queued = await h.client.prompt(s.id, { ...prompt('also two'), queue: true });
+    expect(queued.turnId).toBe(first.turnId);
+    await h.until((e) => e.type === 'turn.completed');
+    const detail = await h.client.getSession(s.id);
+    expect(texts(detail.messages)).toEqual([
+      'user:one',
+      'assistant:tool_call',
+      'user:also two',
+      'assistant:after queue',
+    ]);
+    expect(h.events.filter((e) => e.type === 'turn.completed')).toHaveLength(1);
+  });
+
+  it('when the model finishes, queued messages are answered in the same turn', async () => {
+    const h = setup([text('first answer'), text('second answer')]);
+    const s = await h.client.createSession({ cwd: h.project.dir });
+    await h.client.prompt(s.id, prompt('one'));
+    await h.client.prompt(s.id, { ...prompt('two'), queue: true });
+    await h.until((e) => e.type === 'turn.completed');
+    const detail = await h.client.getSession(s.id);
+    expect(texts(detail.messages)).toEqual([
+      'user:one',
+      'assistant:first answer',
+      'user:two',
+      'assistant:second answer',
+    ]);
+  });
+
+  it('an interrupted turn drops what is still queued; without queue it is still one turn at a time', async () => {
+    const h = setup([hang('…')]);
+    const s = await h.client.createSession({ cwd: h.project.dir });
+    await h.client.prompt(s.id, prompt('one'));
+    await h.client.prompt(s.id, { ...prompt('later'), queue: true });
+    await h.client.interrupt(s.id);
+    const detail = await h.client.getSession(s.id);
+    expect(detail.messages.filter((m) => m.role === 'user')).toHaveLength(1);
+    expect(h.sessions.load(s.id).queuedInputs).toEqual([]);
+  });
+});
