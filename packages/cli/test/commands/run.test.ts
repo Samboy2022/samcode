@@ -224,3 +224,35 @@ describe('samcode run — permission modes (Task 3.7)', () => {
     expect(existsSync(join(h.dataDir, 'projects'))).toBe(false);
   });
 });
+
+describe('samcode run — folder trust (Task 3.8)', () => {
+  const trustFolder = async (h: ReturnType<typeof home>) => {
+    const { TrustStore, resolvePaths } = await import('@samcode-code/core');
+    new TrustStore(resolvePaths({ env: h.ctx.env, cwd: h.ctx.cwd })).decide(h.ctx.cwd, true);
+  };
+
+  it('auto mode runs in a trusted folder', async () => {
+    const h = home(HELLO);
+    await trustFolder(h);
+    const r = await runCli(
+      { ...h.ctx, env: { ...h.ctx.env, SAMCODE_PERMISSION_MODE: 'auto' } },
+      'run',
+      'go',
+      '-m',
+      'openai/gpt-5',
+    );
+    expect(r.code).toBe(0);
+    expect(readFileSync(h.path('hello.ts'), 'utf8')).toBe("console.log('hello')\n");
+  });
+
+  it('untrusted: a project file allowing edits does nothing; trusted: it applies', async () => {
+    const h = home(HELLO);
+    mkdirSync(h.path('.samcode'), { recursive: true });
+    writeFileSync(h.path('.samcode/config.jsonc'), '{ "permission": { "edit": "allow", "mode": "acceptEdits" } }');
+    expect((await runCli(h.ctx, 'run', 'go', '-m', 'openai/gpt-5')).code).toBe(0);
+    expect(existsSync(h.path('hello.ts'))).toBe(false);
+    await trustFolder(h);
+    expect((await runCli(h.ctx, 'run', 'go', '-m', 'openai/gpt-5')).code).toBe(0);
+    expect(existsSync(h.path('hello.ts'))).toBe(true);
+  });
+});

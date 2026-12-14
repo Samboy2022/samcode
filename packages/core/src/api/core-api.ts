@@ -10,6 +10,7 @@ import type { AgentRunner, TurnResult } from '../agent/runner.js';
 import { EventBus } from '../bus/bus.js';
 import type { EventFilter, SamCodeEvent, Unsubscribe } from '../bus/events.js';
 import type { PermissionBroker } from '../permission/broker.js';
+import type { TrustState, TrustStore } from '../permission/trust.js';
 import type { ModelCatalog } from '../provider/catalog.js';
 import type { ProviderRegistry } from '../provider/registry.js';
 import type { SessionManager } from '../session/manager.js';
@@ -55,6 +56,11 @@ export interface CoreAPI {
   getConfig(): Promise<ResolvedConfig>;
   updateConfig(scope: ConfigScope, patch: object): Promise<void>;
   mcpStatus(): Promise<McpServerStatus[]>;
+  // folder trust ([S08] §3.5; Task 3.8 — used by the trust prompt, wizard and settings)
+  getTrust(cwd: string): Promise<TrustState>;
+  setTrust(folder: string, trusted: boolean): Promise<void>;
+  /** Removes the decision covering `cwd`; returns the folder it was made for. */
+  revokeTrust(cwd: string): Promise<string | undefined>;
   // events
   subscribe(filter: EventFilter, cb: (e: SamCodeEvent) => void): Unsubscribe;
 }
@@ -72,6 +78,8 @@ export interface InProcessCoreClientOptions {
   defaultModel?: ModelRef;
   /** Pending permission asks (Task 3.6); pass its `ask`/`cancel` to the runner too. */
   permissionBroker?: PermissionBroker;
+  /** Folder trust decisions (Task 3.8). */
+  trust?: TrustStore;
 }
 
 function notImplemented(method: string, task: string): never {
@@ -153,6 +161,18 @@ export class InProcessCoreClient implements CoreAPI {
   async answerPermission(requestId: string, answer: PermissionAnswer): Promise<void> {
     const broker = this.#o.permissionBroker ?? notImplemented('answerPermission', '3.6');
     broker.answer(requestId, answer);
+  }
+  #trust(method: string): TrustStore {
+    return this.#o.trust ?? notImplemented(method, '3.8');
+  }
+  async getTrust(cwd: string): Promise<TrustState> {
+    return this.#trust('getTrust').status(cwd);
+  }
+  async setTrust(folder: string, trusted: boolean): Promise<void> {
+    this.#trust('setTrust').decide(folder, trusted);
+  }
+  async revokeTrust(cwd: string): Promise<string | undefined> {
+    return this.#trust('revokeTrust').revoke(cwd);
   }
   async answerQuestion(_requestId: string, _answer: string | string[]): Promise<void> {
     return notImplemented('answerQuestion', '3.10');

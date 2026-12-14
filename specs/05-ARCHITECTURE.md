@@ -125,6 +125,10 @@ interface CoreAPI {
   listAgents(): Promise<AgentInfo[]>; listCommands(): Promise<CommandInfo[]>;
   getConfig(): Promise<ResolvedConfig>; updateConfig(scope: ConfigScope, patch: object): Promise<void>;
   mcpStatus(): Promise<McpServerStatus[]>;
+  // folder trust (08 §3.5; added by D29)
+  getTrust(cwd: string): Promise<TrustState>;   // trusted | untrusted (with the deciding folder) | unknown
+  setTrust(folder: string, trusted: boolean): Promise<void>;
+  revokeTrust(cwd: string): Promise<string | undefined>;
   // events
   subscribe(filter: EventFilter, cb: (e: SamCodeEvent) => void): Unsubscribe;
 }

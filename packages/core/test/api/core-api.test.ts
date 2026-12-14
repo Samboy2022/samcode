@@ -33,6 +33,9 @@ const calls: Record<Exclude<keyof CoreAPI, 'subscribe'>, (c: CoreAPI) => Promise
   getConfig: (c) => c.getConfig(),
   updateConfig: (c) => c.updateConfig('user', {}),
   mcpStatus: (c) => c.mcpStatus(),
+  getTrust: (c) => c.getTrust('/tmp'),
+  setTrust: (c) => c.setTrust('/tmp', true),
+  revokeTrust: (c) => c.revokeTrust('/tmp'),
 };
 
 describe('CoreAPI ([S05] §4)', () => {

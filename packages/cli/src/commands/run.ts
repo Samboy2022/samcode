@@ -13,6 +13,7 @@ import {
   EventBus,
   InProcessCoreClient,
   isModelRef,
+  loadProjectPermissionLayers,
   type Message,
   type ModelRef,
   projectDataDir,
@@ -21,6 +22,7 @@ import {
   SamCodeError,
   SessionManager,
   ToolRegistry,
+  TrustStore,
   type TurnResult,
   type Usage,
 } from '@samcode-code/core';
@@ -112,12 +114,17 @@ export async function runCommand(
     });
   }
 
-  // [S08] §3.4: SAMCODE_PERMISSION_MODE, then permission.mode. Folder trust arrives in Task 3.8; until then
-  // every folder counts as untrusted, so auto is refused.
+  // Folder trust ([S08] §3.5): headless runs never prompt; a folder nobody decided counts as untrusted,
+  // so project permission rules can only be stricter and auto mode is refused.
+  const trust = new TrustStore(paths);
+  const trusted = trust.isTrusted(ctx.cwd);
+  const project = loadProjectPermissionLayers(ctx.cwd, { restricted: !trusted });
+  // [S08] §3.4: SAMCODE_PERMISSION_MODE, then permission.mode (project local > project > user).
+  const configMode = project.mode ?? config.permission?.mode;
   const { mode: permissionMode } = resolvePermissionMode({
     env: ctx.env,
-    ...(config.permission?.mode ? { config: config.permission.mode } : {}),
-    trusted: false,
+    ...(configMode ? { config: configMode } : {}),
+    trusted,
   });
 
   let prompt = words.join(' ');
@@ -135,13 +142,14 @@ export async function runCommand(
   });
   const runner = new AgentRunner({
     models: registry,
-    // Rules: built-in defaults + user config. Project rules wait for folder trust (Task 3.8).
+    // Rules: built-in defaults + user config + project files (restricted when the folder is untrusted).
     permissions: new RulePermissionEngine({
       projectDir: ctx.cwd,
       configDir: paths.config,
       layers: [
         { name: 'builtin', rules: builtinRules() },
         ...(config.permission ? [{ name: 'user' as const, rules: config.permission }] : []),
+        ...project.layers,
       ],
     }),
     // Headless: asks are answered by --permission-default ([S08] §3.2); deny = no answerer.
@@ -162,7 +170,7 @@ export async function runCommand(
     ...(config.reasoning ? { reasoning: config.reasoning.effort } : {}),
     cost: new CostTracker({ stateDir: paths.state, price: (ref) => catalog.get(ref) }),
   });
-  const client = new InProcessCoreClient({ bus, sessions, runner, registry, catalog, defaultModel: model });
+  const client = new InProcessCoreClient({ bus, sessions, runner, registry, catalog, defaultModel: model, trust });
 
   let sessionId: string;
   if (opts.session !== undefined) sessionId = (await client.getSession(opts.session)).id;

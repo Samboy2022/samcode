@@ -47,7 +47,12 @@ export {
   suggestPattern,
 } from './permission/engine.js';
 export { assertModeAllowed, type ModeSources, PERMISSION_MODE_ENV, resolvePermissionMode } from './permission/mode.js';
-export { ensureGitignored, LOCAL_CONFIG, writeProjectRule } from './permission/project-rules.js';
+export {
+  ensureGitignored,
+  LOCAL_CONFIG,
+  loadProjectPermissionLayers,
+  writeProjectRule,
+} from './permission/project-rules.js';
 export {
   builtinRules,
   LAYER_ORDER,
@@ -59,6 +64,7 @@ export {
   PermissionModeSchema,
   type RuleLayer,
 } from './permission/rules.js';
+export { type TrustFile, type TrustPolicy, type TrustState, TrustStore, trustPolicy } from './permission/trust.js';
 export {
   type AuthStatus,
   AuthStore,

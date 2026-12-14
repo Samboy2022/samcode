@@ -17,6 +17,7 @@ import { matchesPattern, patternKind } from './matcher.js';
 import { writeProjectRule } from './project-rules.js';
 import { bashRisk } from './risk.js';
 import {
+  DEFAULT_PROTECTED_BRANCHES,
   LAYER_ORDER,
   type PermissionAction,
   type PermissionMode,
@@ -129,6 +130,9 @@ export class RulePermissionEngine implements PermissionEngine {
     if (answer.answer === 'session') this.grant(sessionId, ask.ruleKey, ask.pattern);
     if (answer.answer === 'project') {
       writeProjectRule(this.#o.projectDir, ask.ruleKey, ask.pattern, 'allow');
+      // In an untrusted folder the saved rule is restricted (ignored) until trust; the user's own
+      // answer still covers this session.
+      this.grant(sessionId, ask.ruleKey, ask.pattern);
       this.addRule('projectLocal', ask.ruleKey, ask.pattern, 'allow');
     }
   }
@@ -150,12 +154,21 @@ export class RulePermissionEngine implements PermissionEngine {
     );
   }
 
+  /** Highest unrestricted layer's value. Restricted layers cannot add install hosts (T3). */
   #setting<K extends 'trustedInstallHosts' | 'protectedBranches'>(key: K): string[] | undefined {
     for (const l of this.#layers) {
       const v = l.rules[key];
-      if (v !== undefined && !(l.restricted && key === 'trustedInstallHosts')) return v;
+      if (v !== undefined && !l.restricted) return v;
     }
     return undefined;
+  }
+
+  /** Restricted layers can only add protected branches, never remove the defaults (T3). */
+  #protectedBranches(): string[] | undefined {
+    const base = this.#setting('protectedBranches');
+    const extra = this.#layers.flatMap((l) => (l.restricted ? (l.rules.protectedBranches ?? []) : []));
+    if (extra.length === 0) return base;
+    return [...new Set([...(base ?? DEFAULT_PROTECTED_BRANCHES), ...extra])];
   }
 
   async check(call: PermissionCheck): Promise<PermissionDecision> {
@@ -216,7 +229,7 @@ export class RulePermissionEngine implements PermissionEngine {
       home: this.#home,
       ...(this.#o.configDir ? { configDir: this.#o.configDir } : {}),
       trustedInstallHosts: this.#setting('trustedInstallHosts') ?? [],
-      ...(this.#setting('protectedBranches') ? { protectedBranches: this.#setting('protectedBranches') } : {}),
+      ...(this.#protectedBranches() ? { protectedBranches: this.#protectedBranches() } : {}),
     };
     const hard = hardDenyBash(line, split, ctx);
     if (hard) return [{ tool: 'bash', value: line, hardDeny: hard }];
