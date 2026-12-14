@@ -4,9 +4,11 @@
  * Retries (`provider/retry.ts`), fallback models, the context-length hook and reasoning options
  * are applied per step. Drives the session's turn state machine ([S05] §7.1).
  */
+
 import type { LanguageModel } from 'ai';
 import type { Message, ModelInfo, ModelRef, PermissionAnswer, Usage, UserInput } from '../api/types.js';
 import type { EventBus } from '../bus/bus.js';
+import type { CheckpointStore } from '../checkpoint/store.js';
 import type { CostTracker } from '../cost/tracker.js';
 import type { PermissionEngine } from '../permission/engine.js';
 import { parseModelRef } from '../provider/model-ref.js';
@@ -52,6 +54,8 @@ export interface AgentRunnerOptions {
   now?: () => Date;
   /** Prices each step and records it in the usage file ([S09] §8). */
   cost?: CostTracker;
+  /** Snapshots before file-changing tools and bash ([S08] §4, Task 3.9). */
+  checkpoints?: CheckpointStore;
 }
 
 export interface TurnResult {
@@ -213,6 +217,8 @@ export class AgentRunner {
             {
               session,
               messageId,
+              turnId,
+              agent,
               cwd: o.cwd,
               tools: this.#tools,
               permissions: o.permissions,
@@ -223,6 +229,7 @@ export class AgentRunner {
               ...(o.askUser ? { askUser: o.askUser } : {}),
               ...(o.truncateDir ? { truncateDir: o.truncateDir } : {}),
               ...(o.now ? { now: o.now } : {}),
+              ...(o.checkpoints ? { checkpoints: o.checkpoints } : {}),
               onAsk: () => {
                 if (!asked) session.turn.transition('tool_pending_permission');
                 asked = true;

@@ -17,6 +17,12 @@ export {
   type SamCodeEventType,
   type Unsubscribe,
 } from './bus/events.js';
+export {
+  type CheckpointInfo,
+  CheckpointStore,
+  type CheckpointStoreOptions,
+  type RestoreResult,
+} from './checkpoint/store.js';
 export { type LoadedConfig, loadUserConfig, parseConfig } from './config/load.js';
 export {
   ConfigSchema,

@@ -65,6 +65,19 @@ export const ConfigSchema = z.looseObject({
     .optional(),
   /** Permission rules and mode ([S08] §3.1, [S10] §4). */
   permission: PermissionConfigSchema.optional(),
+  /** [S10] §2 `sessions`; checkpoints used from Task 3.9, retention days from Task 5.x. */
+  sessions: z
+    .object({
+      retentionDays: z.number().int().positive().optional(),
+      checkpoints: z
+        .object({
+          enabled: z.boolean().optional(),
+          maxTurns: z.number().int().positive().optional(),
+          maxFileSizeMb: z.number().positive().optional(),
+        })
+        .optional(),
+    })
+    .optional(),
   /** Globs `list`, `glob` and `grep` skip, on top of .gitignore ([S10] §2). */
   ignore: z.array(z.string()).optional(),
   budget: z

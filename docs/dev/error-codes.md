@@ -26,6 +26,7 @@ The message and hint are optional; if you leave them out, the catalogue's summar
 | `SESSION_NOT_FOUND` | No session with that id exists in this project. | Run `samcode sessions` to list this project's sessions. |
 | `PERMISSION_REQUEST_NOT_FOUND` | The permission request was already answered, cancelled or never existed. | Answer the request shown now; a cancelled turn drops its pending requests. |
 | `AUTO_MODE_REFUSED` | Auto mode (--yolo) was asked for in a folder that is not trusted. | Trust the folder first, or turn the sandbox on, or use acceptEdits mode. |
+| `CHECKPOINT_FAILED` | SamCode could not snapshot the files before a change, so it cannot be undone. | Check free disk space and that git works (`git --version`); the change itself still ran. |
 | `NOT_IMPLEMENTED` | This feature is not built yet in this version of SamCode. | Check the release notes for when it arrives, or use another command for now. |
 | `INTERNAL` | SamCode reached a state that should be impossible (a bug). | Please report it at https://github.com/Samboy2022/samcode/issues with the steps that led to it. |
 

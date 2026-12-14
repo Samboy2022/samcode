@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import {
   AgentRunner,
   builtinRules,
+  CheckpointStore,
   CostTracker,
   defaultTools,
   EventBus,
@@ -140,6 +141,16 @@ export async function runCommand(
     bus,
     onWarning: (m) => ctx.warn?.(`warning: ${m}\n`),
   });
+  // [S08] §4: snapshots before changes (git is looked for at the first snapshot, not at startup).
+  const ckpConfig = config.sessions?.checkpoints;
+  const checkpoints =
+    ckpConfig?.enabled === false
+      ? undefined
+      : new CheckpointStore({
+          projectDir: ctx.cwd,
+          dir: join(projectDataDir(paths, ctx.cwd), 'checkpoints'),
+          ...(ckpConfig?.maxFileSizeMb ? { maxFileSizeMb: ckpConfig.maxFileSizeMb } : {}),
+        });
   const runner = new AgentRunner({
     models: registry,
     // Rules: built-in defaults + user config + project files (restricted when the folder is untrusted).
@@ -169,6 +180,7 @@ export async function runCommand(
     ...(config.fallbackModels ? { fallbackModels: config.fallbackModels } : {}),
     ...(config.reasoning ? { reasoning: config.reasoning.effort } : {}),
     cost: new CostTracker({ stateDir: paths.state, price: (ref) => catalog.get(ref) }),
+    ...(checkpoints ? { checkpoints } : {}),
   });
   const client = new InProcessCoreClient({ bus, sessions, runner, registry, catalog, defaultModel: model, trust });
 
@@ -217,6 +229,7 @@ export async function runCommand(
   } finally {
     offSigint?.();
     sessions.close();
+    await checkpoints?.prune(ckpConfig?.maxTurns ? { maxTurns: ckpConfig.maxTurns } : {}).catch(() => undefined);
   }
   if (result === undefined) throw new SamCodeError('INTERNAL', 'The turn ended without a result.');
 

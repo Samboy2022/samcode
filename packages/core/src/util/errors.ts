@@ -68,6 +68,10 @@ export const ERROR_CODES = {
     summary: 'Auto mode (--yolo) was asked for in a folder that is not trusted.',
     hint: 'Trust the folder first, or turn the sandbox on, or use acceptEdits mode.',
   },
+  CHECKPOINT_FAILED: {
+    summary: 'SamCode could not snapshot the files before a change, so it cannot be undone.',
+    hint: 'Check free disk space and that git works (`git --version`); the change itself still ran.',
+  },
   NOT_IMPLEMENTED: {
     summary: 'This feature is not built yet in this version of SamCode.',
     hint: 'Check the release notes for when it arrives, or use another command for now.',

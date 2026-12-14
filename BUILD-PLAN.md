@@ -232,7 +232,7 @@ Update this table whenever a task changes state (R10).
 | 0 — Baseline & migration prep | — | 5 | 5 | ✅ | 2026-12-09 | 2026-12-10 |
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
 | 2 — Providers & core loop | M1 | 10 | 6 | 🟨 | 2026-12-14 | |
-| 3 — Tools, permissions & checkpoints | M2 | 12 | 7 | 🟨 | 2026-12-14 | |
+| 3 — Tools, permissions & checkpoints | M2 | 12 | 8 | 🟨 | 2026-12-14 | |
 | 4 — TUI, themes & settings | M3 | 12 | 0 | ⬜ | | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
 | 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
@@ -774,18 +774,18 @@ Update this table whenever a task changes state (R10).
 ### Task 3.9 — S5.5 Checkpoints (shadow git)
 **Meta:** P0 · 8 pts · Depends on 3.3, 3.4 · FRs FR-9.3, FR-9.4
 📚 **Specs:** [S04] S5.5 · [S08] §4 · [S13] §5 · [S10] §2 (`sessions.checkpoints`)
-- [ ] `checkpoint/store.ts`: bare repo at `projects/<hash>/checkpoints`, `GIT_DIR` + `GIT_WORK_TREE`
-- [ ] Before file-changing tools: stage affected paths + `write-tree` → `checkpointId` on the tool part; `checkpoint.created` event
-- [ ] Before bash in `build` mode: lazy whole-tree snapshot with stat-based change detection
-- [ ] Exclusions: ignored files, `node_modules`, `vendor`, `.git`, files > 5 MB
-- [ ] No-git fallback: copy files to `checkpoints/files/<id>/`
-- [ ] Restore API (used by `/undo` and `/rewind` in Phase 5)
-- [ ] Retention: 50 turns / 7 days; weekly `git gc`
-- [ ] AC tests 1–4 (user `.git` untouched; exclusions; no-git fallback; pruning)
+- [x] `checkpoint/store.ts`: bare repo at `projects/<hash>/checkpoints`, `GIT_DIR` + `GIT_WORK_TREE` — 2026-12-14 · claude-code
+- [x] Before file-changing tools: stage affected paths + `write-tree` → `checkpointId` on the tool part; `checkpoint.created` event — 2026-12-14 · claude-code
+- [x] Before bash in `build` mode: lazy whole-tree snapshot with stat-based change detection — 2026-12-14 · claude-code
+- [x] Exclusions: ignored files, `node_modules`, `vendor`, `.git`, files > 5 MB — 2026-12-14 · claude-code
+- [x] No-git fallback: copy files to `checkpoints/files/<id>/` — 2026-12-14 · claude-code
+- [x] Restore API (used by `/undo` and `/rewind` in Phase 5) — 2026-12-14 · claude-code
+- [x] Retention: 50 turns / 7 days; weekly `git gc` — 2026-12-14 · claude-code
+- [x] AC tests 1–4 (user `.git` untouched; exclusions; no-git fallback; pruning) — 2026-12-14 · claude-code
 
 **Task DoD**
 - [ ] AC tests pass on 3 OSes · changeset
-- [ ] Tracker + Progress log updated
+- [x] Tracker + Progress log updated — 2026-12-14 · claude-code
 
 ### Task 3.10 — S4.6 todo and ask_user (lsp later)
 **Meta:** P0 · 5 pts · Depends on 3.1 · FRs FR-2.7, FR-3.5
@@ -1577,6 +1577,7 @@ Add a row whenever a spec is unclear, two specs conflict, or you deviate from th
 | D27 | 2026-12-14 | Ask flow details (Task 3.6) | (a) Asks are queued per session; after waiting its turn a call is checked again, so a "session"/"project" answer to an earlier ask covers it without asking. (b) The answer's pattern (or the suggested one) is stored under the `ruleKey` of the atom that asked (e.g. `external_directory` for an outside read), not always the tool's own key. (c) Session grants live in the engine, keyed by session id, in memory: a resumed session starts with none ("for this session" = this run). (d) "Project" answers write `permission.<key>.<pattern>: allow` with `jsonc-parser` (comments kept; a string value like `"bash": "ask"` becomes `{ "*": "ask", … }`), add `.samcode/config.local.jsonc` to `.gitignore` unless `.samcode` is already ignored, and apply at once as a `projectLocal` layer. (e) Previews: `edit`/`multi_edit`/`write` compute the diff without writing (`ToolDef.preview`); other tools show the subject (command, path, domain). (f) Interrupt while asking → the call ends `cancelled`, the request is dropped; answering it later throws `PERMISSION_REQUEST_NOT_FOUND` (new catalogue code). | claude-code | Task 3.6 |
 | D28 | 2026-12-14 | Permission modes (Task 3.7) | (a) `Session.permissionMode` is runtime state, not saved in the session file: a resumed session starts in the configured mode, so `auto` never comes back silently. Dispatch passes it on every `check()`. (b) Source order flag > `SAMCODE_PERMISSION_MODE` > `permission.mode` > `default`; a bad env value is `CONFIG_INVALID`. (c) `auto` in an untrusted folder without the sandbox → new code `AUTO_MODE_REFUSED`, checked before a session is created; `assertModeAllowed` is for mode switches during a session. Until Task 3.8 every folder counts as untrusted. (d) [S13] §6 is built-in rules `git commit*`/`git push*`: ask. They are longer than `*` or `git *`, so a broad user allow does not cover them; a user rule with the same pattern replaces them. (e) The root `--yolo` flag needs the new TUI: its placeholder now points at Task 4.2; `run` takes the mode from env/config. (f) `SessionInfo` (canonical, [S05] §5) is unchanged; the mode badge (AC3, Task 4.6) will read the mode from the session. | claude-code | Task 3.7 |
 | D29 | 2026-12-14 | Folder trust (Task 3.8) | (a) `trust.json` is written for the folder the user decided on; `status(cwd)` walks up to the nearest decided folder (covers subfolders; an untrusted subfolder beats a trusted parent). Revoke deletes the covering decision → "unknown" (asked again). A damaged file or a hash collision (stored path differs) = no decision. (b) [S05] §4 gains `getTrust`, `setTrust`, `revokeTrust` (the task asks for a trust API on `CoreAPI`; the API test pins the interface to the spec, so the spec block was updated). (c) Headless `run` never prompts: undecided = untrusted. (d) Until ConfigService (Task 4.1), only the `permission` key of project files is read, with no `{env:}`/`{file:}` substitution; `samcode.jsonc` then `.samcode/config.jsonc` form the `project` layer, `config.local.jsonc` the `projectLocal` layer; both restricted when untrusted, and their `mode` is ignored. (e) Security fix found while wiring: a restricted layer could set `protectedBranches: []` and lift the force-push hard deny; restricted layers now only add branches (and still cannot set `trustedInstallHosts`). Needs the CODEOWNERS security review with this task. (f) An "always in project" answer also grants the rule for the session, because in an untrusted folder the saved rule is ignored until trust. (g) `TrustPolicy` lists what restricted mode turns off; hooks, plugins, project MCP and `!cmd` expansion consult it when they are built. | claude-code | Task 3.8 |
+| D30 | 2026-12-14 | Checkpoints (Task 3.9) | (a) Bare repo at `projects/<hash>/checkpoints/repo.git`; each checkpoint is a `write-tree` result kept alive by `refs/checkpoints/<ckp_id>` (no commits); metadata (present/absent/skipped paths, session, turn, call, stat signature) in `checkpoints/index.jsonl`. (b) git runs with the user's `GIT_*` variables removed, `GIT_CONFIG_NOSYSTEM`, `--literal-pathspecs`, and `-c` settings that turn off autocrlf, fsmonitor, hooks and auto-gc, so the user's git setup cannot change what is stored. (c) Store operations run one at a time (parallel edits would clash on the shadow index lock). (d) Exclusions use SamCode's own `.gitignore`-aware walk + `node_modules`/`vendor`/`.git` + size limit; files are added with `-f` so git's ignore rules are not applied a second time. (e) Whole-tree (bash) snapshots: before `bash` when the turn's agent is `build` and the mode is not `plan`; the stat fingerprint (path, size, mtime) is compared with the last tree checkpoint and reused when equal (no event then). The part still gets the id. (f) Restore: a `paths` checkpoint restores what it saved and deletes what was absent; a tree checkpoint restores the given paths and deletes those not in the tree unless excluded (with no paths: restore all, delete nothing). File modes are kept (git mode). (g) Retention: keep a checkpoint only if its turn is among the last `maxTurns` (default 50) **and** it is newer than 7 days; `git gc --prune=now` at most weekly; `run` prunes after its turn. (h) A failed snapshot never blocks the tool: an `error` event with new code `CHECKPOINT_FAILED`. (i) Config keys `sessions.retentionDays` and `sessions.checkpoints.{enabled,maxTurns,maxFileSizeMb}` added to the Zod schema; `gen:schema` arrives in Task 4.1. | claude-code | Task 3.9 |
 
 ## Progress log
 
@@ -1618,6 +1619,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 3.6 | claude-code | `PermissionBroker` + `CoreAPI.answerPermission`; `permission.asked` with subject, preview (diffs via `ToolDef.preview`), suggested pattern, risk; five answers; project answers → `.samcode/config.local.jsonc` + `.gitignore`; asks queued per session and re-checked; interrupt cancels an open ask. 829 tests + 3 E2E (macOS) | TUI dialog is Task 4.x (S6.5) |
 | 2026-12-14 | 3.7 | claude-code | Mode on the session, passed by dispatch; `resolvePermissionMode` (flag/env/config, `AUTO_MODE_REFUSED`); `run` uses env/config; `git commit*`/`git push*` ask by default. 847 tests + 3 E2E (macOS) | AC3 badge → Task 4.6; Shift+Tab → Task 4.x; trust → 3.8 |
 | 2026-12-14 | 3.8 | claude-code | `TrustStore` (trust.json, subfolders, revoke), `TrustPolicy`, `CoreAPI.getTrust/setTrust/revokeTrust` ([S05] §4 updated), project permission layers restricted when untrusted; fixed restricted `protectedBranches` weakening the hard deny. 862 tests + 3 E2E (macOS) | 2 CODEOWNERS approvals (security path); trust prompt UI → Task 4.x, revoke UI → Task 4.11 |
+| 2026-12-14 | 3.9 | claude-code | `CheckpointStore` (shadow bare git + copy fallback), snapshots before edit tools and (lazily) before bash in build, `checkpoint.created`, restore API, retention + weekly gc; `run` wired. 877 tests + 3 E2E; Node bundle run created 2 checkpoints and left the user repo unchanged (macOS) | 3-OS run (D16); `/undo`/`/rewind` → Task 5.8 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

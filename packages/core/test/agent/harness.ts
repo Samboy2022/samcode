@@ -1,9 +1,11 @@
 /** Shared setup for loop tests: temp project, bus recorder, session, mock model, runner. */
+
 import { vi } from 'vitest';
 import { AgentRunner, type AgentRunnerOptions } from '../../src/agent/runner.js';
 import type { ModelRef } from '../../src/api/types.js';
 import { EventBus } from '../../src/bus/bus.js';
 import type { SamCodeEvent } from '../../src/bus/events.js';
+import type { CheckpointStore } from '../../src/checkpoint/store.js';
 import { StubPermissionEngine } from '../../src/permission/engine.js';
 import { SessionManager } from '../../src/session/manager.js';
 import { tempProject } from '../fixtures.js';
@@ -11,7 +13,12 @@ import { MockLanguageModel, type MockScriptEntry } from '../mock-model.js';
 
 export function harness(
   script: MockScriptEntry[] | Record<string, MockScriptEntry[]>,
-  options: Partial<AgentRunnerOptions> & { model?: ModelRef; files?: Record<string, string> } = {},
+  options: Partial<AgentRunnerOptions> & {
+    model?: ModelRef;
+    files?: Record<string, string>;
+    /** Builds the runner's CheckpointStore once the project folder exists. */
+    withCheckpoints?: (projectDir: string) => CheckpointStore;
+  } = {},
 ) {
   const project = tempProject(options.files ?? { 'a.txt': 'alpha\n', 'b.txt': 'beta\n' });
   const bus = new EventBus();
@@ -29,6 +36,8 @@ export function harness(
     return m;
   });
   const sleeps: number[] = [];
+  const { withCheckpoints, ...runnerOptions } = options;
+  const checkpoints = withCheckpoints?.(project.dir);
   const runner = new AgentRunner({
     models: { getModel },
     permissions: new StubPermissionEngine('allow'),
@@ -36,12 +45,14 @@ export function harness(
     bus,
     retry: { sleep: async (ms) => void sleeps.push(ms), random: () => 0 },
     truncateDir: project.path('.tmp'),
-    ...options,
+    ...(checkpoints ? { checkpoints } : {}),
+    ...runnerOptions,
   });
   const run = (text: string, signal = new AbortController().signal) =>
     runner.runTurn(session, { parts: [{ type: 'text', text }] }, signal);
   const types = () => events.map((e) => e.type).filter((t) => t !== 'session.updated');
   return {
+    checkpoints,
     project,
     bus,
     events,

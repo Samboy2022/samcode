@@ -3,14 +3,18 @@
  * goes through the permission engine (golden rule 1). Consecutive read-only calls of a step run in
  * parallel (max 8); every other call runs alone, in the order the model asked.
  */
+
 import type { PermissionAnswer, ToolCallPart } from '../api/types.js';
 import type { EventBus } from '../bus/bus.js';
+import type { CheckpointStore } from '../checkpoint/store.js';
 import type { PermissionEngine } from '../permission/engine.js';
 import type { Session } from '../session/session.js';
 import { shellCwd } from '../tool/bash/background.js';
 import type { ToolRegistry } from '../tool/registry.js';
+import { resolvePath } from '../tool/shared/paths.js';
 import { truncateOutput } from '../tool/truncate.js';
 import type { PermissionSubject, Question, ToolDef } from '../tool/types.js';
+import { ERROR_CODES } from '../util/errors.js';
 import { newId } from '../util/id.js';
 
 export const MAX_PARALLEL = 8;
@@ -28,6 +32,10 @@ export interface DispatchCall {
 export interface DispatchContext {
   session: Session;
   messageId: string;
+  turnId?: string;
+  /** The turn's agent; whole-tree snapshots before bash only in `build` ([S08] §4). */
+  agent?: string;
+  checkpoints?: CheckpointStore;
   cwd: string;
   tools: ToolRegistry;
   permissions: PermissionEngine;
@@ -200,12 +208,56 @@ async function prepare(ctx: DispatchContext, call: DispatchCall): Promise<Prepar
   return { ...p, tool, input: parsed.data };
 }
 
+/** Snapshot what the call may change, before it runs ([S08] §4). Never blocks the tool on failure. */
+async function checkpoint(ctx: DispatchContext, p: Prepared, tool: ToolDef): Promise<void> {
+  const store = ctx.checkpoints;
+  if (store === undefined || tool.readOnly) return;
+  const who = { sessionId: ctx.session.id, callId: p.call.callId, ...(ctx.turnId ? { turnId: ctx.turnId } : {}) };
+  try {
+    if (tool.category === 'edit') {
+      const paths = (tool.affectedPaths?.(p.input) ?? []).map((f) => resolvePath(ctx.cwd, f));
+      if (paths.length === 0) return;
+      const c = await store.snapshot({ ...who, paths });
+      p.part.checkpointId = c.id;
+      ctx.bus?.emit(
+        'checkpoint.created',
+        { checkpointId: c.id, callId: p.call.callId, paths: [...c.present, ...c.absent] },
+        { sessionId: ctx.session.id },
+      );
+    } else if (
+      tool.name === 'bash' &&
+      (ctx.agent ?? ctx.session.agent) === 'build' &&
+      ctx.session.permissionMode !== 'plan'
+    ) {
+      const { checkpoint: c, reused } = await store.snapshotTree({ ...who, signal: ctx.signal });
+      p.part.checkpointId = c.id;
+      if (!reused)
+        ctx.bus?.emit(
+          'checkpoint.created',
+          { checkpointId: c.id, callId: p.call.callId, paths: ['.'] },
+          { sessionId: ctx.session.id },
+        );
+    }
+  } catch (err) {
+    ctx.bus?.emit(
+      'error',
+      {
+        code: 'CHECKPOINT_FAILED',
+        message: `No checkpoint before ${tool.name}: ${(err as Error).message}`,
+        hint: ERROR_CODES.CHECKPOINT_FAILED.hint,
+      },
+      { sessionId: ctx.session.id },
+    );
+  }
+}
+
 async function execute(ctx: DispatchContext, p: Prepared): Promise<void> {
   const tool = p.tool as ToolDef;
   Object.assign(p.part, { state: 'running', startedAt: (ctx.now?.() ?? new Date()).toISOString() });
   ctx.session.setPart(ctx.messageId, p.call.index, structuredClone(p.part), { persist: false });
   ctx.bus?.emit('tool.started', { messageId: ctx.messageId, callId: p.call.callId }, { sessionId: ctx.session.id });
   try {
+    await checkpoint(ctx, p, tool);
     const result = await tool.execute(p.input, {
       session: ctx.session,
       cwd: ctx.cwd,
