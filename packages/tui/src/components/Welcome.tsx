@@ -2,7 +2,7 @@
  * Welcome box at the top of the conversation (owner request, 2026-12-14): the large SAMCODE
  * wordmark in brand colours ([S03] §1), tagline and version, then the session summary: model,
  * provider, reasoning effort, agent and project. Narrow terminals (< 50 cols) and `--plain` get the
- * one-line wordmark `✦ samcode` instead of the block letters.
+ * one-line wordmark `✦ samcode` instead of the block letters (4 rows, star on the left).
  */
 import { Box, Text } from 'ink';
 import { t } from '../i18n/en.js';
@@ -34,8 +34,8 @@ export function Welcome(props: {
   const { info } = props;
   const ascii = glyphs.brand === '*';
   const mark = wordmark(ascii);
-  // Border (2) + padding (4).
-  const big = !plain && props.width - 6 >= mark.width;
+  // Border (2) + padding (4) + star column (3).
+  const big = !plain && props.width - 9 >= mark.width;
   const modelId = info.model ? info.model.split('/').slice(1).join('/') || info.model : undefined;
   const rows: [string, string, string?][] = [
     [
@@ -61,14 +61,25 @@ export function Welcome(props: {
     >
       {big ? (
         <>
-          <Text color={c('accent')}>{glyphs.brand}</Text>
-          {mark.sam.map((row, i) => (
-            <Text key={`w${row}${mark.code[i]}`} wrap="truncate-end">
-              <Text color={c('primary')}>{row}</Text>
-              {'  '}
-              <Text color={c('accent')}>{mark.code[i]}</Text>
-            </Text>
-          ))}
+          <Box flexDirection="row">
+            {/* The brand star, level with the middle of the letters. */}
+            <Box flexDirection="column" marginRight={2}>
+              {mark.sam.map((row, i) => (
+                <Text key={`s${row}`} color={c('accent')} bold>
+                  {i === 1 ? glyphs.brand : ' '}
+                </Text>
+              ))}
+            </Box>
+            <Box flexDirection="column">
+              {mark.sam.map((row, i) => (
+                <Text key={`w${row}${mark.code[i]}`} wrap="truncate-end">
+                  <Text color={c('primary')}>{row}</Text>
+                  {'  '}
+                  <Text color={c('accent')}>{mark.code[i]}</Text>
+                </Text>
+              ))}
+            </Box>
+          </Box>
         </>
       ) : null}
       <Box justifyContent="space-between" marginTop={big ? 1 : 0}>

@@ -27,12 +27,15 @@ function draw(width: number, ui: { asciiOnly?: boolean; plain?: boolean } = {}, 
 }
 
 describe('welcome box', () => {
-  it('draws the 5-row SAMCODE wordmark in a box with the session summary', () => {
+  it('draws the 4-row SAMCODE wordmark with the star in a box with the session summary', () => {
     const out = draw(80);
     const lines = out.split('\n');
     expect(lines[0]).toMatch(/^╭─+╮$/);
     expect(out).toContain('✦');
-    expect(lines.filter((l) => l.includes('█')).length).toBe(5);
+    const logo = lines.filter((l) => /[█▀▄]/.test(l));
+    expect(logo).toHaveLength(4);
+    // The star sits on the logo's second row, left of the letters.
+    expect(logo[1]).toMatch(/│\s+✦\s+[█▀▄]/);
     for (const s of [
       'v0.4.0',
       'the open-source coding agent',
@@ -51,11 +54,11 @@ describe('welcome box', () => {
 
   it('falls back to the one-line wordmark when narrow, and to # in ASCII mode', () => {
     const narrow = draw(40);
-    expect(narrow).not.toContain('█');
+    expect(narrow).not.toMatch(/[█▀▄]/);
     expect(narrow).toContain('✦ samcode');
     const ascii = draw(80, { asciiOnly: true });
-    expect(ascii).toContain('#####');
-    expect(ascii).not.toContain('█');
+    expect(ascii).toContain('####');
+    expect(ascii).not.toMatch(/[█▀▄]/);
   });
 
   it('shows defaults when no model or effort is set', () => {
@@ -68,6 +71,8 @@ describe('welcome box', () => {
     const m = wordmark();
     expect(new Set(m.sam.map((r) => r.length)).size).toBe(1);
     expect(new Set(m.code.map((r) => r.length)).size).toBe(1);
-    expect(m.width).toBeLessThanOrEqual(74);
+    // About 30 % smaller than the first 5 × 43 version.
+    expect(m.sam).toHaveLength(4);
+    expect(m.width * 4).toBeLessThanOrEqual(0.7 * 5 * 43);
   });
 });

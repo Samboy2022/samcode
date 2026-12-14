@@ -1,11 +1,12 @@
 /**
  * Finished items (rendered once into `<Static>`) and the live assistant message ([S11] §1). Plain
- * text for now; Markdown rendering replaces `AssistantText` in Task 4.4.
+ * Replies are rendered as Markdown (Task 4.4) behind the brand star.
  */
-import { Box, Text } from 'ink';
+import { Box, Text, useWindowSize } from 'ink';
 import type { DoneItem, LiveMessage, NoteTone } from '../state/reducer.js';
 import { useTheme } from '../theme/context.js';
 import type { TokenName } from '../theme/tokens.js';
+import { Markdown } from './markdown/Markdown.js';
 import { ToolCard } from './ToolCard.js';
 import { Welcome, type WelcomeInfo } from './Welcome.js';
 
@@ -16,11 +17,17 @@ const TONE: Record<NoteTone, TokenName> = {
   error: 'danger',
 };
 
+/** An assistant reply: `✦` then the Markdown, indented under it. */
 export function AssistantText(props: { text: string }) {
-  const { theme } = useTheme();
+  const { theme, glyphs } = useTheme();
+  const { columns } = useWindowSize();
+  const width = Math.max(20, (columns || 80) - 4);
   return (
-    <Box paddingLeft={2}>
-      <Text color={theme.color('text')}>{props.text}</Text>
+    <Box flexDirection="row">
+      <Text color={theme.color('accent')}>{glyphs.brand} </Text>
+      <Box flexDirection="column" width={width}>
+        <Markdown text={props.text} width={width} />
+      </Box>
     </Box>
   );
 }

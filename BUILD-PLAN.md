@@ -902,10 +902,10 @@ Update this table whenever a task changes state (R10).
 **Meta:** P0 · 5 pts · Depends on 4.2, 4.3 · FRs FR-7.2
 📚 **Specs:** [S04] S6.2 · [S03] §4 (typography), §2 (`md.*`, `syntax.*` tokens) · [S11] §1 (incremental re-parse)
 ♻️ **Prototype:** keep `EXT_LANG` / `languageFor()` from `src/markdown.ts` (move to `components/markdown/lang.ts`). Replace `marked-terminal` + `cli-highlight` with a `marked` lexer → custom Ink renderer + lazy `shiki`.
-- [ ] `components/Markdown.tsx`: headings, lists, tables, quotes, links (OSC 8 when supported), inline code, emphasis
-- [ ] Code block: single border, language label top-right, optional line numbers (`ui.codeLineNumbers`)
+- [ ] `components/Markdown.tsx`: headings, lists, tables, quotes, links (OSC 8 when supported), inline code, emphasis — done early on owner request except OSC 8 links · 2026-12-14 · claude-code
+- [ ] Code block: single border, language label top-right, optional line numbers (`ui.codeLineNumbers`) — border + label done; line numbers open
 - [ ] `shiki` lazy-loaded with on-demand languages; theme `syntax` mapping
-- [ ] Incremental streaming: re-render only the last block
+- [x] Incremental streaming: re-render only the last block — 2026-12-14 · claude-code (top-level blocks memoised on their source)
 - [ ] `string-width` for wide chars; never split grapheme clusters
 - [ ] AC tests 1–3 (render snapshots; lazy import check; incremental re-render count)
 
@@ -1638,6 +1638,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 4.2 follow-up | claude-code | Owner request: `/login [provider]` and `/logout [provider]` ([S11] §4) in the TUI: provider list with key status, masked key → verify → save, OpenRouter browser login, logout of stored keys; the CLI passes an `AuthBridge` (same AuthStore/verifyKey/OAuth as `samcode auth`); `ProviderRegistry.forget()` so a new key applies without restart; `/help` generated from the command list | D37 |
 | 2026-12-14 | 4.2 follow-up | claude-code | Owner request: placeholders for the 21 [S11] §4 commands not built yet, dimmed in the `/` list with their task, `/help` section "Coming later", running one names its task; `/` list scrolls (8 rows). Task 4.9 stub item ticked early | — |
 | 2026-12-14 | 4.2 follow-up | claude-code | Owner request: welcome box replaces the one-line banner: 5-row SAMCODE block wordmark (SAM primary, CODE accent), tagline + version, model name/id, provider, effort, agent, project/branch, hints; compact below 50 cols, `#` in ASCII mode, no box in plain mode; `ProviderRegistry.providerName()` | D38 |
+| 2026-12-14 | 4.4 (part) | claude-code | Owner request: replies rendered as Markdown (`marked` 18 lexer → Ink: headings, emphasis, strikethrough, inline code, links with URL, nested/ordered/task lists, quotes, tables with `string-width`, code blocks with border + language label, rules); blocks memoised for streaming; ✦ marks each reply. Welcome wordmark redrawn with half blocks: 4 × 36 (was 5 × 43, ~33 % smaller), ✦ beside it. Open in 4.4: shiki highlighting, OSC 8 links, code line numbers | — |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md
