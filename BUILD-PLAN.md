@@ -231,7 +231,7 @@ Update this table whenever a task changes state (R10).
 |---|---|---|---|---|---|---|
 | 0 — Baseline & migration prep | — | 5 | 5 | ✅ | 2026-12-09 | 2026-12-10 |
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
-| 2 — Providers & core loop | M1 | 10 | 1 | 🟨 | 2026-12-14 | |
+| 2 — Providers & core loop | M1 | 10 | 2 | 🟨 | 2026-12-14 | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 0 | ⬜ | | |
 | 4 — TUI, themes & settings | M3 | 12 | 0 | ⬜ | | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
@@ -463,18 +463,18 @@ Update this table whenever a task changes state (R10).
 **Meta:** P0 · 5 pts · Depends on 1.2, 2.1 · FRs FR-5.1, FR-15.1
 📚 **Specs:** [S04] S2.1 · [S09] §1, §2 (provider table) · [S07] §1.2 · [S02] FR-15.1
 ♻️ **Prototype:** replaces the `Anthropic` client + OpenRouter switch in `src/agent.ts` lines 9–16.
-- [ ] Add `ai` (AI SDK 7) to `core`; providers as optional deps loaded with dynamic `import()`
-- [ ] `core/src/provider/registry.ts`: `ProviderRegistry.getModel(ref: ModelRef): Promise<LanguageModel>`
-- [ ] Adapters for launch families: `anthropic`, `openai`, `google`, `openrouter`, `ollama` (OpenAI-compatible at `http://localhost:11434/v1`)
-- [ ] Remaining adapters from [S09] §2: `google-vertex`, `groq`, `deepseek`, `mistral`, `xai`, `azure`, `amazon-bedrock`, `together`, `fireworks`, `cerebras`, `lmstudio`
-- [ ] Reserve provider id `samcode` (gateway, openai-compatible) — resolves only when a cloud token exists ([S18] §2)
-- [ ] AC2 test: importing `core` does not import any `@ai-sdk/*` package (spy on module loading)
-- [ ] AC3 test: unknown provider → `SamCodeError PROVIDER_UNKNOWN` with the available list in `hint`
-- [ ] AC1: nightly smoke job stub (`.github/workflows/nightly.yml`) running a 3-step tool task per family (real keys, cheap models) — finish wiring in Task 2.6
+- [x] Add `ai` (AI SDK 7) to `core`; providers as optional deps loaded with dynamic `import()` (ai 7.1.5; 15 provider packages in `optionalDependencies`) — 2026-12-14 · claude-code
+- [x] `core/src/provider/registry.ts`: `ProviderRegistry.getModel(ref: ModelRef): Promise<LanguageModel>` — 2026-12-14 · claude-code
+- [x] Adapters for launch families: `anthropic`, `openai`, `google`, `openrouter`, `ollama` (OpenAI-compatible at `http://localhost:11434/v1`) — 2026-12-14 · claude-code
+- [x] Remaining adapters from [S09] §2: `google-vertex`, `groq`, `deepseek`, `mistral`, `xai`, `azure`, `amazon-bedrock`, `together`, `fireworks`, `cerebras`, `lmstudio` (`together` uses `@ai-sdk/togetherai`) — 2026-12-14 · claude-code
+- [x] Reserve provider id `samcode` (gateway, openai-compatible) — resolves only when a cloud token exists ([S18] §2) — 2026-12-14 · claude-code
+- [x] AC2 test: importing `core` does not import any `@ai-sdk/*` package (spy on module loading) (`test/provider/lazy-load.test.ts`; also keeps `ai` itself off the import path) — 2026-12-14 · claude-code
+- [x] AC3 test: unknown provider → `SamCodeError PROVIDER_UNKNOWN` with the available list in `hint` — 2026-12-14 · claude-code
+- [x] AC1: nightly smoke job stub (`.github/workflows/nightly.yml`) running a 3-step tool task per family (real keys, cheap models) — finish wiring in Task 2.6 (stub with 5-family matrix; actionlint clean) — 2026-12-14 · claude-code
 
 **Task DoD**
-- [ ] AC tests pass · lint/typecheck · docs page "Providers" stub · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · lint/typecheck · docs page "Providers" stub · changeset (`docs/user/providers.md`; macOS only, D16) — 2026-12-14 · claude-code
+- [x] Tracker + Progress log updated — 2026-12-14 · claude-code
 
 ### Task 2.3 — S2.2 OpenAI-compatible custom providers
 **Meta:** P0 · 3 pts · Depends on 2.2 · FRs FR-5.1
@@ -1588,6 +1588,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 1.4/1.5 | claude-code | Synced aa2f6aa (removed committed `*.bun-build` files). Re-checked D15: GitHub Actions still won't start (0 registered workflows, runs tied to a `BuildFailed` placeholder). No Docker or Rosetta on this machine, so other-OS binaries can't be checked locally. | Owner: fix Actions billing or make the repo public (D15). The 4×58 MB binaries are still in git history; purge them before going public. |
 | 2026-12-14 | Phase 1→2 | claude-code | D16 recorded (owner): Mac-first; Phase 1 closed except CI items; Phase 2 started | Windows/Linux checks pending D16 |
 | 2026-12-14 | 2.1 | claude-code | `SamCodeEvent` (22 names, spec-checked) + `EventBus` (filters, ordered re-entrant delivery, listener isolation); [S05] §5 types + Zod schemas (type-equality tested); `CoreAPI` + `InProcessCoreClient` stubs; `TurnStateMachine`; 166 tests, core 100 % lines (macOS) | D17; Windows/Linux pending D16. Next: Task 2.2 |
+| 2026-12-14 | 2.2 | claude-code | `ProviderRegistry` on AI SDK 7.1.5: 16 lazy adapters (factory per provider, cached, retried after a failed load), `samcode` reserved (cloud token only), `disabledProviders`/`enabledProviders`, `AUTH_FAILED` for missing keys, `CredentialSource` seam for Task 2.4; nightly.yml stub; 201 tests (macOS) | AC1 real-key run is Task 2.6 + owner secrets |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

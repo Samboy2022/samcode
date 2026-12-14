@@ -133,7 +133,7 @@ export interface CostTotals {
 }
 
 /** Why a model step ended. Mirrors the AI SDK finish reasons. */
-export type FinishReason = 'stop' | 'length' | 'content-filter' | 'tool-calls' | 'error' | 'other';
+export type FinishReason = 'stop' | 'length' | 'content-filter' | 'tool-calls' | 'error' | 'interrupted' | 'other';
 
 export interface SessionDetail extends SessionInfo {
   messages: Message[];

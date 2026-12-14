@@ -1,0 +1,39 @@
+# Nightly provider smoke test ([S09] §10, [S15] §1, Build Plan Task 2.2 AC1).
+# Runs a 3-step tool task against one cheap model per provider family with real keys from repo secrets.
+# Stub: the runner script and issue-on-failure step are wired in Task 2.6.
+name: nightly
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  provider-smoke:
+    name: provider smoke (${{ matrix.family }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - family: anthropic
+            model: anthropic/claude-haiku-5-5
+          - family: openai
+            model: openai/gpt-5-mini
+          - family: google
+            model: google/gemini-3-flash
+          - family: openrouter
+            model: openrouter/deepseek/deepseek-v4-flash
+          - family: ollama
+            model: ollama/qwen3:4b
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: smoke
+        run: echo "provider smoke for ${{ matrix.model }} is wired in Task 2.6"

@@ -29,7 +29,15 @@ export const ToolCallStateSchema = z.enum([
   'cancelled',
 ]);
 
-export const FinishReasonSchema = z.enum(['stop', 'length', 'content-filter', 'tool-calls', 'error', 'other']);
+export const FinishReasonSchema = z.enum([
+  'stop',
+  'length',
+  'content-filter',
+  'tool-calls',
+  'error',
+  'interrupted',
+  'other',
+]);
 
 export const TurnStateSchema = z.enum([
   'idle',

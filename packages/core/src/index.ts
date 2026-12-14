@@ -16,6 +16,22 @@ export {
   type SamCodeEventType,
   type Unsubscribe,
 } from './bus/events.js';
+export { isModelRef, parseModelRef } from './provider/model-ref.js';
+export {
+  BUILT_IN_PROVIDERS,
+  type ModelFactory,
+  type ProviderDef,
+  type ProviderSettings,
+  SAMCODE_PROVIDER_ID,
+} from './provider/providers.js';
+export {
+  type CredentialSource,
+  type CustomProviderSpec,
+  envCredentials,
+  type ModelOverride,
+  ProviderRegistry,
+  type ProviderRegistryOptions,
+} from './provider/registry.js';
 export {
   ACTIVE_TURN_STATES,
   canTransition,
