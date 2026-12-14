@@ -981,7 +981,7 @@ Update this table whenever a task changes state (R10).
 ♻️ **Prototype:** replaces the `/model`, `/clear`, `/help` `if/else` in `src/cli.tsx`.
 - [ ] `tui/src/commands/registry.ts` with name, aliases, description, args hint, handler
 - [ ] Wire now: `/help`, `/new` (`/clear`), `/model [ref]`, `/agent [name]`, `/think`, `/cost`, `/status`, `/permissions`, `/theme`, `/settings`, `/keys`, `/login`, `/logout`, `/doctor` (stub), `/quit` (`/exit`)
-- [ ] Register as "coming in Phase 5/6" stubs: `/resume`, `/rename`, `/export`, `/compact`, `/undo`, `/rewind`, `/init`, `/memory`, `/review`, `/mcp`, `/bug`, `/commit` (P1)
+- [x] Register as "coming in Phase 5/6" stubs: `/resume`, `/rename`, `/export`, `/compact`, `/undo`, `/rewind`, `/init`, `/memory`, `/review`, `/mcp`, `/bug`, `/commit` (P1) — 2026-12-14 · claude-code (owner request, early; also the 4.9 "wire now" ones not wired yet, each naming its task)
 - [ ] `/help` dialog + `?` on empty input lists commands + keybindings
 - [ ] Cost dialog (`/cost`) with session / today / month breakdown
 - [ ] Tests: each wired command dispatches correctly
@@ -1635,6 +1635,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 4.2 | claude-code | App shell: event reducer (`done`/`live`/flush, dialogs queue, todos, cost), batched `CoreClient` subscription (≤ 30 fps), `<Static>` + live region, header, tool cards with diff/output tail, input box (bracketed paste, history), status bar, todo panel, permission/question/model dialogs, minimal slash commands, i18n catalogue, `launchTui` (theme detection, live re-theme), `samcode [prompt]` with `--model/--yolo/--config/--plain`, git-root project dir, basic `setModel`. Prototype script 16/17 in a PTY (mock model); `packages/legacy/` removed. 1021 tests + 3 E2E (macOS) | D36. Open: AC2 (no-flicker in 3 terminals, owner), prototype #17 (real free model, needs approval), context % (4.6) |
 | 2026-12-14 | 4.2 follow-up | claude-code | Owner request: `/` in the input box lists the commands (filter by prefix, aliases, ↑↓, Tab completes, ⏎ runs, Esc closes without interrupting). Early part of the [S11] §4 `/` palette; the fuzzy Ctrl+K palette and full registry stay in Task 4.9 | — |
 | 2026-12-14 | 4.2 follow-up | claude-code | Owner request: `/login [provider]` and `/logout [provider]` ([S11] §4) in the TUI: provider list with key status, masked key → verify → save, OpenRouter browser login, logout of stored keys; the CLI passes an `AuthBridge` (same AuthStore/verifyKey/OAuth as `samcode auth`); `ProviderRegistry.forget()` so a new key applies without restart; `/help` generated from the command list | D37 |
+| 2026-12-14 | 4.2 follow-up | claude-code | Owner request: placeholders for the 21 [S11] §4 commands not built yet, dimmed in the `/` list with their task, `/help` section "Coming later", running one names its task; `/` list scrolls (8 rows). Task 4.9 stub item ticked early | — |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

@@ -37,6 +37,46 @@ describe('slash commands', () => {
     ]);
   });
 
+  it('has every [S11] §4 command; placeholders name their task when run', async () => {
+    const spec = [
+      'help',
+      'new',
+      'resume',
+      'rename',
+      'export',
+      'model',
+      'agent',
+      'think',
+      'compact',
+      'undo',
+      'rewind',
+      'init',
+      'memory',
+      'cost',
+      'status',
+      'permissions',
+      'mcp',
+      'theme',
+      'settings',
+      'keys',
+      'login',
+      'logout',
+      'commit',
+      'review',
+      'doctor',
+      'bug',
+      'quit',
+    ];
+    expect(
+      suggestCommands('/')
+        ?.map((c) => c.name)
+        .sort(),
+    ).toEqual([...spec].sort());
+    const { c, notes } = ctx();
+    await runSlashCommand('/undo', c);
+    expect(notes.at(-1)).toEqual(['/undo arrives in Build Plan Task 5.8.', 'info']);
+  });
+
   it('/help lists every command from the registry', () => {
     const help = helpText();
     for (const s of [
@@ -45,6 +85,8 @@ describe('slash commands', () => {
       '/login [provider]',
       '/logout [provider]',
       '/quit, /exit',
+      'Coming later',
+      '(Task 5.7)',
       'Keys:',
     ])
       expect(help).toContain(s);
@@ -69,11 +111,13 @@ describe('slash commands', () => {
 describe('/ menu suggestions', () => {
   const names = (text: string) => suggestCommands(text)?.map((c) => c.name);
   it('lists every command for a bare slash and filters by prefix, aliases after names', () => {
-    expect(names('/')).toEqual(['model', 'new', 'login', 'logout', 'help', 'quit']);
-    expect(names('/m')).toEqual(['model']);
+    // Working commands first, then the [S11] §4 placeholders.
+    expect(names('/')?.slice(0, 6)).toEqual(['model', 'new', 'login', 'logout', 'help', 'quit']);
+    expect(names('/')).toHaveLength(27);
+    expect(names('/m')).toEqual(['model', 'memory', 'mcp']);
     expect(names('/lo')).toEqual(['login', 'logout']);
-    expect(names('/c')).toEqual(['new']);
-    expect(names('/e')).toEqual(['quit']);
+    expect(names('/c')).toEqual(['new', 'cost', 'compact', 'commit']);
+    expect(names('/e')).toEqual(['quit', 'export']);
     expect(names('/zzz')).toEqual([]);
   });
   it('closes once there are arguments or the text is not a command', () => {

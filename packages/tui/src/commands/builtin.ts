@@ -23,7 +23,9 @@ export interface SlashCommand {
   description: MessageKey;
   /** Argument hint shown in the menu, e.g. `[provider/model]`. */
   args?: string;
-  run: (args: string, ctx: CommandContext) => Promise<void> | void;
+  /** Placeholder: the Build Plan task that brings it. Running it says so; the menu shows it dimmed. */
+  later?: string;
+  run?: (args: string, ctx: CommandContext) => Promise<void> | void;
 }
 
 /** `provider/model-id` (same rule as core's `isModelRef`). */
@@ -60,6 +62,28 @@ export const BUILTIN_COMMANDS: readonly SlashCommand[] = [
   },
   { name: 'help', description: 'command.help.desc', run: (_a, ctx) => ctx.note(helpText()) },
   { name: 'quit', aliases: ['exit'], description: 'command.quit.desc', run: (_a, ctx) => ctx.exit() },
+  // The rest of [S11] §4, so the whole set is visible; each says which task brings it.
+  { name: 'agent', description: 'command.agent.desc', args: '[name]', later: '4.9' },
+  { name: 'think', description: 'command.think.desc', args: '<off|low|medium|high>', later: '4.9' },
+  { name: 'cost', description: 'command.cost.desc', later: '4.9' },
+  { name: 'status', description: 'command.status.desc', later: '4.9' },
+  { name: 'permissions', description: 'command.permissions.desc', later: '4.9' },
+  { name: 'theme', description: 'command.theme.desc', later: '4.9' },
+  { name: 'keys', description: 'command.keys.desc', later: '4.9' },
+  { name: 'settings', description: 'command.settings.desc', later: '4.11' },
+  { name: 'init', description: 'command.init.desc', later: '5.2' },
+  { name: 'memory', description: 'command.memory.desc', later: '5.2' },
+  { name: 'compact', description: 'command.compact.desc', args: '[focus]', later: '5.5' },
+  { name: 'resume', description: 'command.resume.desc', later: '5.7' },
+  { name: 'rename', description: 'command.rename.desc', args: '<title>', later: '5.7' },
+  { name: 'export', description: 'command.export.desc', args: '[md|json] [path]', later: '5.7' },
+  { name: 'undo', description: 'command.undo.desc', later: '5.8' },
+  { name: 'rewind', description: 'command.rewind.desc', later: '5.8' },
+  { name: 'review', description: 'command.review.desc', later: '6.1' },
+  { name: 'mcp', description: 'command.mcp.desc', later: '6.4' },
+  { name: 'doctor', description: 'command.doctor.desc', later: '8.5' },
+  { name: 'bug', description: 'command.bug.desc', later: '8.5' },
+  { name: 'commit', description: 'command.commit.desc', later: '9.7' },
 ];
 
 /** `/help`: every command with its arguments, aliases and description, then the keys. */
@@ -67,8 +91,14 @@ export function helpText(commands: readonly SlashCommand[] = BUILTIN_COMMANDS): 
   const label = (c: SlashCommand) =>
     [`/${c.name}`, ...(c.aliases ?? []).map((a) => `/${a}`)].join(', ') + (c.args ? ` ${c.args}` : '');
   const width = Math.max(...commands.map((c) => label(c).length)) + 3;
-  const lines = commands.map((c) => `  ${label(c).padEnd(width)}${t(c.description)}`);
-  return [t('command.help.title'), ...lines, t('command.help.keys')].join('\n');
+  const line = (c: SlashCommand) => `  ${label(c).padEnd(width)}${t(c.description)}`;
+  const later = commands.filter((c) => c.later);
+  return [
+    t('command.help.title'),
+    ...commands.filter((c) => !c.later).map(line),
+    ...(later.length ? [t('command.help.later'), ...later.map((c) => `${line(c)}  (Task ${c.later})`)] : []),
+    t('command.help.keys'),
+  ].join('\n');
 }
 
 /**
@@ -85,7 +115,9 @@ export function suggestCommands(
   const q = (m[1] ?? '').toLowerCase();
   const byName = commands.filter((c) => c.name.startsWith(q));
   const byAlias = commands.filter((c) => !byName.includes(c) && c.aliases?.some((a) => a.startsWith(q)));
-  return [...byName, ...byAlias];
+  // Commands that work come before placeholders.
+  const hits = [...byName, ...byAlias];
+  return [...hits.filter((c) => !c.later), ...hits.filter((c) => c.later)];
 }
 
 /** Run `/name args`. Unknown names get the prototype's hint ([S11] §4, prototype check #13). */
@@ -95,6 +127,7 @@ export async function runSlashCommand(line: string, ctx: CommandContext, command
   const name = (m[1] ?? '').toLowerCase();
   const cmd = commands.find((c) => c.name === name || c.aliases?.includes(name));
   if (!cmd) return ctx.note(t('command.unknown', { name }), 'error');
+  if (!cmd.run) return ctx.note(t('command.later', { name: cmd.name, task: cmd.later ?? '?' }), 'info');
   try {
     await cmd.run((m[2] ?? '').trim(), ctx);
   } catch (err) {
