@@ -48,7 +48,8 @@ export type Dialog =
   | { kind: 'agent' }
   | { kind: 'theme' }
   | { kind: 'sessions' }
-  | { kind: 'login'; mode: 'login' | 'logout'; provider?: string };
+  | { kind: 'login'; mode: 'login' | 'logout'; provider?: string }
+  | { kind: 'info'; title: string; body: string };
 
 export interface UiState {
   sessionId?: string;

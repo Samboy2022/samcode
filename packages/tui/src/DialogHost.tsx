@@ -5,9 +5,10 @@
 import type { CoreAPI, ModelRef, PermissionAnswer } from '@samcode-code/core';
 import type { ReactNode } from 'react';
 import type { AuthBridge } from './auth/bridge.js';
-import type { CommandContext } from './commands/builtin.js';
+import type { CommandContext } from './commands/registry.js';
 import { AgentPicker } from './dialogs/AgentPicker.js';
 import { AskUser } from './dialogs/AskUser.js';
+import { InfoDialog } from './dialogs/InfoDialog.js';
 import { LoginDialog } from './dialogs/LoginDialog.js';
 import { ModelPicker, type ModelPrefsStore } from './dialogs/ModelPicker.js';
 import { PermissionDialog } from './dialogs/PermissionDialog.js';
@@ -105,5 +106,7 @@ export function DialogHost(p: DialogHostProps): ReactNode {
         note(t('session.resumeLater', { id }), 'info');
       }}
     />
+  ) : dialog?.kind === 'info' ? (
+    <InfoDialog title={dialog.title} body={dialog.body} width={width} onClose={() => p.close('info')} />
   ) : null;
 }

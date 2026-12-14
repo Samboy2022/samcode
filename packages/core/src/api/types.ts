@@ -152,6 +152,8 @@ export interface UserInput {
    * instead of failing with `TURN_IN_PROGRESS`. Ignored when the session is idle.
    */
   queue?: boolean;
+  /** Reasoning effort from this message on (`/think`, [S09] §7); kept for the session's later turns. */
+  reasoning?: 'off' | 'low' | 'medium' | 'high';
 }
 
 /** Returned by `prompt()` once the turn has started ([S14] §2 `202 { turnId }`); progress arrives as events. */

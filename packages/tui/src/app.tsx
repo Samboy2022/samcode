@@ -8,14 +8,16 @@ import { Box, Static, useApp, useInput, useWindowSize } from 'ink';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { AuthBridge } from './auth/bridge.js';
 import { subscribeBatched } from './client/in-process.js';
-import { BUILTIN_COMMANDS, type CommandContext, runSlashCommand } from './commands/builtin.js';
+import { BUILTIN_COMMANDS } from './commands/builtin.js';
+import { createCommandContext } from './commands/context.js';
+import { type HostInfo, type ReasoningEffort, runSlashCommand } from './commands/registry.js';
 import { InputBox } from './components/InputBox.js';
 import { DoneItemView, LiveRegion } from './components/Messages.js';
 import { type PermissionModeName, StatusBar } from './components/StatusBar.js';
 import { DOCK_WIDTH, TodoPanel, todoDocked, todosOpen } from './components/TodoPanel.js';
 import type { WelcomeInfo } from './components/Welcome.js';
 import { DialogHost } from './DialogHost.js';
-import { type ModelPrefsStore, pushRecent } from './dialogs/ModelPicker.js';
+import type { ModelPrefsStore } from './dialogs/ModelPicker.js';
 import { t } from './i18n/en.js';
 import type { InputServices } from './input/services.js';
 import { buildPrompt, shellNote, submitKind } from './input/submit.js';
@@ -24,7 +26,6 @@ import { useModelInfo, useQueuedMessages, useTurnNotifications } from './state/a
 import { type DoneItem, initialState, type NoteTone, reducer } from './state/reducer.js';
 import { useStaticGate } from './state/static-gate.js';
 import { useTheme } from './theme/context.js';
-import { themeNames } from './theme/engine.js';
 
 export interface AppProps {
   client: CoreAPI;
@@ -60,6 +61,8 @@ export interface AppProps {
   saveTheme?: (name: string) => Promise<void>;
   /** History, `@` files, `!` shell and image files for the input box. */
   input?: InputServices;
+  /** Version, config files and the cost ledger for `/status` and `/cost`. */
+  host?: HostInfo;
 }
 
 export function App(props: AppProps) {
@@ -121,66 +124,36 @@ export function App(props: AppProps) {
     return s.id;
   }, [client, props.cwd, note]);
 
-  const commands: CommandContext = {
-    note: (text, tone) => note(text, tone),
-    openModelPicker: () => dispatch({ type: 'openDialog', dialog: { kind: 'model' } }),
-    openPicker: async (kind) => {
-      // Agents come from core (Task 6.1); until then say so instead of opening an empty picker.
-      if (
-        kind === 'agent' &&
-        !(await Promise.resolve()
-          .then(() => client.listAgents())
-          .then(
-            () => true,
-            () => false,
-          ))
-      )
-        return note(t('agent.later'), 'info');
-      dispatch({ type: 'openDialog', dialog: { kind } });
-    },
-    setAgent: async (name) => {
-      const agents = await Promise.resolve()
-        .then(() => client.listAgents())
-        .catch(() => undefined);
-      if (!agents) return note(t('agent.later'), 'info');
-      if (!agents.some((a) => a.name === name && a.mode !== 'subagent'))
-        return note(t('agent.unknown', { agent: name }), 'error');
-      if (sessionRef.current) await client.setAgent(sessionRef.current, name);
-      setAgentName(name);
-      note(t('agent.set', { agent: name }), 'success');
-    },
-    setTheme: async (name) => {
-      if (!themeNames().includes(name)) return note(t('theme.unknown', { theme: name }), 'error');
-      setThemeName(name);
-      await (props.saveTheme ?? ((n: string) => client.updateConfig('user', { theme: n })))(name).catch((e: Error) =>
-        note(e.message, 'warning'),
-      );
-      note(t('theme.set', { theme: name }), 'success');
-    },
-    openLogin: (mode, provider) => {
-      if (!props.auth) return note(t('login.unavailable'), 'warning');
-      dispatch({ type: 'openDialog', dialog: { kind: 'login', mode, ...(provider ? { provider } : {}) } });
-    },
-    setModel: async (ref) => {
-      if (sessionRef.current) await client.setModel(sessionRef.current, ref);
-      dispatch({ type: 'model', model: ref });
-      modelRef.current = ref;
-      await props.saveModel?.(ref).catch((e: Error) => note(e.message, 'warning'));
-      const prefs = props.modelPrefs;
-      if (prefs)
-        void prefs.load().then(
-          (p) => prefs.save(pushRecent(p, ref)),
-          () => undefined,
-        );
-      note(t('model.set', { model: ref }), 'success');
-    },
-    newSession: async () => {
-      sessionRef.current = undefined;
-      const id = await ensureSession();
-      if (id) note(t('command.cleared', { id }), 'success');
-    },
-    exit: () => exit(),
-  };
+  const [reasoning, setReasoning] = useState<ReasoningEffort | undefined>(undefined);
+  const commands = createCommandContext({
+    client,
+    dispatch,
+    note,
+    sessionRef,
+    modelRef,
+    ensureSession,
+    setAgentName,
+    setThemeName,
+    setReasoning,
+    exit,
+    hasAuth: props.auth !== undefined,
+    snapshot: () => ({
+      cwd: props.cwd,
+      agent,
+      mode: props.mode ?? 'default',
+      ...(sessionRef.current ? { sessionId: sessionRef.current } : {}),
+      ...(state.model ? { model: state.model } : {}),
+      ...(reasoning ? { reasoning } : {}),
+      ...(state.cost ? { cost: state.cost } : {}),
+      ...(state.contextTokens !== undefined && contextWindow
+        ? { context: { used: state.contextTokens, window: contextWindow } }
+        : {}),
+    }),
+    ...(props.saveModel ? { saveModel: props.saveModel } : {}),
+    ...(props.saveTheme ? { saveTheme: props.saveTheme } : {}),
+    ...(props.modelPrefs ? { modelPrefs: props.modelPrefs } : {}),
+    ...(props.host ? { host: props.host } : {}),
+  });
 
   const runShell = async (command: string): Promise<void> => {
     const run = props.input?.runShell;
@@ -197,7 +170,7 @@ export function App(props: AppProps) {
 
   const submit = async (text: string): Promise<void> => {
     const kind = submitKind(text);
-    if (kind === 'command') return runSlashCommand(text, commands);
+    if (kind === 'command') return runSlashCommand(text, commands, BUILTIN_COMMANDS);
     if (kind === 'shell') return runShell(text.trimStart().slice(1).trim());
     if (kind === 'memory') return note(t('memory.later'), 'info');
     try {
@@ -212,11 +185,11 @@ export function App(props: AppProps) {
       // Typed while the agent works: queued for the next step boundary (FR-2.9).
       if (state.busy) {
         setQueued((q) => [...q, text]);
-        await client.prompt(sessionId, { parts: built.parts, queue: true });
+        await client.prompt(sessionId, { parts: built.parts, queue: true, ...(reasoning ? { reasoning } : {}) });
         return;
       }
       dispatch({ type: 'submitted' });
-      await client.prompt(sessionId, { parts: built.parts });
+      await client.prompt(sessionId, { parts: built.parts, ...(reasoning ? { reasoning } : {}) });
     } catch (err) {
       const e = err as Error & { hint?: string };
       dispatch({
@@ -351,6 +324,11 @@ export function App(props: AppProps) {
                 // Ctrl+D on an empty input quits ([S03] §7).
                 if (key.ctrl && input === 'd' && empty) {
                   exit();
+                  return true;
+                }
+                // `?` on an empty input opens help ([S11] §4).
+                if (input === '?' && empty && !key.ctrl && !key.meta) {
+                  void runSlashCommand('/help', commands, BUILTIN_COMMANDS);
                   return true;
                 }
                 return undefined;

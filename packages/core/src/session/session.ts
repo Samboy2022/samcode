@@ -62,6 +62,8 @@ export class Session {
   archived = false;
   /** Permission mode ([S08] §3.4). Runtime state, not saved: a resumed session starts in the configured mode. */
   permissionMode: SessionPermissionMode = 'default';
+  /** Reasoning effort set with `/think` (`UserInput.reasoning`); runtime only, like the mode. */
+  reasoning: UserInput['reasoning'];
   updatedAt: string;
   messages: Message[] = [];
   todos: TodoItem[] = [];

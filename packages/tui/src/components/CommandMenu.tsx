@@ -3,7 +3,7 @@
  * selection; placeholders are dimmed with the task that brings them. The fuzzy palette is Task 4.9.
  */
 import { Box, Text } from 'ink';
-import type { SlashCommand } from '../commands/builtin.js';
+import type { SlashCommand } from '../commands/registry.js';
 import { t } from '../i18n/en.js';
 import { useTheme } from '../theme/context.js';
 

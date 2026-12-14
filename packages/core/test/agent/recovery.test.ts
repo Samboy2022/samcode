@@ -100,6 +100,19 @@ describe('S2.6 AC3: reasoning controls', () => {
     });
   });
 
+  it('/think: UserInput.reasoning overrides the configured effort and sticks for the session', async () => {
+    const h = harness([text('a'), text('b')], { model: 'openai/gpt-x', reasoning: 'low' });
+    await h.runner.runTurn(
+      h.session,
+      { parts: [{ type: 'text', text: 'go' }], reasoning: 'high' },
+      new AbortController().signal,
+    );
+    await h.run('again');
+    expect(h.mock.calls[0]?.providerOptions).toEqual({ openai: { reasoningEffort: 'high' } });
+    expect(h.mock.calls[1]?.providerOptions).toEqual({ openai: { reasoningEffort: 'high' } });
+    expect(h.session.reasoning).toBe('high');
+  });
+
   it('unsupported → one notice per session and model, not per step', async () => {
     const h = harness([text('a'), text('b')], { model: 'groq/llama', reasoning: 'high' });
     await h.run('one');

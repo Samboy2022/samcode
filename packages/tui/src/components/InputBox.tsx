@@ -7,7 +7,7 @@
  */
 import { Box, type Key, Text, useStdin } from 'ink';
 import { useEffect, useRef, useState } from 'react';
-import { type SlashCommand, suggestCommands } from '../commands/builtin.js';
+import { type SlashCommand, suggestCommands } from '../commands/registry.js';
 import { t } from '../i18n/en.js';
 import { editInEditor, editorCommand } from '../input/editor.js';
 import { pushHistory, searchHistory } from '../input/history.js';

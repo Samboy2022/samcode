@@ -233,7 +233,7 @@ Update this table whenever a task changes state (R10).
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
 | 2 — Providers & core loop | M1 | 10 | 6 | 🟨 | 2026-12-14 | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 12 | 🟨 (macOS done; 3-OS runs + CODEOWNERS approvals open, D16) | 2026-12-14 | |
-| 4 — TUI, themes & settings | M3 | 12 | 8 | 🟨 | 2026-12-14 | |
+| 4 — TUI, themes & settings | M3 | 12 | 9 | 🟨 | 2026-12-14 | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
 | 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
 | 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
@@ -979,16 +979,16 @@ Update this table whenever a task changes state (R10).
 **Meta:** P0 · 3 pts · Depends on 4.7, 4.8 · FRs FR-7.4
 📚 **Specs:** [S11] §4 (full command table) · [S03] §7 · [S05] §4 (`listCommands`)
 ♻️ **Prototype:** replaces the `/model`, `/clear`, `/help` `if/else` in `src/cli.tsx`.
-- [ ] `tui/src/commands/registry.ts` with name, aliases, description, args hint, handler
-- [ ] Wire now: `/help`, `/new` (`/clear`), `/model [ref]`, `/agent [name]`, `/think`, `/cost`, `/status`, `/permissions`, `/theme`, `/settings`, `/keys`, `/login`, `/logout`, `/doctor` (stub), `/quit` (`/exit`)
+- [x] `tui/src/commands/registry.ts` with name, aliases, description, args hint, handler — 2026-12-14 · claude-code
+- [x] Wire now: `/help`, `/new` (`/clear`), `/model [ref]`, `/agent [name]`, `/think`, `/cost`, `/status`, `/permissions`, `/theme`, `/settings`, `/keys`, `/login`, `/logout`, `/doctor` (stub), `/quit` (`/exit`) — 2026-12-14 · claude-code (`/settings` opens the screen built in Task 4.11; `/doctor` stays a stub naming Task 8.5)
 - [x] Register as "coming in Phase 5/6" stubs: `/resume`, `/rename`, `/export`, `/compact`, `/undo`, `/rewind`, `/init`, `/memory`, `/review`, `/mcp`, `/bug`, `/commit` (P1) — 2026-12-14 · claude-code (owner request, early; also the 4.9 "wire now" ones not wired yet, each naming its task)
-- [ ] `/help` dialog + `?` on empty input lists commands + keybindings
-- [ ] Cost dialog (`/cost`) with session / today / month breakdown
-- [ ] Tests: each wired command dispatches correctly
+- [x] `/help` dialog + `?` on empty input lists commands + keybindings — 2026-12-14 · claude-code
+- [x] Cost dialog (`/cost`) with session / today / month breakdown — 2026-12-14 · claude-code (session / today / month / by model from the CLI’s cost ledger (`HostInfo.costReport`), D43)
+- [x] Tests: each wired command dispatches correctly — 2026-12-14 · claude-code (`test/components/registry.test.tsx`, `commands.test.ts`, core `/think` test, CLI `host-info.test.ts`)
 
 **Task DoD**
-- [ ] Tests pass · changeset
-- [ ] Tracker + Progress log updated
+- [x] Tests pass · changeset — 2026-12-14 · claude-code
+- [x] Tracker + Progress log updated — 2026-12-14 · claude-code
 
 ### Task 4.10 — S6.7 First-run wizard
 **Meta:** P0 · 5 pts · Depends on 4.7, 2.4, 4.3 · FRs FR-1.5, FR-14.1 (prompt)
@@ -1590,6 +1590,7 @@ Add a row whenever a spec is unclear, two specs conflict, or you deviate from th
 | D40 | 2026-12-14 | Ctrl+E and `<Static>` (Task 4.5) | Finished cards are in `<Static>` and cannot be redrawn, so Ctrl+E toggles the last card while it is still live and otherwise prints the last finished card again below, in full. Ctrl+E no longer moves to the line end in the input box (End does), because [S03] §7 gives it to expand. | claude-code | Task 4.5 |
 | D41 | 2026-12-14 | Model picker key and pick-lists (Task 4.7) | Ctrl+M sends the same byte as Enter (CR) in terminals without the kitty keyboard protocol, so the model picker opens with Ctrl+O, the alternative [S03] §7 names. Favourite and recent models live in `<state>/model-prefs.json` (written by the CLI), not in config, because they are usage history rather than settings. | claude-code | Task 4.7 |
 | D42 | 2026-12-14 | Message queueing and `!` shell (Task 4.8) | (a) `prompt()` still allows one turn at a time (server 409 semantics kept); `UserInput.queue: true` queues instead, and the runner drains the queue at each step boundary and also when the model would finish, so a queued message is answered in the same turn. Leftovers (interrupt, error) are dropped by core and restored into the input by the TUI. (b) `!command` is the user’s own command, so it does not go through `PermissionEngine.check()` (not a tool call, never seen by the model), but core’s hard-deny list still refuses it. (c) Input history and model prefs are host files in `<state>/`, written by the CLI. | claude-code | Task 4.8 |
+| D43 | 2026-12-14 | `/think` and `/cost` without new CoreAPI methods (Task 4.9) | (a) `/think` sends `UserInput.reasoning` with each prompt; the runner stores it on the session (runtime only, like the permission mode) and it beats the configured `reasoning.effort`. A per-message field fits the existing per-message `agent`/`model` and needs no new endpoint. (b) `/cost` reads the CostTracker ledger through a host `HostInfo.costReport(sessionId)` passed by the CLI, as `/status` does for version and config files. A remote client (Phase 7) gets a `getCost` method then, if needed; until then the dialog falls back to the session totals from `cost.updated` events. | claude-code | Task 4.9 |
 
 ## Progress log
 
@@ -1648,6 +1649,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 4.6 | claude-code | Status bar: agent · model, mode badge (YOLO/PLAN/EDITS), context meter from the last step’s input tokens / catalogue window, ↑↓ tokens, cost est.; < 100 cols no tokens, < 80 short model; `ui.showCost`/`showTokens`. Todo panel boxed, docked right ≥ 120 cols, Ctrl+T hides. Notifications (bell / OS) when a turn > 30 s ends or asks permission. `ui.diffStyle` honoured. Dirty `●` after the branch. CLI passes the permission mode instead of a YOLO badge | |
 | 2026-12-14 | 4.7 | claude-code | Shared fuzzy `Picker` (fuzzysort, groups, secondary column, tags, live `onMove`); ModelPicker groups Favourites/Recent/provider, context + price + tags, Tab ★ (prefs file in state dir), Ctrl+O; AgentPicker (graceful until Task 6.1); ThemePicker with live preview through the theme context, ⏎ saves to user config; SessionPicker shell; PermissionDialog DiffView/domain previews + editable rule; AskUser multiple; dialogs moved to `DialogHost.tsx` (app.tsx < 400 lines). PTY: /theme preview + save | D41 |
 | 2026-12-14 | 4.8 | claude-code | Input box: placeholder with prefixes, persisted history (↑/↓, Ctrl+R), Ctrl+G $EDITOR, `@` fuzzy file menu (walk with .gitignore + `ignore`), `!` shell via core `runUserShell` (hard-deny list), `#` placeholder, image attachments from `@x.png` and dropped paths (vision check), queued messages (core `UserInput.queue` + `drainQueuedUserMessages` at step boundaries; leftovers restored into the input), Esc Esc clears, Ctrl+D quits. App effects moved to `state/app-hooks.ts`. PTY: `!echo`, `@rout`→Tab, history file | D42 |
+| 2026-12-14 | 4.9 | claude-code | Slash command registry (`commands/registry.ts`: types, parsing, menu, help lines; `builtin.ts` the list; `info.ts` the info commands; `context.ts` the App’s command context). Wired `/think` (core `UserInput.reasoning`, kept per session), `/cost` (session/today/month/by model), `/status`, `/permissions`, `/keys`, `/help` + `?` as a scrolling info dialog. PTY: `?`, `/status`, `/cost` | D43 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

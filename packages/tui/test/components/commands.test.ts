@@ -1,5 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
-import { type CommandContext, helpText, runSlashCommand, suggestCommands } from '../../src/commands/builtin.js';
+import { BUILTIN_COMMANDS } from '../../src/commands/builtin.js';
+import {
+  type CommandContext,
+  commandLines,
+  runSlashCommand as runWith,
+  suggestCommands as suggestWith,
+} from '../../src/commands/registry.js';
+
+const runSlashCommand = (line: string, c: CommandContext) => runWith(line, c, BUILTIN_COMMANDS);
+const suggestCommands = (text: string) => suggestWith(text, BUILTIN_COMMANDS);
+const helpText = () => commandLines(BUILTIN_COMMANDS).join('\n');
 
 function ctx() {
   const notes: [string, string | undefined][] = [];
@@ -12,6 +22,14 @@ function ctx() {
     setAgent: vi.fn(async () => undefined),
     setTheme: vi.fn(async () => undefined),
     newSession: vi.fn(async () => undefined),
+    setReasoning: vi.fn(),
+    showInfo: vi.fn(),
+    snapshot: () => ({ cwd: '/w', agent: 'build', mode: 'default' }),
+    client: {
+      getConfig: async () => ({}),
+      listProviders: async () => [],
+      mcpStatus: async () => [],
+    },
     exit: vi.fn(),
   };
   return { c, notes };
@@ -104,7 +122,6 @@ describe('slash commands', () => {
       '/quit, /exit',
       'Coming later',
       '(Task 5.7)',
-      'Keys:',
     ])
       expect(help).toContain(s);
   });
@@ -133,7 +150,7 @@ describe('/ menu suggestions', () => {
     expect(names('/')).toHaveLength(27);
     expect(names('/m')).toEqual(['model', 'memory', 'mcp']);
     expect(names('/lo')).toEqual(['login', 'logout']);
-    expect(names('/c')).toEqual(['new', 'cost', 'compact', 'commit']);
+    expect(names('/c')).toEqual(['cost', 'new', 'compact', 'commit']);
     expect(names('/e')).toEqual(['quit', 'export']);
     expect(names('/zzz')).toEqual([]);
   });

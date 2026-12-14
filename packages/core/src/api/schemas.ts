@@ -142,6 +142,7 @@ export const UserInputSchema = z.object({
   agent: z.string().optional(),
   model: ModelRefSchema.optional(),
   queue: z.boolean().optional(),
+  reasoning: z.enum(['off', 'low', 'medium', 'high']).optional(),
 });
 
 export const TurnHandleSchema = z.object({ sessionId: z.string(), turnId: z.string() });

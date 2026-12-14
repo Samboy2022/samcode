@@ -97,6 +97,7 @@ export class AgentRunner {
     // The step being streamed, so an interrupt can mark its message.
     let current: { messageId: string; added: () => boolean } | undefined;
     const agent = input.agent ?? session.agent;
+    if (input.reasoning) session.reasoning = input.reasoning;
     const usage = zeroUsage();
     let model: ModelRef = input.model ?? session.model;
     const fallbacks = [...(o.fallbackModels ?? [])];
@@ -336,11 +337,12 @@ export class AgentRunner {
   ): Promise<StepResult> {
     const o = this.#o;
     const provider = parseModelRef(ref)?.provider ?? ref;
-    const reasoning = reasoningOptions(provider, o.reasoning ?? 'off', o.modelInfo?.(ref));
+    const effort = session.reasoning ?? o.reasoning ?? 'off';
+    const reasoning = reasoningOptions(provider, effort, o.modelInfo?.(ref));
     if (reasoning.unsupported && !this.#noticed.has(`${session.id}:${ref}`)) {
       this.#noticed.add(`${session.id}:${ref}`);
       session.note(
-        `${ref} does not support reasoning controls; /think ${o.reasoning} is ignored for it.`,
+        `${ref} does not support reasoning controls; /think ${effort} is ignored for it.`,
         newId('msg'),
         session.agent,
       );
