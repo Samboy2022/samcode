@@ -7,11 +7,12 @@
  */
 import { Box, Text } from 'ink';
 import { Lexer, type Token, type Tokens } from 'marked';
-import { memo, useMemo } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import stringWidth from 'string-width';
 import { useTheme } from '../../theme/context.js';
 import type { Theme } from '../../theme/engine.js';
 import type { Glyphs } from '../../theme/glyphs.js';
+import { type CodeSpan, cachedHighlight, grammarFor, highlight } from './highlight.js';
 import { decode, Inline, plainText } from './inline.js';
 
 export function lex(markdown: string): Token[] {
@@ -24,18 +25,55 @@ export function lex(markdown: string): Token[] {
   }
 }
 
+/** Every fenced code block in `markdown`, nested ones included (as the renderer sees them). */
+export function codeBlocks(markdown: string): { code: string; lang?: string }[] {
+  const out: { code: string; lang?: string }[] = [];
+  const walk = (tokens: readonly Token[]): void => {
+    for (const t of tokens) {
+      if (t.type === 'code') {
+        const c = t as Tokens.Code;
+        const lang = (c.lang ?? '').split(/\s/)[0];
+        out.push({ code: c.text.replace(/\n$/, ''), ...(lang ? { lang } : {}) });
+      } else if (t.type === 'list') for (const item of (t as Tokens.List).items) walk(item.tokens);
+      else if ('tokens' in t && Array.isArray(t.tokens)) walk(t.tokens as Token[]);
+    }
+  };
+  walk(lex(markdown));
+  return out;
+}
+
 interface Ctx {
   theme: Theme;
   glyphs: Glyphs;
   width: number;
   plain: boolean;
+  hyperlinks: boolean;
+  lineNumbers: boolean;
+}
+
+/** Highlighted lines: from the cache at once (so `<Static>` output is coloured), else when loaded. */
+function useHighlighted(code: string, lang: string): CodeSpan[][] | undefined {
+  const [lines, setLines] = useState(() => cachedHighlight(code, lang));
+  useEffect(() => {
+    const hit = cachedHighlight(code, lang);
+    if (hit || !grammarFor(lang)) return setLines(hit);
+    let live = true;
+    highlight(code, lang).then((l) => live && setLines(l));
+    return () => {
+      live = false;
+    };
+  }, [code, lang]);
+  return lines;
 }
 
 function CodeBlock(props: { token: Tokens.Code; ctx: Ctx }) {
   const { theme, plain } = props.ctx;
   const c = theme.color;
   const lang = (props.token.lang ?? '').split(/\s/)[0] ?? '';
-  const lines = props.token.text.replace(/\n$/, '').split('\n');
+  const code = props.token.text.replace(/\n$/, '');
+  const lines = code.split('\n');
+  const spans = useHighlighted(code, lang);
+  const numWidth = String(lines.length).length;
   return (
     <Box flexDirection="column" borderStyle={plain ? undefined : 'single'} borderColor={c('border')} paddingX={1}>
       {lang ? (
@@ -46,7 +84,15 @@ function CodeBlock(props: { token: Tokens.Code; ctx: Ctx }) {
       {lines.map((l, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: code lines have no identity
         <Text key={i} color={c('md.code')} wrap="wrap">
-          {l || ' '}
+          {props.ctx.lineNumbers ? <Text color={c('diffLineNo')}>{`${String(i + 1).padStart(numWidth)} `}</Text> : null}
+          {spans?.[i]
+            ? spans[i].map((s, j) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: spans have no identity
+                <Text key={j} {...(s.token ? { color: c(s.token) } : {})}>
+                  {s.text}
+                </Text>
+              ))
+            : l || ' '}
         </Text>
       ))}
     </Box>
@@ -190,17 +236,24 @@ function BlockView(props: { token: Token; ctx: Ctx; depth?: number; tight?: bool
   }
 }
 
+/** Render counter for the incremental-render test (S6.2 AC3). */
+export const renderStats = { blocks: 0 };
+
 /** One top-level block; memoised on its source so finished blocks don't re-render while streaming. */
 const Block = memo(
   function Block(props: { token: Token; ctx: Ctx }) {
+    renderStats.blocks++;
     return <BlockView token={props.token} ctx={props.ctx} />;
   },
   (a, b) => a.token.raw === b.token.raw && a.ctx === b.ctx,
 );
 
 export function Markdown(props: { text: string; width: number }) {
-  const { theme, glyphs, plain } = useTheme();
-  const ctx = useMemo<Ctx>(() => ({ theme, glyphs, width: props.width, plain }), [theme, glyphs, props.width, plain]);
+  const { theme, glyphs, plain, hyperlinks, codeLineNumbers } = useTheme();
+  const ctx = useMemo<Ctx>(
+    () => ({ theme, glyphs, width: props.width, plain, hyperlinks, lineNumbers: codeLineNumbers }),
+    [theme, glyphs, props.width, plain, hyperlinks, codeLineNumbers],
+  );
   const blocks = useMemo(() => lex(props.text).filter((t) => t.type !== 'space'), [props.text]);
   return (
     <Box flexDirection="column" gap={1}>

@@ -109,3 +109,31 @@ export async function detectBackground(
   const osc = o.streams ? await queryOsc11(o.streams, o.timeoutMs) : undefined;
   return osc ?? backgroundFromColorFgBg((o.env ?? process.env).COLORFGBG) ?? 'dark';
 }
+
+/**
+ * Whether the terminal shows OSC 8 hyperlinks ([S03] §4 "OSC 8 hyperlinks when supported").
+ * `FORCE_HYPERLINK=1|0` wins; otherwise known terminals only. tmux, Apple Terminal and CI get plain
+ * underlined text with the URL after it.
+ */
+export function supportsHyperlinks(o: { env?: Env; isTTY?: boolean } = {}): boolean {
+  const env = o.env ?? process.env;
+  const force = env.FORCE_HYPERLINK;
+  if (force !== undefined && force !== '') return force !== '0' && force !== 'false';
+  if (!o.isTTY || env.CI || env.TMUX || env.STY) return false;
+  if (env.WT_SESSION || env.KITTY_WINDOW_ID || env.TERM === 'xterm-kitty' || env.KONSOLE_VERSION) return true;
+  if (Number(env.VTE_VERSION ?? 0) >= 5000) return true;
+  switch (env.TERM_PROGRAM) {
+    case 'iTerm.app': {
+      const [major = 0, minor = 0] = (env.TERM_PROGRAM_VERSION ?? '').split('.').map(Number);
+      return major > 3 || (major === 3 && minor >= 1);
+    }
+    case 'WezTerm':
+    case 'vscode':
+    case 'ghostty':
+    case 'Hyper':
+    case 'Tabby':
+      return true;
+    default:
+      return false;
+  }
+}

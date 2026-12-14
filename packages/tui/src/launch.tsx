@@ -12,7 +12,7 @@ import { App, type AppProps } from './app.js';
 import { t } from './i18n/en.js';
 import type { NoteTone } from './state/reducer.js';
 import { type ThemeContextValue, ThemeProvider, themeContextValue } from './theme/context.js';
-import { detectBackground, detectColorDepth } from './theme/detect.js';
+import { detectBackground, detectColorDepth, supportsHyperlinks } from './theme/detect.js';
 import { type ColorDepth, loadTheme } from './theme/engine.js';
 import type { ThemeType } from './theme/tokens.js';
 
@@ -39,13 +39,21 @@ export interface LaunchOptions extends Omit<AppProps, 'startupNotes'> {
   stdout?: NodeJS.WriteStream;
 }
 
-function themeValue(config: SamCodeConfig, depth: ColorDepth, background: ThemeType, plain: boolean) {
+function themeValue(
+  config: SamCodeConfig,
+  depth: ColorDepth,
+  background: ThemeType,
+  plain: boolean,
+  hyperlinks: boolean,
+) {
   const { theme, error } = loadTheme(config.theme, { depth, background });
   const ui = config.ui ?? {};
   const value = themeContextValue(theme, {
     asciiOnly: ui.asciiOnly ?? false,
     reducedMotion: ui.reducedMotion ?? false,
     plain: plain || (ui.plain ?? false),
+    hyperlinks,
+    codeLineNumbers: ui.codeLineNumbers ?? false,
   });
   return { value, error };
 }
@@ -84,7 +92,8 @@ export async function launchTui(o: LaunchOptions): Promise<void> {
   const wantsSystem = !o.config.theme || o.config.theme === 'system';
   const background = wantsSystem ? await detectBackground({ env, streams: { stdin, stdout } }) : 'dark';
   const plain = o.plain ?? false;
-  const { value, error } = themeValue(o.config, depth, background, plain);
+  const hyperlinks = supportsHyperlinks({ env, isTTY: stdout.isTTY === true });
+  const { value, error } = themeValue(o.config, depth, background, plain, hyperlinks);
   const notes = [...(o.startupNotes ?? [])];
   if (error) notes.push({ text: `Theme: ${error.message}. Using samcode-dark.`, tone: 'warning' });
   if (o.config.ui?.fullscreen) notes.push({ text: t('fullscreen.later'), tone: 'info' });
@@ -93,7 +102,7 @@ export async function launchTui(o: LaunchOptions): Promise<void> {
     <Root
       client={o.client}
       initial={value}
-      rebuild={(c) => themeValue(c, depth, background, plain).value}
+      rebuild={(c) => themeValue(c, depth, background, plain, hyperlinks).value}
       app={{ ...app, startupNotes: notes }}
     />,
     { stdin, stdout, exitOnCtrlC: false, maxFps: 30 },

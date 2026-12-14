@@ -19,7 +19,8 @@ import { LoginDialog } from './dialogs/LoginDialog.js';
 import { ModelPicker } from './dialogs/ModelPicker.js';
 import { PermissionDialog } from './dialogs/PermissionDialog.js';
 import { t } from './i18n/en.js';
-import { initialState, type NoteTone, reducer } from './state/reducer.js';
+import { type DoneItem, initialState, type NoteTone, reducer } from './state/reducer.js';
+import { useStaticGate } from './state/static-gate.js';
 import { useTheme } from './theme/context.js';
 
 export interface AppProps {
@@ -166,27 +167,30 @@ export function App(props: AppProps) {
     client.answerQuestion(requestId, answer).catch((e: Error) => note(e.message, 'error'));
   };
 
+  // Finished items wait here (live) until their code is highlighted, then go to <Static>.
+  const ready = useStaticGate(state.done);
+  const renderDone = (item: DoneItem) => (
+    <Box key={item.id} width={width}>
+      <DoneItemView
+        item={item}
+        cwd={props.cwd}
+        header={{
+          project: props.project,
+          agent: props.agent ?? 'build',
+          width,
+          ...(props.branch ? { branch: props.branch } : {}),
+          ...(props.welcome ? { welcome: props.welcome } : {}),
+        }}
+        {...(state.model ? { model: state.model } : {})}
+      />
+    </Box>
+  );
+
   return (
     <>
-      <Static items={state.done}>
-        {(item) => (
-          <Box key={item.id} width={width}>
-            <DoneItemView
-              item={item}
-              cwd={props.cwd}
-              header={{
-                project: props.project,
-                agent: props.agent ?? 'build',
-                width,
-                ...(props.branch ? { branch: props.branch } : {}),
-                ...(props.welcome ? { welcome: props.welcome } : {}),
-              }}
-              {...(state.model ? { model: state.model } : {})}
-            />
-          </Box>
-        )}
-      </Static>
+      <Static items={state.done.slice(0, ready)}>{(item) => renderDone(item)}</Static>
       <Box flexDirection="column" width={width}>
+        {state.done.slice(ready).map((item) => renderDone(item))}
         <LiveRegion {...(state.live ? { live: state.live } : {})} busy={state.busy} frame={spinner[frame] ?? ''} />
         <TodoPanel todos={state.todos} />
         <Box marginTop={1} flexDirection="column">

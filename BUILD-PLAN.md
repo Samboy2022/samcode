@@ -233,7 +233,7 @@ Update this table whenever a task changes state (R10).
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
 | 2 — Providers & core loop | M1 | 10 | 6 | 🟨 | 2026-12-14 | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 12 | 🟨 (macOS done; 3-OS runs + CODEOWNERS approvals open, D16) | 2026-12-14 | |
-| 4 — TUI, themes & settings | M3 | 12 | 3 | 🟨 | 2026-12-14 | |
+| 4 — TUI, themes & settings | M3 | 12 | 4 | 🟨 | 2026-12-14 | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
 | 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
 | 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
@@ -902,16 +902,16 @@ Update this table whenever a task changes state (R10).
 **Meta:** P0 · 5 pts · Depends on 4.2, 4.3 · FRs FR-7.2
 📚 **Specs:** [S04] S6.2 · [S03] §4 (typography), §2 (`md.*`, `syntax.*` tokens) · [S11] §1 (incremental re-parse)
 ♻️ **Prototype:** keep `EXT_LANG` / `languageFor()` from `src/markdown.ts` (move to `components/markdown/lang.ts`). Replace `marked-terminal` + `cli-highlight` with a `marked` lexer → custom Ink renderer + lazy `shiki`.
-- [ ] `components/Markdown.tsx`: headings, lists, tables, quotes, links (OSC 8 when supported), inline code, emphasis — done early on owner request except OSC 8 links · 2026-12-14 · claude-code
-- [ ] Code block: single border, language label top-right, optional line numbers (`ui.codeLineNumbers`) — border + label done; line numbers open
-- [ ] `shiki` lazy-loaded with on-demand languages; theme `syntax` mapping
+- [x] `components/Markdown.tsx`: headings, lists, tables, quotes, links (OSC 8 when supported), inline code, emphasis — 2026-12-14 · claude-code (OSC 8 via `supportsHyperlinks`; URL in brackets otherwise)
+- [x] Code block: single border, language label top-right, optional line numbers (`ui.codeLineNumbers`) — 2026-12-14 · claude-code
+- [x] `shiki` lazy-loaded with on-demand languages; theme `syntax` mapping — 2026-12-14 · claude-code (`shiki/core` + JS regex engine, 32 grammars as lazy chunks; npm bundle 8.1 MB of 10)
 - [x] Incremental streaming: re-render only the last block — 2026-12-14 · claude-code (top-level blocks memoised on their source)
-- [ ] `string-width` for wide chars; never split grapheme clusters
-- [ ] AC tests 1–3 (render snapshots; lazy import check; incremental re-render count)
+- [x] `string-width` for wide chars; never split grapheme clusters — 2026-12-14 · claude-code
+- [x] AC tests 1–3 (render snapshots; lazy import check; incremental re-render count) — 2026-12-14 · claude-code
 
 **Task DoD**
-- [ ] AC tests pass · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · changeset — 2026-12-14 · claude-code
+- [x] Tracker + Progress log updated — 2026-12-14 · claude-code
 
 ### Task 4.5 — S6.3 Tool cards and diff view
 **Meta:** P0 · 5 pts · Depends on 4.2 · FRs FR-7.2
@@ -1586,6 +1586,7 @@ Add a row whenever a spec is unclear, two specs conflict, or you deviate from th
 | D36 | 2026-12-14 | App shell (Task 4.2) | (a) `CoreAPI.setModel` is basic: it checks the `provider/model` form and records the model on the session; converting history between providers stays with Task 5.6. (b) `/model` choices are saved to the user config (prototype #14); `-m` wins for that run. (c) Project root = git root (walking up to `.git`), else cwd; sessions, rules and trust use it. (d) The TUI is not strict about config: a broken file keeps its last valid content and shows a note; headless commands stay strict (D34 c). (e) Dialogs are minimal until Tasks 4.7/4.8: permission (5 answers, keys 1–5, suggested pattern not editable yet), ask_user, model picker (substring filter). Slash commands are a small list (`/model`, `/new`/`/clear`, `/help`, `/quit`/`/exit`) until the registry (Task 4.9). (f) Paste uses Ink 8 bracketed paste: pasted text never submits (fixes K9). (g) Two bugs found by the PTY run and fixed: the OSC 11 query used a `data` listener, which under Bun stopped Ink from getting keys (now `readable` + `read()`, like Ink); and the AI SDK's default `onError` printed raw errors over the UI (now silenced in `runStep`; errors still arrive as stream parts). Retries (`PROVIDER_RETRY`) show as warnings. (h) `packages/legacy/` deleted, along with its depcruise rule and changeset ignore. | claude-code | Task 4.2 |
 | D37 | 2026-12-14 | `/login` in the TUI | (a) [S05] §4 `CoreAPI` has no auth methods (a test pins the method list to the spec), so the host passes an `AuthBridge` to the TUI as it does for `saveModel`; the TUI still imports only core types. A remote TUI (`--attach`, Task 7.x) will need server routes for it. (b) Keys pass only through `loginWithKey`; the dialog shows `•` per character and keeps the text only until submit. (c) `ProviderRegistry.forget(id)` drops the cached provider factory after login/logout so the next call reads the key again. (d) Rows that cannot take a pasted key (local, cloud credentials) stay in the list with the reason. | claude-code | Task 4.2 follow-up |
 | D38 | 2026-12-14 | Welcome box (owner request) | [S03]/[S11] define no startup banner; the owner asked for a large logo with a boxed session summary. It uses only [S03] §1 brand elements (`✦`, Naija Green primary, Harmattan Sand accent) and sits in `<Static>`, so it is written once. The [S11] §2 header line (project · branch · agent badge) moves into the box; the live header and badge of Task 4.6 still apply. Values are the startup ones: after `/model` the status bar shows the new model. | claude-code | Task 4.2 follow-up |
+| D39 | 2026-12-14 | Syntax highlighting (Task 4.4) | (a) `shiki/core` with the JavaScript regex engine (no WASM) and an explicit list of 32 grammars, each a lazy chunk; `shiki/langs` (all ~200) is not used because the bundler would emit every grammar. Unknown fence labels stay plain. (b) No shiki themes: a generated theme maps TextMate scopes to placeholder colours that map back to `syntax.*` tokens, so all 13 themes and every colour depth work. (c) `<Static>` writes once, so a finished item whose code is not highlighted yet stays in the live region until it is (cap 1.5 s, then plain). (d) OSC 8 only on known terminals (`FORCE_HYPERLINK` overrides; off in tmux/screen/CI/Apple Terminal); elsewhere the URL follows the label. (e) Cost: npm bundle +2.6 MB (8.1 of 10 MB); revisit the grammar list if the budget gets tight. | claude-code | Task 4.4 |
 
 ## Progress log
 
@@ -1639,6 +1640,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 4.2 follow-up | claude-code | Owner request: placeholders for the 21 [S11] §4 commands not built yet, dimmed in the `/` list with their task, `/help` section "Coming later", running one names its task; `/` list scrolls (8 rows). Task 4.9 stub item ticked early | — |
 | 2026-12-14 | 4.2 follow-up | claude-code | Owner request: welcome box replaces the one-line banner: 5-row SAMCODE block wordmark (SAM primary, CODE accent), tagline + version, model name/id, provider, effort, agent, project/branch, hints; compact below 50 cols, `#` in ASCII mode, no box in plain mode; `ProviderRegistry.providerName()` | D38 |
 | 2026-12-14 | 4.4 (part) | claude-code | Owner request: replies rendered as Markdown (`marked` 18 lexer → Ink: headings, emphasis, strikethrough, inline code, links with URL, nested/ordered/task lists, quotes, tables with `string-width`, code blocks with border + language label, rules); blocks memoised for streaming; ✦ marks each reply. Welcome wordmark redrawn with half blocks: 4 × 36 (was 5 × 43, ~33 % smaller), ✦ beside it. Open in 4.4: shiki highlighting, OSC 8 links, code line numbers | — |
+| 2026-12-14 | 4.4 | claude-code | Completed: lazy shiki highlighting (`shiki/core` + JavaScript regex engine, 32 grammars as lazy chunks, colours from the theme's `syntax.*` via placeholder theme), Static gate (a finished reply with code waits in the live region until highlighted, ≤ 1.5 s), OSC 8 links with terminal detection, `ui.codeLineNumbers`, grapheme-safe wrapping; AC1 snapshots, AC2 lazy-import + no static shiki import, AC3 one block render per streamed chunk. npm bundle 5.5 → 8.1 MB (budget 10). Built bundle checked in a PTY | D39 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

@@ -60,27 +60,25 @@ export function Welcome(props: {
       marginBottom={1}
     >
       {big ? (
-        <>
-          <Box flexDirection="row">
-            {/* The brand star, level with the middle of the letters. */}
-            <Box flexDirection="column" marginRight={2}>
-              {mark.sam.map((row, i) => (
-                <Text key={`s${row}`} color={c('accent')} bold>
-                  {i === 1 ? glyphs.brand : ' '}
-                </Text>
-              ))}
-            </Box>
-            <Box flexDirection="column">
-              {mark.sam.map((row, i) => (
-                <Text key={`w${row}${mark.code[i]}`} wrap="truncate-end">
-                  <Text color={c('primary')}>{row}</Text>
-                  {'  '}
-                  <Text color={c('accent')}>{mark.code[i]}</Text>
-                </Text>
-              ))}
-            </Box>
+        <Box flexDirection="row">
+          {/* The brand star, level with the middle of the letters. */}
+          <Box flexDirection="column" marginRight={2}>
+            {mark.sam.map((row, i) => (
+              <Text key={`s${row}`} color={c('accent')} bold>
+                {i === 1 ? glyphs.brand : ' '}
+              </Text>
+            ))}
           </Box>
-        </>
+          <Box flexDirection="column">
+            {mark.sam.map((row, i) => (
+              <Text key={`w${row}${mark.code[i]}`} wrap="truncate-end">
+                <Text color={c('primary')}>{row}</Text>
+                {'  '}
+                <Text color={c('accent')}>{mark.code[i]}</Text>
+              </Text>
+            ))}
+          </Box>
+        </Box>
       ) : null}
       <Box justifyContent="space-between" marginTop={big ? 1 : 0}>
         <Text>

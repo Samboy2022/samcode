@@ -2,6 +2,7 @@
 import { Text } from 'ink';
 import type { Token, Tokens } from 'marked';
 import type { ReactNode } from 'react';
+import { useTheme } from '../../theme/context.js';
 import type { Theme } from '../../theme/engine.js';
 
 /** Decode the few entities marked leaves in inline text. */
@@ -12,6 +13,11 @@ export function decode(s: string): string {
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'");
+}
+
+/** OSC 8 hyperlink around `label` (BEL-terminated; Ink treats it as zero-width). */
+export function osc8(url: string, label: string): string {
+  return `\u001b]8;;${url}\u0007${label}\u001b]8;;\u0007`;
 }
 
 /** Plain text of inline tokens (table widths, headings). */
@@ -27,6 +33,7 @@ export function plainText(tokens: readonly Token[] | undefined): string {
 }
 
 export function Inline(props: { tokens: readonly Token[] | undefined; theme: Theme }): ReactNode {
+  const { hyperlinks } = useTheme();
   const c = props.theme.color;
   return (props.tokens ?? []).map((t, i) => {
     const key = `${i}${t.type}`;
@@ -58,6 +65,14 @@ export function Inline(props: { tokens: readonly Token[] | undefined; theme: The
       case 'link': {
         const l = t as Tokens.Link;
         const label = plainText(l.tokens);
+        // Terminals with OSC 8 get a clickable label; others see the URL after it.
+        if (hyperlinks && /^(https?|mailto|file):/i.test(l.href)) {
+          return (
+            <Text key={key} color={c('md.link')} underline>
+              {osc8(l.href, label)}
+            </Text>
+          );
+        }
         return (
           <Text key={key}>
             <Text color={c('md.link')} underline>

@@ -9,16 +9,29 @@ export interface ThemeContextValue {
   spinner: readonly string[];
   /** `--plain` / `ui.plain`: no box drawing, prefixed announcements ([S03] §9). */
   plain: boolean;
+  /** Links as OSC 8 hyperlinks (terminal supports them). */
+  hyperlinks: boolean;
+  /** `ui.codeLineNumbers`: line numbers in code blocks. */
+  codeLineNumbers: boolean;
 }
 
 export interface UiOptions {
   asciiOnly?: boolean;
   reducedMotion?: boolean;
   plain?: boolean;
+  hyperlinks?: boolean;
+  codeLineNumbers?: boolean;
 }
 
 export function themeContextValue(theme: Theme, ui: UiOptions = {}): ThemeContextValue {
-  return { theme, glyphs: glyphsFor(ui), spinner: spinnerFrames(ui), plain: ui.plain ?? false };
+  return {
+    theme,
+    glyphs: glyphsFor(ui),
+    spinner: spinnerFrames(ui),
+    plain: ui.plain ?? false,
+    hyperlinks: ui.hyperlinks ?? false,
+    codeLineNumbers: ui.codeLineNumbers ?? false,
+  };
 }
 
 const ThemeContext = createContext<ThemeContextValue>(

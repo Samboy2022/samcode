@@ -79,6 +79,33 @@ describe('App', () => {
     expect(out).toContain('✓ list src');
   });
 
+  it('shows a reply with code through the highlight gate and finishes it', async () => {
+    const client = new FakeClient();
+    const reply = 'Here:\n\n```python\nGATE_CHECK = 41 + 1\n```';
+    client.onPrompt = () =>
+      client.emit(
+        ev('message.created', { message: message('u1', 'user', 'code please') }),
+        ev('message.created', { message: message('a1', 'assistant') }),
+        ev('message.part.delta', { messageId: 'a1', index: 0, kind: 'text', text: reply }),
+        ev('message.completed', { message: message('a1', 'assistant') }),
+        ev('turn.completed', { turnId: 't1', state: 'done' }),
+      );
+    const { stdout, stdin } = mount(client);
+    await tick();
+    stdin.write('code please');
+    await tick();
+    stdin.write('\r');
+    // shiki + the python grammar load on first use; the gate waits for them (≤ 1.5 s).
+    for (let i = 0; i < 40 && !/GATE_CHECK[\s\S]*╰/.test(plain(stdout.output.split('code please').at(-1) ?? '')); i++)
+      await tick(50);
+    await tick(100);
+    const out = plain(stdout.output);
+    // The last write with the code is the finished reply (the gate let it through to <Static>).
+    const last = stdout.writes.filter((w) => w.includes('GATE_CHECK')).at(-1) ?? '';
+    expect(plain(last)).toContain('GATE_CHECK = 41 + 1');
+    expect(out).toContain('✦ Here:');
+  });
+
   it('answers a permission ask with a number key and shows the 5 options', async () => {
     const client = new FakeClient();
     const { stdout, stdin } = mount(client);
