@@ -12,6 +12,7 @@ import { createHostInfo } from '../host-info.js';
 import { createInputServices } from '../input-services.js';
 import { createModelPrefsStore } from '../model-prefs.js';
 import { buildSessionCore, findProjectRoot } from '../session-core.js';
+import { createSettingsHost } from '../settings-host.js';
 import { markSetupDone, setupSteps } from '../setup-state.js';
 import { samcodeVersion } from '../version.js';
 
@@ -94,6 +95,7 @@ export async function startInteractive(opts: InteractiveOptions, ctx: CliContext
             },
           }
         : {}),
+      settings: createSettingsHost({ configService: core.configService, trust: core.trust, client: core.client }),
       host: createHostInfo({ version: samcodeVersion(), configService: core.configService, tracker: core.tracker }),
       input: createInputServices({
         projectDir,

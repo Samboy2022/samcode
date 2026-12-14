@@ -8,6 +8,7 @@ export type { WelcomeInfo } from './components/Welcome.js';
 export type { ModelPrefs, ModelPrefsStore } from './dialogs/ModelPicker.js';
 export type { InputHistoryStore, InputServices } from './input/services.js';
 export { type LaunchOptions, launchTui, readGitBranch, readGitDirty } from './launch.js';
+export type { SettingsHost } from './screens/Settings.js';
 export { initialState, reducer, type UiState } from './state/reducer.js';
 export * from './theme/color.js';
 export * from './theme/context.js';

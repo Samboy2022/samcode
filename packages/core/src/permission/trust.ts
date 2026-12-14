@@ -3,7 +3,7 @@
  * `<data>/projects/<hash>/`. A decision covers the folder and its subfolders; the nearest decided
  * folder (walking up from the working folder) wins, so an "untrusted" subfolder beats a trusted parent.
  */
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { projectDataDir, type SamCodePaths } from '../util/paths.js';
@@ -69,6 +69,25 @@ export class TrustStore {
     } catch {
       return undefined;
     }
+  }
+
+  /** Every decided folder, trusted ones first (`/settings → Permissions`, [S16] §3). */
+  list(): TrustFile[] {
+    const root = dirname(projectDataDir(this.#paths, '/'));
+    if (!existsSync(root)) return [];
+    const out: TrustFile[] = [];
+    for (const entry of readdirSync(root, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      try {
+        const parsed = TrustFileSchema.safeParse(
+          JSON.parse(readFileSync(join(root, entry.name, 'trust.json'), 'utf8')),
+        );
+        if (parsed.success) out.push(parsed.data);
+      } catch {
+        // no decision in this project folder
+      }
+    }
+    return out.sort((a, b) => Number(b.trusted) - Number(a.trusted) || a.path.localeCompare(b.path));
   }
 
   /** The decision that applies to `cwd`: its own, or the nearest parent folder's. */

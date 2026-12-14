@@ -18,6 +18,7 @@ export interface CommandDeps {
   setThemeName: (name: string) => void;
   setReasoning: (effort: ReasoningEffort) => void;
   openSetup: () => void;
+  hasSettings: boolean;
   snapshot: () => CommandSnapshot;
   exit: () => void;
   hasAuth: boolean;
@@ -39,6 +40,10 @@ export function createCommandContext(d: CommandDeps): CommandContext {
     snapshot: d.snapshot,
     setReasoning: d.setReasoning,
     openSetup: d.openSetup,
+    openSettings: () =>
+      d.hasSettings
+        ? dispatch({ type: 'openDialog', dialog: { kind: 'settings' } })
+        : note(t('settings.unavailable'), 'warning'),
     showInfo: (title, body) => dispatch({ type: 'openDialog', dialog: { kind: 'info', title, body } }),
     openModelPicker: () => dispatch({ type: 'openDialog', dialog: { kind: 'model' } }),
     openPicker: async (kind) => {

@@ -49,6 +49,8 @@ export interface CommandContext {
   openPicker: (kind: 'agent' | 'theme' | 'sessions') => Promise<void> | void;
   setAgent: (name: string) => Promise<void>;
   setTheme: (name: string) => Promise<void>;
+  /** `/settings`: the settings screen. */
+  openSettings: () => void;
   /** `/setup`: run the first-run wizard again. */
   openSetup: () => void;
   /** `/think`: effort for the next messages. */

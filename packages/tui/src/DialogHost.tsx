@@ -15,6 +15,7 @@ import { PermissionDialog } from './dialogs/PermissionDialog.js';
 import { SessionPicker } from './dialogs/SessionPicker.js';
 import { ThemePicker } from './dialogs/ThemePicker.js';
 import { t } from './i18n/en.js';
+import { Settings, type SettingsHost } from './screens/Settings.js';
 import type { Dialog, NoteTone } from './state/reducer.js';
 
 export interface DialogHostProps {
@@ -27,6 +28,7 @@ export interface DialogHostProps {
   themeName?: string;
   auth?: AuthBridge;
   modelPrefs?: ModelPrefsStore;
+  settings?: SettingsHost;
   commands: CommandContext;
   close: (kind: Dialog['kind']) => void;
   note: (text: string, tone?: NoteTone) => void;
@@ -106,6 +108,8 @@ export function DialogHost(p: DialogHostProps): ReactNode {
         note(t('session.resumeLater', { id }), 'info');
       }}
     />
+  ) : dialog?.kind === 'settings' && p.settings ? (
+    <Settings client={client} host={p.settings} width={width} onClose={() => p.close('settings')} />
   ) : dialog?.kind === 'info' ? (
     <InfoDialog title={dialog.title} body={dialog.body} width={width} onClose={() => p.close('info')} />
   ) : null;

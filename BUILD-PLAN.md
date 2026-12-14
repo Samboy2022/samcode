@@ -233,7 +233,7 @@ Update this table whenever a task changes state (R10).
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
 | 2 — Providers & core loop | M1 | 10 | 6 | 🟨 | 2026-12-14 | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 12 | 🟨 (macOS done; 3-OS runs + CODEOWNERS approvals open, D16) | 2026-12-14 | |
-| 4 — TUI, themes & settings | M3 | 12 | 10 | 🟨 | 2026-12-14 | |
+| 4 — TUI, themes & settings | M3 | 12 | 11 | 🟨 | 2026-12-14 | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
 | 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
 | 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
@@ -1004,16 +1004,16 @@ Update this table whenever a task changes state (R10).
 ### Task 4.11 — S7.4 Settings screen
 **Meta:** P0 · 8 pts · Depends on 4.1, 4.7 · FRs FR-8.4
 📚 **Specs:** [S04] S7.4 · [S10] §5 (groups), §6 (managed lock) · [S11] §6 (layout) · [S16] §3 (revoke trust)
-- [ ] `screens/Settings.tsx`: left groups (General, Appearance, Permissions, Providers, Context, Keybindings, MCP, Privacy, Advanced), right fields (toggle/select/text/list editor)
-- [ ] Target scope selector `[User ▾]`; JSONC writes preserve comments (`jsonc-parser` modify API)
-- [ ] Inline validation; relaxing permissions asks for confirmation; managed keys show 🔒
-- [ ] Trusted folders list with revoke (Task 3.8)
-- [ ] Theme change applies instantly
-- [ ] AC tests 1–3
+- [x] `screens/Settings.tsx`: left groups (General, Appearance, Permissions, Providers, Context, Keybindings, MCP, Privacy, Advanced), right fields (toggle/select/text/list editor) — 2026-12-14 · claude-code (list editors take comma-separated text; Keybindings and MCP groups are read-only until Tasks 9.6 and 6.4; D45)
+- [x] Target scope selector `[User ▾]`; JSONC writes preserve comments (`jsonc-parser` modify API) — 2026-12-14 · claude-code
+- [x] Inline validation; relaxing permissions asks for confirmation; managed keys show 🔒 — 2026-12-14 · claude-code
+- [x] Trusted folders list with revoke (Task 3.8) — 2026-12-14 · claude-code
+- [x] Theme change applies instantly — 2026-12-14 · claude-code
+- [x] AC tests 1–3 — 2026-12-14 · claude-code (`test/components/settings.test.tsx`, CLI `settings-host.test.ts`, core `TrustStore.list` test)
 
 **Task DoD**
-- [ ] AC tests pass · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · changeset — 2026-12-14 · claude-code
+- [x] Tracker + Progress log updated — 2026-12-14 · claude-code
 
 ### Task 4.12 — S7.2 Custom themes with hot reload
 **Meta:** P0 · 3 pts · Depends on 4.3, 4.1 · FRs FR-8.2
@@ -1592,6 +1592,7 @@ Add a row whenever a spec is unclear, two specs conflict, or you deviate from th
 | D42 | 2026-12-14 | Message queueing and `!` shell (Task 4.8) | (a) `prompt()` still allows one turn at a time (server 409 semantics kept); `UserInput.queue: true` queues instead, and the runner drains the queue at each step boundary and also when the model would finish, so a queued message is answered in the same turn. Leftovers (interrupt, error) are dropped by core and restored into the input by the TUI. (b) `!command` is the user’s own command, so it does not go through `PermissionEngine.check()` (not a tool call, never seen by the model), but core’s hard-deny list still refuses it. (c) Input history and model prefs are host files in `<state>/`, written by the CLI. | claude-code | Task 4.8 |
 | D43 | 2026-12-14 | `/think` and `/cost` without new CoreAPI methods (Task 4.9) | (a) `/think` sends `UserInput.reasoning` with each prompt; the runner stores it on the session (runtime only, like the permission mode) and it beats the configured `reasoning.effort`. A per-message field fits the existing per-message `agent`/`model` and needs no new endpoint. (b) `/cost` reads the CostTracker ledger through a host `HostInfo.costReport(sessionId)` passed by the CLI, as `/status` does for version and config files. A remote client (Phase 7) gets a `getCost` method then, if needed; until then the dialog falls back to the session totals from `cost.updated` events. | claude-code | Task 4.9 |
 | D44 | 2026-12-14 | First-run wizard behaviour (Task 4.10) | (a) Each step writes its choice to the user config as it is made (theme, model, smallModel, telemetry) and trust via `setTrust`, so leaving early keeps what was chosen; esc skips a step, ctrl+x the rest. (b) First run = no user config file and no `<state>/setup.json`; `samcode "<prompt>"` skips the wizard. An undecided folder gets the trust step alone on every start until decided ([S16] §3 "prompt on first run in a directory"). (c) PTY E2E uses `@lydell/node-pty` (prebuilt `node-pty` fork, no native build) with `@xterm/headless` ([S15] §2 names node-pty). | claude-code | Task 4.10 |
+| D45 | 2026-12-14 | Settings screen behaviour (Task 4.11) | (a) Each change is saved when made (like the wizard), so there is no ctrl+s; the bottom line shows the target file and keys instead of [S11] §6 “ctrl+s save”. (b) Per-file values, managed keys and trust decisions come from a CLI `SettingsHost` (as with D43), not new CoreAPI methods; writes use `updateConfig(scope, {dotted.key: value})`, and `undefined` removes the key from that file. (c) String lists and `permission.bash` rules are edited as comma-separated text (`pattern = action`). (d) Keybindings (Task 9.6) and MCP servers (Task 6.4) are listed read-only, apart from `mcp.<name>.enabled`. | claude-code | Task 4.11 |
 
 ## Progress log
 
@@ -1652,6 +1653,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 4.8 | claude-code | Input box: placeholder with prefixes, persisted history (↑/↓, Ctrl+R), Ctrl+G $EDITOR, `@` fuzzy file menu (walk with .gitignore + `ignore`), `!` shell via core `runUserShell` (hard-deny list), `#` placeholder, image attachments from `@x.png` and dropped paths (vision check), queued messages (core `UserInput.queue` + `drainQueuedUserMessages` at step boundaries; leftovers restored into the input), Esc Esc clears, Ctrl+D quits. App effects moved to `state/app-hooks.ts`. PTY: `!echo`, `@rout`→Tab, history file | D42 |
 | 2026-12-14 | 4.9 | claude-code | Slash command registry (`commands/registry.ts`: types, parsing, menu, help lines; `builtin.ts` the list; `info.ts` the info commands; `context.ts` the App’s command context). Wired `/think` (core `UserInput.reasoning`, kept per session), `/cost` (session/today/month/by model), `/status`, `/permissions`, `/keys`, `/help` + `?` as a scrolling info dialog. PTY: `?`, `/status`, `/cost` | D43 |
 | 2026-12-14 | 4.10 | claude-code | First-run wizard `screens/Wizard.tsx`: theme → provider (free options first) → login (skipped for keyless/ready providers) → default model → small model → telemetry (exact [S16] §5 event list, default off) → folder trust. `/setup` re-runs it. The CLI shows it on first run (no user config, no `setup.json`), otherwise only the trust step while the folder is undecided; this replaces the "trust prompt arrives in 4.10" note. PTY E2E harness `cli/e2e/pty.ts` (`@lydell/node-pty` + `@xterm/headless`), `wizard.e2e.ts` AC1–AC2 pass. **AC3 (< 60 s by a person with a key) still needs the owner.** | D44 |
+| 2026-12-14 | 4.11 | claude-code | `/settings` screen: the nine [S10] §5 groups, toggle/select/text/number/list/rules fields, tab cycles the target file (User / Project / Project local), each change saved through `updateConfig` (core keeps JSONC comments and validates; an invalid value is shown inline), ⌫ resets a key in that file, relaxations confirmed (y/n), managed keys 🔒, decided folders listed with ⏎ to forget (`TrustStore.list`). Theme previews while choosing and applies on save. CLI `SettingsHost`. PTY: theme change kept the file’s comment | D45 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

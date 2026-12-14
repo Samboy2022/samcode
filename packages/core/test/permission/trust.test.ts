@@ -39,6 +39,19 @@ describe('TrustStore ([S08] §3.5)', () => {
     expect(new TrustStore(paths).isTrusted(project.dir)).toBe(true);
   });
 
+  it('list(): every decided folder, trusted first; revoked ones drop out', () => {
+    const { store, project } = setup();
+    expect(store.list()).toEqual([]);
+    store.decide(project.path('vendor'), false);
+    store.decide(project.dir, true);
+    expect(store.list().map((f) => [f.path, f.trusted])).toEqual([
+      [project.dir, true],
+      [project.path('vendor'), false],
+    ]);
+    store.revoke(project.dir);
+    expect(store.list().map((f) => f.path)).toEqual([project.path('vendor')]);
+  });
+
   it('covers subfolders; the nearest decision wins', () => {
     const { store, project } = setup();
     const sub = project.path('packages/app');

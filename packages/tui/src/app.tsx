@@ -22,6 +22,7 @@ import { t } from './i18n/en.js';
 import type { InputServices } from './input/services.js';
 import { buildPrompt, shellNote, submitKind } from './input/submit.js';
 import { createNotifier, type Notifier } from './notify.js';
+import type { SettingsHost } from './screens/Settings.js';
 import { WIZARD_STEPS, Wizard, type WizardResult, type WizardStep } from './screens/Wizard.js';
 import { useModelInfo, useQueuedMessages, useTurnNotifications } from './state/app-hooks.js';
 import { type DoneItem, initialState, type NoteTone, reducer } from './state/reducer.js';
@@ -64,6 +65,8 @@ export interface AppProps {
   input?: InputServices;
   /** Version, config files and the cost ledger for `/status` and `/cost`. */
   host?: HostInfo;
+  /** Files, managed keys and trust decisions for `/settings`. */
+  settings?: SettingsHost;
   /** Start with the setup wizard (first run) or just its folder-trust step (new folder). */
   setup?: { steps: readonly WizardStep[]; onDone?: (r: WizardResult) => void };
 }
@@ -140,6 +143,7 @@ export function App(props: AppProps) {
     setThemeName,
     setReasoning,
     openSetup: () => setWizard(WIZARD_STEPS),
+    hasSettings: props.settings !== undefined,
     exit,
     hasAuth: props.auth !== undefined,
     snapshot: () => ({
@@ -335,6 +339,7 @@ export function App(props: AppProps) {
                 ...(themeName ? { themeName } : {}),
                 ...(props.auth ? { auth: props.auth } : {}),
                 ...(props.modelPrefs ? { modelPrefs: props.modelPrefs } : {}),
+                ...(props.settings ? { settings: props.settings } : {}),
               }) ?? (
                 <InputBox
                   isActive={!dialog}

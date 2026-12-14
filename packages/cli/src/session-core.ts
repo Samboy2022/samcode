@@ -31,6 +31,7 @@ import {
   type SamCodePaths,
   SessionManager,
   ToolRegistry,
+  type TrustStore,
 } from '@samcode-code/core';
 import { type CliContext, loadCliCore } from './core.js';
 import { versionString } from './version.js';
@@ -74,6 +75,7 @@ export interface SessionCore {
   catalog: ModelCatalog;
   paths: SamCodePaths;
   trusted: boolean;
+  trust: TrustStore;
   permissionMode: PermissionMode;
   /** Model from flags/env/config, if any. */
   model: ModelRef | undefined;
@@ -181,6 +183,7 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
     catalog,
     paths,
     trusted,
+    trust,
     permissionMode,
     model,
     tracker,

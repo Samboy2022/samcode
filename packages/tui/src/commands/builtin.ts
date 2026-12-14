@@ -56,7 +56,7 @@ export const BUILTIN_COMMANDS: readonly SlashCommand[] = [
     run: (a, ctx) => (a ? ctx.setTheme(a) : ctx.openPicker('theme')),
   },
   { name: 'keys', description: 'command.keys.desc', run: (_a, ctx) => ctx.showInfo(t('keys.title'), keysText()) },
-  { name: 'settings', description: 'command.settings.desc', later: '4.11' },
+  { name: 'settings', description: 'command.settings.desc', run: (_a, ctx) => ctx.openSettings() },
   { name: 'setup', description: 'command.setup.desc', run: (_a, ctx) => ctx.openSetup() },
   { name: 'init', description: 'command.init.desc', later: '5.2' },
   { name: 'memory', description: 'command.memory.desc', later: '5.2' },

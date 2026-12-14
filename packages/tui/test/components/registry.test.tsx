@@ -73,6 +73,7 @@ describe('wired commands dispatch', () => {
       setTheme: vi.fn(async () => undefined),
       setReasoning: vi.fn(),
       openSetup: vi.fn(),
+      openSettings: vi.fn(),
       showInfo: vi.fn(),
       snapshot: () => ({ cwd: '/w', agent: 'build', mode: 'default', reasoning: 'low' }),
       client: new ConfiguredClient().asCore(),
