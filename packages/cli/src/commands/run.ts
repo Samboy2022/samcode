@@ -17,6 +17,7 @@ import {
   type ModelRef,
   projectDataDir,
   RulePermissionEngine,
+  resolvePermissionMode,
   SamCodeError,
   SessionManager,
   ToolRegistry,
@@ -111,6 +112,14 @@ export async function runCommand(
     });
   }
 
+  // [S08] §3.4: SAMCODE_PERMISSION_MODE, then permission.mode. Folder trust arrives in Task 3.8; until then
+  // every folder counts as untrusted, so auto is refused.
+  const { mode: permissionMode } = resolvePermissionMode({
+    env: ctx.env,
+    ...(config.permission?.mode ? { config: config.permission.mode } : {}),
+    trusted: false,
+  });
+
   let prompt = words.join(' ');
   const piped = await ctx.readStdin?.();
   if (piped !== undefined && piped.trim() !== '') prompt += `\n\n\`\`\`\n${piped.replace(/\n$/, '')}\n\`\`\``;
@@ -166,6 +175,7 @@ export async function runCommand(
     sessionId = (await client.createSession({ cwd: ctx.cwd, model, ...(opts.agent ? { agent: opts.agent } : {}) })).id;
   }
 
+  sessions.load(sessionId).permissionMode = permissionMode;
   if (opts.streamJson) client.subscribe({ sessionId }, (e) => io.out(`${JSON.stringify(e)}\n`));
   if (!opts.quiet && !opts.json && !opts.streamJson) {
     client.subscribe({ sessionId, types: ['message.created'] }, (e) => {

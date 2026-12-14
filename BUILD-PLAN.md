@@ -232,7 +232,7 @@ Update this table whenever a task changes state (R10).
 | 0 — Baseline & migration prep | — | 5 | 5 | ✅ | 2026-12-09 | 2026-12-10 |
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
 | 2 — Providers & core loop | M1 | 10 | 6 | 🟨 | 2026-12-14 | |
-| 3 — Tools, permissions & checkpoints | M2 | 12 | 5 | 🟨 | 2026-12-14 | |
+| 3 — Tools, permissions & checkpoints | M2 | 12 | 6 | 🟨 | 2026-12-14 | |
 | 4 — TUI, themes & settings | M3 | 12 | 0 | ⬜ | | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
 | 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
@@ -747,16 +747,16 @@ Update this table whenever a task changes state (R10).
 ### Task 3.7 — S5.3 Permission modes
 **Meta:** P0 · 3 pts · Depends on 3.5 · FRs FR-4.5
 📚 **Specs:** [S04] S5.3 · [S08] §3.4 · [S13] §6 (git commit/push always ask)
-- [ ] Mode on session: `default`, `acceptEdits`, `plan`, `auto`
-- [ ] `acceptEdits`: edits inside project allow; `git commit*`/`git push*` still ask
-- [ ] `plan`: edits deny, bash deny except read-only git
-- [ ] `auto` (`--yolo`): allow all except hard-deny; refused in untrusted folder unless sandbox on
-- [ ] `SAMCODE_PERMISSION_MODE` env + `permission.mode` config
-- [ ] AC tests 1–2; AC3 (badges) completed in Task 4.6
+- [x] Mode on session: `default`, `acceptEdits`, `plan`, `auto` — 2026-12-14 · claude-code
+- [x] `acceptEdits`: edits inside project allow; `git commit*`/`git push*` still ask — 2026-12-14 · claude-code
+- [x] `plan`: edits deny, bash deny except read-only git — 2026-12-14 · claude-code
+- [x] `auto` (`--yolo`): allow all except hard-deny; refused in untrusted folder unless sandbox on — 2026-12-14 · claude-code
+- [x] `SAMCODE_PERMISSION_MODE` env + `permission.mode` config — 2026-12-14 · claude-code
+- [x] AC tests 1–2; AC3 (badges) completed in Task 4.6 — 2026-12-14 · claude-code
 
 **Task DoD**
-- [ ] AC tests pass · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · changeset — 2026-12-14 · claude-code
+- [x] Tracker + Progress log updated — 2026-12-14 · claude-code
 
 ### Task 3.8 — S5.4 Folder trust and restricted mode
 **Meta:** P0 · 5 pts · Depends on 3.5 · FRs business rule 5
@@ -1575,6 +1575,7 @@ Add a row whenever a spec is unclear, two specs conflict, or you deviate from th
 | D25 | 2026-12-14 | Bash tool details (Task 3.4) | (a) Persistent cwd: the wrapper writes `pwd` to a temp file after the command (instead of parsing a sentinel from stdout, which could leak into streamed output) and exits with the command's code; a command that calls `exit` keeps the old folder. Per session, in memory; a deleted folder falls back to the project with a note. `PWD` is set so symlinked paths stay as given. (b) `$SHELL` is used only if POSIX-compatible (bash, zsh, sh, dash, ksh…); fish/nu fall back to bash, else sh. Windows `pwsh` falls back to `powershell`; `cmd` has no cwd persistence. Windows paths untested (D16). (c) Interrupt and timeout both send SIGTERM to the group, then SIGKILL after 3 s (replaces D21c's immediate SIGKILL). (d) Background ids are `bash_<n>` per session; `bash_output` is keyed `read:<id>`, `bash_kill` is keyed as the bash command `kill <id>`. Background processes die on `Session.close()` (new `onClose` hook) and on process exit. (e) Up to 5 MB of output is kept in memory per command (first and last 2.5 MB); dispatch does the 30k head/tail cut and saves the log. (f) `GIT_TERMINAL_PROMPT=0` is added to the spec's env list. | claude-code | Task 3.4 |
 | D26 | 2026-12-14 | Permission engine details (Task 3.5) | (a) Splitter: own quote-aware tokenizer (no `shell-quote`: it cannot see inside `$(…)`/backticks); unquoted here-doc bodies are scanned for `$(…)`; `case`, function definitions, `eval`, `exec`, `source` are opaque → never auto-allowed. `sh -c '…'` scripts are split recursively. (b) Layers merge per pattern (higher layer replaces the same pattern); then longest pattern wins, ties deny > ask > allow. Managed matches are final (they can even allow a hard-deny); hard-deny is final otherwise. Restricted (untrusted) layers can only make a pattern stricter and cannot add `trustedInstallHosts`. (c) Secret-file defaults use file-name patterns (`.env`, `id_rsa*`, no `**/`), so a user rule `.env: allow` overrides them; `.env.example`/`.sample`/`.template`/`.dist` and `id_*.pub` are allowed. (d) Path checks moved from dispatch into the engine: any path tool (also `read`) outside the project adds an `external_directory` atom; bash words that are absolute, `~`, `$HOME` or `../` paths outside the project do too (not for echo/printf); redirect targets are `edit` atoms; relative paths resolve against the session's shell folder. (e) High-risk (T2/T5): upload flags of curl/wget, scp/rsync/sftp to a remote, nc/socat/telnet/ftp, network commands naming secret files, commands reading secret files → ask with `risk: high` even over allow rules, grants and `acceptEdits`; only `auto` skips it. The suggested pattern for a risky ask is the exact command. (f) Hard-deny additions within the spec's intent: all block devices for `>`/`dd`, recursive `chown /`, `--no-preserve-root`, `rm -rf *` when the shell is at `/` or `~`, writes via cp/mv/tee/ln/… into protected folders, interpreters fed by a download through `<(…)` or `$(…)`. Force-push without a refspec is not hard-denied (branch unknown). (g) Safe list = read-only commands (ls, cat, grep, git status/diff/log/show…); `git diff --output` asks. (h) Modes are evaluated in the engine now (`auto`, `plan`, `acceptEdits`); Task 3.7 adds where the mode comes from. (i) Headless deny: dispatch without an answerer finishes the call with `Denied: no user is available to approve this (--permission-default deny).` | claude-code | Task 3.5 |
 | D27 | 2026-12-14 | Ask flow details (Task 3.6) | (a) Asks are queued per session; after waiting its turn a call is checked again, so a "session"/"project" answer to an earlier ask covers it without asking. (b) The answer's pattern (or the suggested one) is stored under the `ruleKey` of the atom that asked (e.g. `external_directory` for an outside read), not always the tool's own key. (c) Session grants live in the engine, keyed by session id, in memory: a resumed session starts with none ("for this session" = this run). (d) "Project" answers write `permission.<key>.<pattern>: allow` with `jsonc-parser` (comments kept; a string value like `"bash": "ask"` becomes `{ "*": "ask", … }`), add `.samcode/config.local.jsonc` to `.gitignore` unless `.samcode` is already ignored, and apply at once as a `projectLocal` layer. (e) Previews: `edit`/`multi_edit`/`write` compute the diff without writing (`ToolDef.preview`); other tools show the subject (command, path, domain). (f) Interrupt while asking → the call ends `cancelled`, the request is dropped; answering it later throws `PERMISSION_REQUEST_NOT_FOUND` (new catalogue code). | claude-code | Task 3.6 |
+| D28 | 2026-12-14 | Permission modes (Task 3.7) | (a) `Session.permissionMode` is runtime state, not saved in the session file: a resumed session starts in the configured mode, so `auto` never comes back silently. Dispatch passes it on every `check()`. (b) Source order flag > `SAMCODE_PERMISSION_MODE` > `permission.mode` > `default`; a bad env value is `CONFIG_INVALID`. (c) `auto` in an untrusted folder without the sandbox → new code `AUTO_MODE_REFUSED`, checked before a session is created; `assertModeAllowed` is for mode switches during a session. Until Task 3.8 every folder counts as untrusted. (d) [S13] §6 is built-in rules `git commit*`/`git push*`: ask. They are longer than `*` or `git *`, so a broad user allow does not cover them; a user rule with the same pattern replaces them. (e) The root `--yolo` flag needs the new TUI: its placeholder now points at Task 4.2; `run` takes the mode from env/config. (f) `SessionInfo` (canonical, [S05] §5) is unchanged; the mode badge (AC3, Task 4.6) will read the mode from the session. | claude-code | Task 3.7 |
 
 ## Progress log
 
@@ -1614,6 +1615,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 3.4 + 3.1 | claude-code | `bash` (shell resolution, non-interactive env, streaming, ANSI strip, persistent cwd, timeout/interrupt group kill with 3 s grace, background + `bash_output`/`bash_kill`, killed at session close/exit), `shell` config; temporary Phase 2 tools gone, so 3.1 is done; D25. 374 tests + 3 E2E; Node bundle run: cd persisted, background process killed at exit (macOS) | 3.4 AC5 (Windows pwsh/git-bash CI) and the 3-OS/CODEOWNERS DoD wait for D16 / owner |
 | 2026-12-14 | 3.5 | claude-code | `RulePermissionEngine` (layers, longest pattern, managed/hard-deny final, modes, grants, risk), bash splitter, hard-deny list, risk checks, `permission` config; `samcode run` uses the rules. Goldens: 214 bash lines, 113-row decision table (hand-written expectations). 821 tests + 3 E2E; Node bundle run: safe `ls` ran, force-push to main hard-denied, ask denied headless (macOS) | DoD 3 OSes + 2 CODEOWNERS approvals (security path) wait for owner / D16 |
 | 2026-12-14 | 3.6 | claude-code | `PermissionBroker` + `CoreAPI.answerPermission`; `permission.asked` with subject, preview (diffs via `ToolDef.preview`), suggested pattern, risk; five answers; project answers → `.samcode/config.local.jsonc` + `.gitignore`; asks queued per session and re-checked; interrupt cancels an open ask. 829 tests + 3 E2E (macOS) | TUI dialog is Task 4.x (S6.5) |
+| 2026-12-14 | 3.7 | claude-code | Mode on the session, passed by dispatch; `resolvePermissionMode` (flag/env/config, `AUTO_MODE_REFUSED`); `run` uses env/config; `git commit*`/`git push*` ask by default. 847 tests + 3 E2E (macOS) | AC3 badge → Task 4.6; Shift+Tab → Task 4.x; trust → 3.8 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

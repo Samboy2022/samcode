@@ -91,6 +91,7 @@ async function authorize(
       input,
       sessionId: ctx.session.id,
       cwd: shellCwd(ctx.session, ctx.cwd),
+      mode: ctx.session.permissionMode,
     });
   const first = await check();
   if (first.decision === 'deny') {

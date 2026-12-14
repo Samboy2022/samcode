@@ -64,7 +64,7 @@ const ROOT_OPTION_TASKS: [Exclude<keyof RootOptions, 'prompt'>, string, string][
   ['continue', '--continue', '5.7'],
   ['resume', '--resume', '5.7'],
   ['agent', '--agent', '6.1'],
-  ['yolo', '--yolo', '3.7'],
+  ['yolo', '--yolo', '4.2'],
   ['plan', '--plan', '6.1'],
   ['config', '--config', '4.1'],
   ['attach', '--attach', '7.1'],

@@ -979,7 +979,10 @@
     "expect": "allow",
     "layers": {
       "user": {
-        "bash": "allow"
+        "bash": {
+          "*": "allow",
+          "git push*": "allow"
+        }
       }
     }
   },
@@ -992,7 +995,10 @@
     "expect": "allow",
     "layers": {
       "user": {
-        "bash": "allow"
+        "bash": {
+          "*": "allow",
+          "git push*": "allow"
+        }
       }
     }
   },
@@ -1427,5 +1433,57 @@
       }
     },
     "restricted": ["projectLocal"]
+  },
+  {
+    "name": "S13 \u00a76: git push asks even when the user allows all bash",
+    "subject": {
+      "tool": "bash",
+      "value": "git push origin main"
+    },
+    "expect": "ask",
+    "layers": {
+      "user": {
+        "bash": "allow"
+      }
+    }
+  },
+  {
+    "name": "S13 \u00a76: git commit asks over a shorter user git * allow",
+    "subject": {
+      "tool": "bash",
+      "value": "git commit -m wip"
+    },
+    "expect": "ask",
+    "layers": {
+      "user": {
+        "bash": {
+          "git *": "allow"
+        }
+      }
+    }
+  },
+  {
+    "name": "S13 \u00a76: git commit asks in acceptEdits",
+    "subject": {
+      "tool": "bash",
+      "value": "git commit -am wip"
+    },
+    "expect": "ask",
+    "mode": "acceptEdits"
+  },
+  {
+    "name": "S13 \u00a76: a user git commit* allow replaces the default",
+    "subject": {
+      "tool": "bash",
+      "value": "git commit -m wip"
+    },
+    "expect": "allow",
+    "layers": {
+      "user": {
+        "bash": {
+          "git commit*": "allow"
+        }
+      }
+    }
   }
 ]

@@ -3,6 +3,7 @@
  * the built-in defaults (FR-4.2, FR-4.4, [S16] T5).
  */
 import { z } from 'zod';
+import type { SessionPermissionMode } from '../session/session.js';
 import { PERMISSION_TOOL_KEYS } from '../tool/types.js';
 
 export const PermissionActionSchema = z.enum(['allow', 'ask', 'deny']);
@@ -10,6 +11,11 @@ export type PermissionAction = z.infer<typeof PermissionActionSchema>;
 
 export const PermissionModeSchema = z.enum(['default', 'acceptEdits', 'plan', 'auto']);
 export type PermissionMode = z.infer<typeof PermissionModeSchema>;
+// Session keeps its own copy of the union (import cycle); fail to compile if they drift.
+const _modesMatch: [PermissionMode, SessionPermissionMode] extends [SessionPermissionMode, PermissionMode]
+  ? true
+  : never = true;
+void _modesMatch;
 
 /** `"ask"` or `{ "<pattern>": "allow" | "ask" | "deny" }`. */
 export const PermissionRuleSchema = z.union([PermissionActionSchema, z.record(z.string(), PermissionActionSchema)]);
@@ -149,7 +155,14 @@ export function builtinRules(): PermissionConfig {
       ...allowAll(SECRET_FILE_EXCEPTIONS),
     },
     edit: 'ask',
-    bash: { '*': 'ask', ...allowAll(SAFE_COMMANDS), 'git diff *--output*': 'ask' },
+    // [S13] §6: commit and push ask by default, also in acceptEdits (a user `git *: allow` is shorter, so these still win).
+    bash: {
+      '*': 'ask',
+      ...allowAll(SAFE_COMMANDS),
+      'git diff *--output*': 'ask',
+      'git commit*': 'ask',
+      'git push*': 'ask',
+    },
     web_fetch: 'ask',
     web_search: 'ask',
     task: 'allow',

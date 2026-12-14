@@ -47,6 +47,9 @@ export const zeroCost = (): CostTotals => ({
 
 type Body<R> = R extends unknown ? Omit<R, 'v'> : never;
 
+/** Same as `PermissionMode` in permission/rules.ts (written out to avoid an import cycle; rules.ts checks they match). */
+export type SessionPermissionMode = 'default' | 'acceptEdits' | 'plan' | 'auto';
+
 export class Session {
   readonly id: string;
   readonly cwd: string;
@@ -56,6 +59,8 @@ export class Session {
   agent = 'build';
   model: ModelRef = 'unknown/unknown';
   archived = false;
+  /** Permission mode ([S08] §3.4). Runtime state, not saved: a resumed session starts in the configured mode. */
+  permissionMode: SessionPermissionMode = 'default';
   updatedAt: string;
   messages: Message[] = [];
   todos: TodoItem[] = [];

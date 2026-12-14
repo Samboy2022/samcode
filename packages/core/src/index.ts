@@ -36,6 +36,7 @@ export {
   type UsageLine,
 } from './cost/tracker.js';
 export { type SimpleCommand, type SplitResult, splitCommand } from './permission/bash-split.js';
+export { type AskRequest, PermissionBroker } from './permission/broker.js';
 export {
   type PermissionCheck,
   type PermissionDecision,
@@ -45,6 +46,8 @@ export {
   StubPermissionEngine,
   suggestPattern,
 } from './permission/engine.js';
+export { assertModeAllowed, type ModeSources, PERMISSION_MODE_ENV, resolvePermissionMode } from './permission/mode.js';
+export { ensureGitignored, LOCAL_CONFIG, writeProjectRule } from './permission/project-rules.js';
 export {
   builtinRules,
   LAYER_ORDER,

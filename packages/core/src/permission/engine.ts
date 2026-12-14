@@ -47,6 +47,8 @@ export interface PermissionCheck {
   sessionId: string;
   /** Folder relative bash paths resolve against (the session's shell folder). Default: project. */
   cwd?: string;
+  /** The session's mode ([S08] §3.4); overrides the engine's `mode` option. */
+  mode?: PermissionMode;
 }
 
 export interface PermissionEngine {
@@ -157,7 +159,7 @@ export class RulePermissionEngine implements PermissionEngine {
   }
 
   async check(call: PermissionCheck): Promise<PermissionDecision> {
-    const mode = this.#o.mode?.(call.sessionId) ?? 'default';
+    const mode = call.mode ?? this.#o.mode?.(call.sessionId) ?? 'default';
     const atoms = this.#expand(call.subject, call.cwd ?? this.#o.projectDir);
     let worst: Verdict = { action: 'allow' };
     let firstAsk: Atom | undefined;

@@ -185,3 +185,42 @@ describe('samcode run (Task 2.10)', () => {
     });
   });
 });
+
+describe('samcode run — permission modes (Task 3.7)', () => {
+  it('SAMCODE_PERMISSION_MODE=acceptEdits lets edits in the project run without --permission-default', async () => {
+    const h = home(HELLO);
+    const r = await runCli(
+      { ...h.ctx, env: { ...h.ctx.env, SAMCODE_PERMISSION_MODE: 'acceptEdits' } },
+      'run',
+      'go',
+      '-m',
+      'openai/gpt-5',
+    );
+    expect(r.code).toBe(0);
+    expect(readFileSync(h.path('hello.ts'), 'utf8')).toBe("console.log('hello')\n");
+  });
+
+  it('permission.mode from config applies too (plan denies the write)', async () => {
+    const h = home(HELLO, {}, { permission: { mode: 'plan' } });
+    const r = await runCli(h.ctx, 'run', 'go', '-m', 'openai/gpt-5', '--permission-default', 'allow', '--stream-json');
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('Denied: plan mode does not change files.');
+    expect(existsSync(h.path('hello.ts'))).toBe(false);
+  });
+
+  it('S5.3 AC2: auto in an untrusted folder is refused before anything runs', async () => {
+    const h = home(HELLO);
+    const r = await runCli(
+      { ...h.ctx, env: { ...h.ctx.env, SAMCODE_PERMISSION_MODE: 'auto' } },
+      'run',
+      'go',
+      '-m',
+      'openai/gpt-5',
+    );
+    expect(r.code).toBe(1);
+    expect(r.err).toContain('Auto mode (from SAMCODE_PERMISSION_MODE) is refused: this folder is not trusted.');
+    expect(r.err).toContain('Trust the folder first');
+    expect(existsSync(h.path('hello.ts'))).toBe(false);
+    expect(existsSync(join(h.dataDir, 'projects'))).toBe(false);
+  });
+});
