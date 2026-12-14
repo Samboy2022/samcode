@@ -11,14 +11,15 @@ import { subscribeBatched } from './client/in-process.js';
 import { BUILTIN_COMMANDS, type CommandContext, runSlashCommand } from './commands/builtin.js';
 import { InputBox } from './components/InputBox.js';
 import { DoneItemView, LiveRegion } from './components/Messages.js';
-import { StatusBar } from './components/StatusBar.js';
-import { TodoPanel } from './components/TodoPanel.js';
+import { type PermissionModeName, StatusBar } from './components/StatusBar.js';
+import { DOCK_WIDTH, TodoPanel, todoDocked, todosOpen } from './components/TodoPanel.js';
 import type { WelcomeInfo } from './components/Welcome.js';
 import { AskUser } from './dialogs/AskUser.js';
 import { LoginDialog } from './dialogs/LoginDialog.js';
 import { ModelPicker } from './dialogs/ModelPicker.js';
 import { PermissionDialog } from './dialogs/PermissionDialog.js';
 import { t } from './i18n/en.js';
+import { createNotifier, NOTIFY_AFTER_MS, type Notifier } from './notify.js';
 import { type DoneItem, initialState, type NoteTone, reducer } from './state/reducer.js';
 import { useStaticGate } from './state/static-gate.js';
 import { useTheme } from './theme/context.js';
@@ -33,8 +34,12 @@ export interface AppProps {
   agent?: string;
   /** `samcode "<prompt>"`: submitted once at start. */
   firstPrompt?: string;
-  /** Mode badge (`YOLO` for auto mode). */
-  badge?: string;
+  /** Permission mode of the session, for the status-bar badge (S5.3 AC3). */
+  mode?: PermissionModeName;
+  /** Uncommitted changes in the project (`●` after the branch). */
+  dirty?: boolean;
+  /** Turn notifications; defaults to `ui.notifications` (bell / OS notification). */
+  notify?: Notifier;
   /** Notes shown at start (untrusted folder, config errors…). */
   startupNotes?: { text: string; tone?: NoteTone; hint?: string }[];
   /** Batch interval for streaming renders (ms); tests use 0. */
@@ -50,13 +55,16 @@ export interface AppProps {
 export function App(props: AppProps) {
   const { client } = props;
   const { exit } = useApp();
-  const { spinner } = useTheme();
+  const { spinner, notifications, showCost, showTokens } = useTheme();
   const { columns } = useWindowSize();
   const width = Math.max(20, (columns || 80) - 1);
   const [state, dispatch] = useReducer(reducer, props.model, (model) => initialState(model ? { model } : {}));
   const [frame, setFrame] = useState(0);
   const [quitArmed, setQuitArmed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [todoHidden, setTodoHidden] = useState(false);
+  const [contextWindow, setContextWindow] = useState<number | undefined>(undefined);
+  const turnStart = useRef<number | undefined>(undefined);
   const sessionRef = useRef<string | undefined>(undefined);
   const modelRef = useRef<ModelRef | undefined>(props.model);
   modelRef.current = state.model;
@@ -77,6 +85,44 @@ export function App(props: AppProps) {
     const id = setInterval(() => setFrame((f) => (f + 1) % spinner.length), 80);
     return () => clearInterval(id);
   }, [state.busy, spinner.length]);
+
+  // The model's context window for the meter (catalogue on disk; no network).
+  useEffect(() => {
+    let live = true;
+    const ref = state.model;
+    if (!ref) return;
+    client
+      .listModels()
+      .then((models) => live && setContextWindow(models.find((m) => m.ref === ref)?.context))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [client, state.model]);
+
+  // Bell / OS notification when a turn that ran > 30 s ends or stops for permission (S6.6 AC3).
+  const notifier = props.notify ?? createNotifier(notifications);
+  const notifyRef = useRef(notifier);
+  notifyRef.current = notifier;
+  const waitingFor = state.dialogs.find((d) => d.kind === 'permission');
+  useEffect(() => {
+    if (state.busy) {
+      turnStart.current ??= Date.now();
+      return;
+    }
+    const start = turnStart.current;
+    turnStart.current = undefined;
+    if (start !== undefined && Date.now() - start > NOTIFY_AFTER_MS)
+      notifyRef.current('samcode', t('notify.done', { what: props.project }));
+  }, [state.busy, props.project]);
+  const askedId = waitingFor && 'requestId' in waitingFor ? waitingFor.requestId : undefined;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per permission request
+  useEffect(() => {
+    if (!waitingFor || waitingFor.kind !== 'permission') return;
+    const start = turnStart.current;
+    if (start !== undefined && Date.now() - start > NOTIFY_AFTER_MS)
+      notifyRef.current('samcode', t('notify.permission', { tool: waitingFor.tool }));
+  }, [askedId]);
 
   const note = useCallback((text: string, tone: NoteTone = 'info', hint?: string) => {
     dispatch({ type: 'note', text, tone, ...(hint ? { hint } : {}) });
@@ -155,6 +201,7 @@ export function App(props: AppProps) {
       return;
     }
     if (key.ctrl && input === 'e' && !dialog) return dispatch({ type: 'expandLastTool' });
+    if (key.ctrl && input === 't') return setTodoHidden((h) => !h);
     if (key.escape && state.busy && !dialog && !menuOpen && sessionRef.current)
       void client.interrupt(sessionRef.current);
   });
@@ -168,6 +215,8 @@ export function App(props: AppProps) {
     client.answerQuestion(requestId, answer).catch((e: Error) => note(e.message, 'error'));
   };
 
+  const docked = todoDocked(width) && todosOpen(state.todos) && !todoHidden;
+
   // Finished items wait here (live) until their code is highlighted, then go to <Static>.
   const ready = useStaticGate(state.done);
   const renderDone = (item: DoneItem) => (
@@ -179,7 +228,7 @@ export function App(props: AppProps) {
           project: props.project,
           agent: props.agent ?? 'build',
           width,
-          ...(props.branch ? { branch: props.branch } : {}),
+          ...(props.branch ? { branch: props.dirty ? `${props.branch} ●` : props.branch } : {}),
           ...(props.welcome ? { welcome: props.welcome } : {}),
         }}
         {...(state.model ? { model: state.model } : {})}
@@ -192,14 +241,33 @@ export function App(props: AppProps) {
       <Static items={state.done.slice(0, ready)}>{(item) => renderDone(item)}</Static>
       <Box flexDirection="column" width={width}>
         {state.done.slice(ready).map((item) => renderDone(item))}
-        <LiveRegion
-          {...(state.live ? { live: state.live } : {})}
-          busy={state.busy}
-          frame={spinner[frame] ?? ''}
-          width={width}
-          afterTool={state.done.at(-1)?.kind === 'tool'}
-        />
-        <TodoPanel todos={state.todos} />
+        {docked ? (
+          <Box flexDirection="row">
+            <Box flexDirection="column" width={width - DOCK_WIDTH - 1}>
+              <LiveRegion
+                {...(state.live ? { live: state.live } : {})}
+                busy={state.busy}
+                frame={spinner[frame] ?? ''}
+                width={width - DOCK_WIDTH - 1}
+                afterTool={state.done.at(-1)?.kind === 'tool'}
+              />
+            </Box>
+            <Box marginLeft={1} marginTop={1}>
+              <TodoPanel todos={state.todos} hidden={todoHidden} width={DOCK_WIDTH} />
+            </Box>
+          </Box>
+        ) : (
+          <>
+            <LiveRegion
+              {...(state.live ? { live: state.live } : {})}
+              busy={state.busy}
+              frame={spinner[frame] ?? ''}
+              width={width}
+              afterTool={state.done.at(-1)?.kind === 'tool'}
+            />
+            <TodoPanel todos={state.todos} hidden={todoHidden} />
+          </>
+        )}
         <Box marginTop={1} flexDirection="column">
           {dialog?.kind === 'permission' ? (
             <PermissionDialog
@@ -255,7 +323,12 @@ export function App(props: AppProps) {
           width={width}
           {...(state.model ? { model: state.model } : {})}
           {...(state.cost ? { cost: state.cost } : {})}
-          {...(props.badge ? { badge: props.badge } : {})}
+          {...(props.mode ? { mode: props.mode } : {})}
+          {...(state.contextTokens !== undefined && contextWindow
+            ? { context: { used: state.contextTokens, window: contextWindow } }
+            : {})}
+          showCost={showCost}
+          showTokens={showTokens}
           {...(quitArmed ? { note: t('quit.again') } : {})}
         />
       </Box>

@@ -16,6 +16,7 @@ import type {
   SamCodeEventDataMap,
   TodoItem,
   ToolCallPart,
+  Usage,
 } from '@samcode-code/core';
 import { t } from '../i18n/en.js';
 
@@ -55,6 +56,8 @@ export interface UiState {
   dialogs: Dialog[];
   todos: TodoItem[];
   cost?: CostTotals;
+  /** Tokens sent with the last model request (the context in use), from its `step_finish` usage. */
+  contextTokens?: number;
   /** Running counter for app-made item ids. */
   seq: number;
 }
@@ -94,6 +97,15 @@ function textOf(m: Message): string {
     .map((p) => (p.type === 'text' ? p.text : p.type === 'file' ? `[@${p.path}]` : p.type === 'image' ? '[image]' : ''))
     .filter(Boolean)
     .join('\n');
+}
+
+/** Input tokens of the last step of a message (core's `input` includes cached ones): the context in use. */
+export function lastRequestTokens(m: { parts: readonly { type: string; usage?: Usage }[] }): number | undefined {
+  for (let i = m.parts.length - 1; i >= 0; i--) {
+    const u = m.parts[i]?.usage;
+    if (m.parts[i]?.type === 'step_finish' && u) return u.input;
+  }
+  return undefined;
 }
 
 function note(s: UiState, text: string, tone: NoteTone = 'info', hint?: string): UiState {
@@ -179,8 +191,11 @@ function onEvent(s: UiState, e: SamCodeEvent): UiState {
       const d = e.data as SamCodeEventDataMap['tool.completed'];
       return flush(updateTool(s, d.part.callId, (p) => ({ ...p, part: d.part })));
     }
-    case 'message.completed':
-      return flush(s, true);
+    case 'message.completed': {
+      const flushed = flush(s, true);
+      const used = lastRequestTokens((e.data as SamCodeEventDataMap['message.completed']).message);
+      return used === undefined ? flushed : { ...flushed, contextTokens: used };
+    }
     case 'permission.asked': {
       const d = e.data as SamCodeEventDataMap['permission.asked'];
       const asking = updateTool(s, d.callId, (p) => ({ ...p, part: { ...p.part, state: 'asking' } }));

@@ -11,7 +11,9 @@ export const SPLIT_MIN_COLUMNS = 140;
 
 export type DiffMode = 'unified' | 'split';
 
-export function diffModeFor(columns: number): DiffMode {
+/** Layout for a width and `ui.diffStyle` (auto: split from 140 columns). */
+export function diffModeFor(columns: number, style: 'auto' | 'unified' | 'split' = 'auto'): DiffMode {
+  if (style !== 'auto') return style;
   return columns >= SPLIT_MIN_COLUMNS ? 'split' : 'unified';
 }
 

@@ -233,7 +233,7 @@ Update this table whenever a task changes state (R10).
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
 | 2 — Providers & core loop | M1 | 10 | 6 | 🟨 | 2026-12-14 | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 12 | 🟨 (macOS done; 3-OS runs + CODEOWNERS approvals open, D16) | 2026-12-14 | |
-| 4 — TUI, themes & settings | M3 | 12 | 5 | 🟨 | 2026-12-14 | |
+| 4 — TUI, themes & settings | M3 | 12 | 6 | 🟨 | 2026-12-14 | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
 | 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
 | 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
@@ -931,16 +931,16 @@ Update this table whenever a task changes state (R10).
 **Meta:** P0 · 3 pts · Depends on 4.2, 2.9 · FRs FR-6.3 (display), FR-7.8, FR-12.1 (display)
 📚 **Specs:** [S04] S6.6, S5.3 AC3 · [S03] §6 (`StatusBar`, `TodoPanel`, `Header`) · [S11] §2 (responsive rules)
 ♻️ **Prototype:** footer `{model} · {PROVIDER}` and header box in `src/cli.tsx`.
-- [ ] `components/Header.tsx`: `✦ samcode · <project> · <branch> ●` + agent badge
-- [ ] `components/StatusBar.tsx`: agent · model, context meter `▰▰▰▱▱ 61%`, tokens ↑↓, cost (labelled estimate), badges YOLO (red) / PLAN (blue) / acceptEdits
-- [ ] Responsive: < 100 cols drop tokens; < 80 shorten model
-- [ ] `components/TodoPanel.tsx`: docks right ≥ 120 cols, inline otherwise; Ctrl+T toggles
-- [ ] Bell / OS notification when a turn > 30 s finishes or needs permission (`ui.notifications`)
-- [ ] AC tests 1–3 + S5.3 AC3 (mode badges)
+- [x] `components/Header.tsx`: `✦ samcode · <project> · <branch> ●` + agent badge — 2026-12-14 · claude-code (`⎇ branch ●` from `readGitDirty` (git status, 300 ms cap); shown in the welcome box per D38)
+- [x] `components/StatusBar.tsx`: agent · model, context meter `▰▰▰▱▱ 61%`, tokens ↑↓, cost (labelled estimate), badges YOLO (red) / PLAN (blue) / acceptEdits — 2026-12-14 · claude-code (context from the last step’s input tokens against the catalogue window; badges YOLO/PLAN/EDITS)
+- [x] Responsive: < 100 cols drop tokens; < 80 shorten model — 2026-12-14 · claude-code
+- [x] `components/TodoPanel.tsx`: docks right ≥ 120 cols, inline otherwise; Ctrl+T toggles — 2026-12-14 · claude-code
+- [x] Bell / OS notification when a turn > 30 s finishes or needs permission (`ui.notifications`) — 2026-12-14 · claude-code (osascript / notify-send / PowerShell toast; bell fallback)
+- [x] AC tests 1–3 + S5.3 AC3 (mode badges) — 2026-12-14 · claude-code (`test/components/status.test.tsx`)
 
 **Task DoD**
-- [ ] AC tests pass · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · changeset — 2026-12-14 · claude-code
+- [x] Tracker + Progress log updated — 2026-12-14 · claude-code
 
 ### Task 4.7 — S6.5 Dialogs: permission, pickers, ask_user
 **Meta:** P0 · 5 pts · Depends on 3.6, 4.2 · FRs FR-4.3 (UI), FR-5.4, FR-7.5
@@ -1643,6 +1643,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 4.4 (part) | claude-code | Owner request: replies rendered as Markdown (`marked` 18 lexer → Ink: headings, emphasis, strikethrough, inline code, links with URL, nested/ordered/task lists, quotes, tables with `string-width`, code blocks with border + language label, rules); blocks memoised for streaming; ✦ marks each reply. Welcome wordmark redrawn with half blocks: 4 × 36 (was 5 × 43, ~33 % smaller), ✦ beside it. Open in 4.4: shiki highlighting, OSC 8 links, code line numbers | — |
 | 2026-12-14 | 4.4 | claude-code | Completed: lazy shiki highlighting (`shiki/core` + JavaScript regex engine, 32 grammars as lazy chunks, colours from the theme's `syntax.*` via placeholder theme), Static gate (a finished reply with code waits in the live region until highlighted, ≤ 1.5 s), OSC 8 links with terminal detection, `ui.codeLineNumbers`, grapheme-safe wrapping; AC1 snapshots, AC2 lazy-import + no static shiki import, AC3 one block render per streamed chunk. npm bundle 5.5 → 8.1 MB (budget 10). Built bundle checked in a PTY | D39 |
 | 2026-12-14 | 4.5 | claude-code | Tool cards: one line with key arg, diff stat, exit badge, elapsed; DiffView unified/split (≥ 140 cols) with line numbers and word-level highlights; BashOutput live 10-line tail; cards grouped across the Static/live boundary; Ctrl+E (input box Ctrl+E end-of-line dropped, End stays). Fixed: failed tool errors (sent in `output`) were shown as just "failed". PTY: read → edit (diff) → bash exit 3 → Ctrl+E | D40 |
+| 2026-12-14 | 4.6 | claude-code | Status bar: agent · model, mode badge (YOLO/PLAN/EDITS), context meter from the last step’s input tokens / catalogue window, ↑↓ tokens, cost est.; < 100 cols no tokens, < 80 short model; `ui.showCost`/`showTokens`. Todo panel boxed, docked right ≥ 120 cols, Ctrl+T hides. Notifications (bell / OS) when a turn > 30 s ends or asks permission. `ui.diffStyle` honoured. Dirty `●` after the branch. CLI passes the permission mode instead of a YOLO badge | |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

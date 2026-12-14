@@ -5,7 +5,7 @@
  */
 import { basename } from 'node:path';
 import type { ModelRef } from '@samcode-code/core';
-import { launchTui, readGitBranch } from '@samcode-code/tui';
+import { launchTui, readGitBranch, readGitDirty } from '@samcode-code/tui';
 import { createAuthBridge } from '../auth-bridge.js';
 import type { CliContext } from '../core.js';
 import { buildSessionCore, findProjectRoot } from '../session-core.js';
@@ -43,6 +43,7 @@ export async function startInteractive(opts: InteractiveOptions, ctx: CliContext
   const watcher = new AbortController();
   core.configService.watch(watcher.signal);
   const branch = readGitBranch(projectDir);
+  const dirty = branch ? await readGitDirty(projectDir) : false;
   const provider = core.model?.split('/')[0];
   const modelName = core.model ? core.catalog.get(core.model)?.name : undefined;
   const welcome = {
@@ -64,7 +65,8 @@ export async function startInteractive(opts: InteractiveOptions, ctx: CliContext
       ...(core.model ? { model: core.model } : {}),
       ...(opts.prompt.length > 0 ? { firstPrompt: opts.prompt.join(' ') } : {}),
       ...(opts.plain ? { plain: true } : {}),
-      ...(core.permissionMode === 'auto' ? { badge: 'YOLO' } : {}),
+      mode: core.permissionMode,
+      ...(dirty ? { dirty } : {}),
       // /model choices are remembered in the user config (prototype check #14).
       welcome,
       saveModel: (ref) => core.client.updateConfig('user', { model: ref }),

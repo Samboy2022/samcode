@@ -13,6 +13,13 @@ export interface ThemeContextValue {
   hyperlinks: boolean;
   /** `ui.codeLineNumbers`: line numbers in code blocks. */
   codeLineNumbers: boolean;
+  /** `ui.diffStyle`: auto = split at ≥ 140 columns. */
+  diffStyle: 'auto' | 'unified' | 'split';
+  /** `ui.notifications` (default bell). */
+  notifications: 'off' | 'bell' | 'os';
+  /** `ui.showCost` / `ui.showTokens` in the status bar (default on). */
+  showCost: boolean;
+  showTokens: boolean;
 }
 
 export interface UiOptions {
@@ -21,6 +28,10 @@ export interface UiOptions {
   plain?: boolean;
   hyperlinks?: boolean;
   codeLineNumbers?: boolean;
+  diffStyle?: 'auto' | 'unified' | 'split';
+  notifications?: 'off' | 'bell' | 'os';
+  showCost?: boolean;
+  showTokens?: boolean;
 }
 
 export function themeContextValue(theme: Theme, ui: UiOptions = {}): ThemeContextValue {
@@ -31,6 +42,10 @@ export function themeContextValue(theme: Theme, ui: UiOptions = {}): ThemeContex
     plain: ui.plain ?? false,
     hyperlinks: ui.hyperlinks ?? false,
     codeLineNumbers: ui.codeLineNumbers ?? false,
+    diffStyle: ui.diffStyle ?? 'auto',
+    notifications: ui.notifications ?? 'bell',
+    showCost: ui.showCost ?? true,
+    showTokens: ui.showTokens ?? true,
   };
 }
 

@@ -3,6 +3,7 @@
  * stdin), loads the theme from config, renders inline with `<Static>` and ≤ 30 fps, and re-themes
  * live on `config.changed` ([S05] §8 "themes … apply live").
  */
+import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CoreAPI, ModelRef, SamCodeConfig } from '@samcode-code/core';
@@ -25,6 +26,21 @@ export function readGitBranch(root: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Whether the work tree has uncommitted changes (`git status --porcelain`), for the `●` after the
+ * branch. Local only; gives up after `timeoutMs` (large repos) and on any error.
+ */
+export function readGitDirty(root: string, timeoutMs = 300): Promise<boolean> {
+  return new Promise((resolve) => {
+    execFile(
+      'git',
+      ['status', '--porcelain', '--untracked-files=normal'],
+      { cwd: root, timeout: timeoutMs, windowsHide: true },
+      (err, stdout) => resolve(!err && stdout.trim().length > 0),
+    );
+  });
 }
 
 export interface LaunchOptions extends Omit<AppProps, 'startupNotes'> {
@@ -54,6 +70,10 @@ function themeValue(
     plain: plain || (ui.plain ?? false),
     hyperlinks,
     codeLineNumbers: ui.codeLineNumbers ?? false,
+    ...(ui.diffStyle ? { diffStyle: ui.diffStyle } : {}),
+    ...(ui.notifications ? { notifications: ui.notifications } : {}),
+    ...(ui.showCost !== undefined ? { showCost: ui.showCost } : {}),
+    ...(ui.showTokens !== undefined ? { showTokens: ui.showTokens } : {}),
   });
   return { value, error };
 }

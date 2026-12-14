@@ -219,7 +219,7 @@ describe('App', () => {
     );
     await tick(30);
     expect(plain(stdout.output)).toContain('TODO-A write tests');
-    expect(plain(stdout.output)).toContain('○ TODO-B ship');
+    expect(plain(stdout.output)).toContain('☐ TODO-B ship');
   });
 
   it('runs the first prompt and shows startup notes', async () => {

@@ -58,7 +58,7 @@ export function Banner(props: { model?: string; cwd: string; header: HeaderInfo 
 }
 
 export function DoneItemView(props: { item: DoneItem; model?: string; cwd: string; header: HeaderInfo }) {
-  const { theme, glyphs } = useTheme();
+  const { theme, glyphs, diffStyle } = useTheme();
   const c = theme.color;
   const { item } = props;
   switch (item.kind) {
@@ -93,7 +93,7 @@ export function DoneItemView(props: { item: DoneItem; model?: string; cwd: strin
             output={item.output}
             expanded={item.expanded ?? false}
             width={props.header.width - 2}
-            diffMode={diffModeFor(props.header.width)}
+            diffMode={diffModeFor(props.header.width, diffStyle)}
           />
         </Box>
       );
@@ -118,7 +118,7 @@ export function LiveRegion(props: {
   /** The item just above is a tool card: no blank line, so cards read as one group ([S03] §6). */
   afterTool?: boolean;
 }) {
-  const { theme } = useTheme();
+  const { theme, diffStyle } = useTheme();
   const c = theme.color;
   const parts = props.live ? props.live.parts.slice(props.live.flushed) : [];
   if (parts.length === 0) {
@@ -140,7 +140,7 @@ export function LiveRegion(props: {
               frame={props.frame}
               expanded={p.expanded ?? false}
               width={props.width - 2}
-              diffMode={diffModeFor(props.width)}
+              diffMode={diffModeFor(props.width, diffStyle)}
             />
           </Box>
         ) : p.kind === 'reasoning' ? (

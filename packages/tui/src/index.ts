@@ -4,7 +4,7 @@ export { App, type AppProps } from './app.js';
 export type { AuthBridge, AuthProviderRow } from './auth/bridge.js';
 export { createEventBatcher, FRAME_MS, subscribeBatched } from './client/in-process.js';
 export type { WelcomeInfo } from './components/Welcome.js';
-export { type LaunchOptions, launchTui, readGitBranch } from './launch.js';
+export { type LaunchOptions, launchTui, readGitBranch, readGitDirty } from './launch.js';
 export { initialState, reducer, type UiState } from './state/reducer.js';
 export * from './theme/color.js';
 export * from './theme/context.js';
