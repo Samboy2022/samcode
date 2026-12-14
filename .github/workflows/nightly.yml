@@ -1,6 +1,6 @@
-# Nightly provider smoke test ([S09] §10, [S15] §1, Build Plan Task 2.2 AC1).
-# Runs a 3-step tool task against one cheap model per provider family with real keys from repo secrets.
-# Stub: the runner script and issue-on-failure step are wired in Task 2.6.
+# Nightly provider smoke test ([S09] §10, [S15] §1, Build Plan Tasks 2.2 AC1 / 2.6 / 2.10).
+# Runs a 3-step tool task (write, run, answer) against one cheap model per provider family with real
+# keys from repo secrets, and opens (or comments on) an issue when a family fails.
 name: nightly
 
 on:
@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   provider-smoke:
@@ -35,5 +36,34 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - name: smoke
-        run: echo "provider smoke for ${{ matrix.model }} is wired in Task 2.6"
+      - name: start Ollama
+        if: matrix.family == 'ollama'
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > /tmp/ollama.log 2>&1 &
+          sleep 5 && ollama pull qwen3:4b
+      - name: smoke (create, run, answer)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GOOGLE_GENERATIVE_AI_API_KEY: ${{ secrets.GOOGLE_GENERATIVE_AI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          SAMCODE_DATA_DIR: ${{ runner.temp }}/samcode-data
+          SAMCODE_CONFIG_DIR: ${{ runner.temp }}/samcode-config
+        run: |
+          mkdir -p "$RUNNER_TEMP/smoke" && cd "$RUNNER_TEMP/smoke"
+          bun "$GITHUB_WORKSPACE/packages/cli/src/index.ts" run \
+            "Create hello.ts that prints exactly 'hello from samcode', run it with bun, then reply DONE." \
+            -m "${{ matrix.model }}" --permission-default allow --max-steps 8 --max-cost 0.05 --json < /dev/null | tee result.json
+          grep -q "hello from samcode" hello.ts
+          test "$(jq -r .exitReason result.json)" = done
+      - name: open an issue on failure
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Nightly provider smoke failing: ${{ matrix.family }}"
+          body="Model \`${{ matrix.model }}\` failed the nightly smoke test: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$title in:title" --json number -q '.[0].number')
+          if [ -n "$existing" ]; then gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body";
+          else gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"; fi

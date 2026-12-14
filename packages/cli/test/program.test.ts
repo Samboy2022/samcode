@@ -105,7 +105,6 @@ describe('errors (S1.2 AC3)', () => {
 
 describe('stubs and default action', () => {
   it.each([
-    [['run', 'hello'], 'run', '2.10'],
     [['serve'], 'serve', '7.1'],
     [['mcp', 'add', 'fs', '--', 'npx', 'server'], 'mcp add', '6.4'],
     [['config', 'path'], 'config path', '4.1'],

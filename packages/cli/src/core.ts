@@ -31,6 +31,22 @@ export interface CliContext {
   flagKeys?: Record<string, string>;
   /** Overrides keychain/file selection (tests). */
   secretBackend?: () => Promise<SecretBackend>;
+  /** Piped stdin, or undefined when stdin is a terminal (`samcode run` appends it to the prompt). */
+  readStdin?: () => Promise<string | undefined>;
+  /** Register a Ctrl+C handler; returns an unregister function. */
+  onInterrupt?: (handler: () => void) => () => void;
+}
+
+async function readPipedStdin(): Promise<string | undefined> {
+  if (process.stdin.isTTY) return undefined;
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+function onSigint(handler: () => void): () => void {
+  process.on('SIGINT', handler);
+  return () => process.off('SIGINT', handler);
 }
 
 export function defaultContext(): CliContext {
@@ -40,6 +56,8 @@ export function defaultContext(): CliContext {
     fetch: globalThis.fetch,
     prompt: terminalPrompter,
     openBrowser: openInBrowser,
+    readStdin: readPipedStdin,
+    onInterrupt: onSigint,
   };
 }
 

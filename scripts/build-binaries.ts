@@ -13,8 +13,18 @@
  *   dist/release/samcode-<target>.{tar.gz,zip}, SHA256SUMS   (only with --all / --targets)
  */
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 export const TARGETS = [
@@ -70,6 +80,21 @@ const stubDevtools: Bun.BunPlugin = {
   },
 };
 
+/**
+ * `jsonc-parser`'s `main` is a UMD build whose factory calls `require('./impl/format')` at run time;
+ * the bundler leaves that call alone, so the Node bundle crashed at startup. Its `module` field
+ * (ESM) bundles cleanly, so resolve the package there.
+ */
+const jsoncParserEsm: Bun.BunPlugin = {
+  name: 'jsonc-parser-esm',
+  setup(build) {
+    build.onResolve({ filter: /^jsonc-parser$/ }, (args) => {
+      const pkg = Bun.resolveSync('jsonc-parser/package.json', args.importer);
+      return { path: join(dirname(pkg), 'lib/esm/main.js') };
+    });
+  },
+};
+
 function logBuildFailure(what: string, logs: readonly unknown[]): never {
   for (const l of logs) process.stderr.write(`${String(l)}\n`);
   throw new Error(`${what} failed`);
@@ -96,11 +121,15 @@ async function buildNpm(version: string): Promise<void> {
   rmSync(out, { recursive: true, force: true });
   await bunBuild('npm bundle', {
     entrypoints: [ENTRY],
-    plugins: [stubDevtools],
+    plugins: [stubDevtools, jsoncParserEsm],
     outdir: out,
     target: 'node',
     format: 'esm',
-    naming: 'index.js',
+    // Minified and split: lazy `import()`s (providers, the agent loop) become chunks that Node only
+    // parses when used, so startup reads a ~0.1 MB entry file ([SAG] rule 6, Task 2.10).
+    minify: true,
+    splitting: true,
+    naming: { entry: 'index.js', chunk: 'chunks/[name]-[hash].[ext]', asset: 'assets/[name]-[hash].[ext]' },
     define: defines(version),
   });
   mkdirSync(join(out, 'bin'), { recursive: true });
@@ -116,7 +145,7 @@ async function buildNpm(version: string): Promise<void> {
         license: 'MIT',
         type: 'module',
         bin: { samcode: 'bin/samcode.js' },
-        files: ['index.js', 'bin'],
+        files: ['index.js', 'chunks', 'assets', 'bin'],
         engines: { node: '>=22' },
       },
       null,
@@ -124,7 +153,8 @@ async function buildNpm(version: string): Promise<void> {
     )}\n`,
   );
   copyFileSync(join(ROOT, 'LICENSE'), join(out, 'LICENSE'));
-  process.stdout.write(`npm bundle  dist/npm/index.js  ${mb(join(out, 'index.js'))}\n`);
+  const chunks = readdirSync(join(out, 'chunks')).length;
+  process.stdout.write(`npm bundle  dist/npm/index.js  ${mb(join(out, 'index.js'))} + ${chunks} lazy chunks\n`);
 }
 
 async function buildBinary(target: Target, version: string): Promise<string> {

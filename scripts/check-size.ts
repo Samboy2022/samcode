@@ -1,6 +1,6 @@
 /**
  * Bundle size budget (CI `bundle size` job, Task 1.5). Run after a build.
- *   bun scripts/check-size.ts            checks dist/npm/index.js and every dist/bin/samcode-* present
+ *   bun scripts/check-size.ts            checks the npm bundle (all its files) and every dist/bin/samcode-* present
  * Budgets are deliberately loose; tighten them as the real app replaces the prototype.
  */
 import { existsSync, readdirSync, statSync } from 'node:fs';
@@ -10,7 +10,7 @@ const ROOT = resolve(import.meta.dir, '..');
 const MB = 1024 * 1024;
 
 export const BUDGETS = {
-  npmBundle: 10 * MB, // dist/npm/index.js (Node bundle, today ≈ 7.3 MB incl. the prototype UI)
+  npmBundle: 10 * MB, // dist/npm, entry + chunks (minified; ≈ 7.7 MB at Task 2.10 incl. all provider SDKs)
   binary: 110 * MB, // each binary embeds Bun: 71–97 MB today ([S06] §4 estimated 50–90 MB; see D12)
 } as const;
 
@@ -22,8 +22,14 @@ interface Row {
 
 function rows(): Row[] {
   const out: Row[] = [];
-  const npm = join(ROOT, 'dist/npm/index.js');
-  if (existsSync(npm)) out.push({ file: 'dist/npm/index.js', size: statSync(npm).size, budget: BUDGETS.npmBundle });
+  const npm = join(ROOT, 'dist/npm');
+  if (existsSync(join(npm, 'index.js'))) {
+    // The whole bundle counts, not just the entry file: splitting must not hide size.
+    const total = readdirSync(npm, { recursive: true, encoding: 'utf8' })
+      .filter((f) => /\.(js|wasm|node)$/.test(f) && !f.startsWith('bin'))
+      .reduce((sum, f) => sum + statSync(join(npm, f)).size, 0);
+    out.push({ file: 'dist/npm (index.js + chunks)', size: total, budget: BUDGETS.npmBundle });
+  }
   const bin = join(ROOT, 'dist/bin');
   if (existsSync(bin)) {
     for (const name of readdirSync(bin)

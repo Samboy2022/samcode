@@ -57,6 +57,8 @@ export interface TurnResult {
   state: 'done' | 'interrupted' | 'error';
   usage: Usage;
   steps: number;
+  /** Set when the turn stopped at a limit rather than because the model finished. */
+  limit?: 'max_steps';
   error?: SamCodeError;
 }
 
@@ -99,7 +101,7 @@ export class AgentRunner {
       parts: structuredClone(input.parts),
     });
 
-    const finishTurn = (state: TurnResult['state'], error?: SamCodeError): TurnResult => {
+    const finishTurn = (state: TurnResult['state'], error?: SamCodeError, limit?: TurnResult['limit']): TurnResult => {
       session.turn.transition(state);
       if (state === 'error' && error) {
         emit('turn.failed', { turnId, error: { code: error.code, message: error.message, hint: error.hint } }, sid);
@@ -108,7 +110,7 @@ export class AgentRunner {
       }
       session.turn.transition('idle');
       session.sync();
-      return { turnId, state, usage, steps, ...(error ? { error } : {}) };
+      return { turnId, state, usage, steps, ...(limit ? { limit } : {}), ...(error ? { error } : {}) };
     };
 
     try {
@@ -234,7 +236,7 @@ export class AgentRunner {
         if (result.calls.length === 0) return finishTurn('done');
         if (steps >= maxSteps) {
           session.note(`Stopped after ${maxSteps} steps (maxSteps). Send a message to continue.`, newId('msg'), agent);
-          return finishTurn('done');
+          return finishTurn('done', undefined, 'max_steps');
         }
         session.turn.transition('streaming');
       }

@@ -11,7 +11,8 @@
  *   ]
  *
  * A string is a text reply; an array is several parts in one reply; `error` is 429/500/503/529,
- * 401/403, `"context-length"` or `"network"`.
+ * 401/403, `"context-length"` or `"network"`; `{ "hang": "partial text" }` streams the text and
+ * then waits until the run is interrupted.
  */
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
@@ -27,6 +28,7 @@ const PartSchema = z.union([
   z.object({ tool: z.string(), rawInput: z.string() }).strict(),
 ]);
 const EntrySchema = z.union([
+  z.object({ hang: z.string() }).strict(),
   PartSchema,
   z.array(PartSchema).min(1),
   z
@@ -72,6 +74,7 @@ export async function loadMockScript(path: string) {
   };
   return parsed.data.map((e) => {
     if (Array.isArray(e)) return mock.step(...e.map(toPart));
+    if (typeof e === 'object' && 'hang' in e) return mock.hang(e.hang);
     if (typeof e === 'object' && 'error' in e) {
       if (e.error === 'context-length') return mock.contextLengthExceeded();
       if (e.error === 'network') return mock.fail({ kind: 'network' });

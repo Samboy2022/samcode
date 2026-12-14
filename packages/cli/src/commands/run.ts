@@ -1,0 +1,219 @@
+/**
+ * `samcode run "<prompt>"` ([S14] §1, [S04] S3.5 part A, Task 2.10): one headless turn.
+ * Output: final text (default), `--json` (one object at the end) or `--stream-json` (every event as
+ * a JSON line). Exit codes: 0 done · 1 error · 3 step/cost limit · 130 interrupted (2 arrives with
+ * the permission engine, Task 3.12).
+ */
+import { join } from 'node:path';
+import {
+  AgentRunner,
+  CostTracker,
+  defaultTools,
+  EventBus,
+  InProcessCoreClient,
+  isModelRef,
+  type Message,
+  type ModelRef,
+  projectDataDir,
+  SamCodeError,
+  SessionManager,
+  StubPermissionEngine,
+  type TurnResult,
+  type Usage,
+} from '@samcode-code/core';
+import { type CliContext, loadCliCore } from '../core.js';
+import { NotImplementedError } from '../errors.js';
+import { versionString } from '../version.js';
+
+export interface RunOptions {
+  json?: boolean;
+  streamJson?: boolean;
+  model?: string;
+  agent?: string;
+  maxSteps?: string;
+  maxCost?: string;
+  permissionDefault?: 'allow' | 'deny';
+  allow?: string;
+  continue?: boolean;
+  session?: string;
+  quiet?: boolean;
+}
+
+export type ExitReason = 'done' | 'error' | 'interrupted' | 'max_steps' | 'max_cost';
+
+export const EXIT_CODES: Record<ExitReason, number> = {
+  done: 0,
+  error: 1,
+  max_steps: 3,
+  max_cost: 3,
+  interrupted: 130,
+};
+
+function positiveNumber(flag: string, value: string | undefined, integer: boolean): number | undefined {
+  if (value === undefined) return undefined;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0 || (integer && !Number.isInteger(n))) {
+    throw new SamCodeError(
+      'CONFIG_INVALID',
+      `${flag} must be a positive ${integer ? 'whole number' : 'number'}, got "${value}".`,
+      {
+        hint: `Example: ${flag} ${integer ? '40' : '0.50'}`,
+      },
+    );
+  }
+  return n;
+}
+
+function finalText(messages: readonly Message[]): string {
+  const last = [...messages].reverse().find((m) => m.role === 'assistant' && m.parts.some((p) => p.type === 'text'));
+  return (last?.parts ?? [])
+    .flatMap((p) => (p.type === 'text' ? [p.text] : []))
+    .join('')
+    .trim();
+}
+
+/** Paths changed by completed file-changing tool calls of this run. */
+function filesChanged(messages: readonly Message[]): string[] {
+  const tools = new Map(defaultTools().map((t) => [t.name, t]));
+  const out = new Set<string>();
+  for (const m of messages) {
+    for (const p of m.parts) {
+      if (p.type !== 'tool_call' || p.state !== 'completed') continue;
+      const tool = tools.get(p.tool);
+      if (tool?.affectedPaths) for (const f of tool.affectedPaths(p.input as never)) out.add(f);
+    }
+  }
+  return [...out];
+}
+
+export async function runCommand(
+  words: string[],
+  opts: RunOptions,
+  ctx: CliContext,
+  io: { out: (t: string) => void; err: (t: string) => void },
+): Promise<number> {
+  if (opts.allow !== undefined) throw new NotImplementedError('run --allow', '3.12');
+  const maxSteps = positiveNumber('--max-steps', opts.maxSteps, true);
+  const maxCost = positiveNumber('--max-cost', opts.maxCost, false);
+
+  const { paths, config, registry, catalog } = loadCliCore(ctx);
+  const model = (opts.model ?? config.model) as ModelRef | undefined;
+  if (model === undefined) {
+    throw new SamCodeError('CONFIG_INVALID', 'No model is set.', {
+      hint: 'Pass -m provider/model-id (e.g. -m anthropic/claude-sonnet-5-5) or set "model" in your config.',
+    });
+  }
+  if (!isModelRef(model)) {
+    throw new SamCodeError('PROVIDER_UNKNOWN', `"${model}" is not a model ref.`, {
+      hint: 'Use provider/model-id, e.g. openai/gpt-5.',
+    });
+  }
+
+  let prompt = words.join(' ');
+  const piped = await ctx.readStdin?.();
+  if (piped !== undefined && piped.trim() !== '') prompt += `\n\n\`\`\`\n${piped.replace(/\n$/, '')}\n\`\`\``;
+
+  await catalog.load();
+  const bus = new EventBus();
+  const sessions = new SessionManager({
+    dir: join(projectDataDir(paths, ctx.cwd), 'sessions'),
+    cwd: ctx.cwd,
+    samcodeVersion: versionString(),
+    bus,
+    onWarning: (m) => ctx.warn?.(`warning: ${m}\n`),
+  });
+  const runner = new AgentRunner({
+    models: registry,
+    permissions: new StubPermissionEngine(opts.permissionDefault ?? 'deny'),
+    cwd: ctx.cwd,
+    bus,
+    modelInfo: (ref) => catalog.get(ref),
+    ...(maxSteps !== undefined || config.maxSteps !== undefined ? { maxSteps: maxSteps ?? config.maxSteps } : {}),
+    ...(config.fallbackModels ? { fallbackModels: config.fallbackModels } : {}),
+    ...(config.reasoning ? { reasoning: config.reasoning.effort } : {}),
+    cost: new CostTracker({ stateDir: paths.state, price: (ref) => catalog.get(ref) }),
+  });
+  const client = new InProcessCoreClient({ bus, sessions, runner, registry, catalog, defaultModel: model });
+
+  let sessionId: string;
+  if (opts.session !== undefined) sessionId = (await client.getSession(opts.session)).id;
+  else if (opts.continue) {
+    const last = (await client.listSessions({ cwd: ctx.cwd, limit: 1 }))[0];
+    if (last === undefined)
+      throw new SamCodeError('SESSION_NOT_FOUND', 'There is no earlier session in this project to continue.');
+    sessionId = last.id;
+  } else {
+    sessionId = (await client.createSession({ cwd: ctx.cwd, model, ...(opts.agent ? { agent: opts.agent } : {}) })).id;
+  }
+
+  if (opts.streamJson) client.subscribe({ sessionId }, (e) => io.out(`${JSON.stringify(e)}\n`));
+  if (!opts.quiet && !opts.json && !opts.streamJson) {
+    client.subscribe({ sessionId, types: ['message.created'] }, (e) => {
+      const m = (e.data as { message: Message }).message;
+      if (m.role === 'system_note') io.err(`${m.parts.map((p) => (p.type === 'text' ? p.text : '')).join('')}\n`);
+    });
+  }
+
+  let costStop = false;
+  if (maxCost !== undefined) {
+    // `cost.updated` carries session totals; with --continue/--session the run starts from there.
+    const start = (await client.getSession(sessionId)).cost.costUsd;
+    client.subscribe({ sessionId, types: ['cost.updated'] }, (e) => {
+      const total = (e.data as { totals: Usage }).totals.costUsd - start;
+      if (!costStop && total >= maxCost) {
+        costStop = true;
+        void client.interrupt(sessionId);
+      }
+    });
+  }
+
+  const offSigint = ctx.onInterrupt?.(() => void client.interrupt(sessionId));
+  let result: TurnResult | undefined;
+  try {
+    await client.prompt(sessionId, {
+      parts: [{ type: 'text', text: prompt }],
+      ...(opts.agent ? { agent: opts.agent } : {}),
+      model,
+    });
+    result = await client.waitForTurn(sessionId);
+  } finally {
+    offSigint?.();
+    sessions.close();
+  }
+  if (result === undefined) throw new SamCodeError('INTERNAL', 'The turn ended without a result.');
+
+  const detail = await client.getSession(sessionId);
+  const turnMessages = detail.messages.slice(detail.messages.findLastIndex((m) => m.role === 'user'));
+  const exitReason: ExitReason =
+    result.state === 'error'
+      ? 'error'
+      : costStop
+        ? 'max_cost'
+        : result.state === 'interrupted'
+          ? 'interrupted'
+          : result.limit === 'max_steps'
+            ? 'max_steps'
+            : 'done';
+  const text = finalText(turnMessages);
+
+  if (opts.json) {
+    const report = {
+      sessionId,
+      result: text,
+      usage: result.usage,
+      cost: result.usage.costUsd,
+      filesChanged: filesChanged(turnMessages),
+      exitReason,
+      ...(result.error
+        ? { error: { code: result.error.code, message: result.error.message, hint: result.error.hint } }
+        : {}),
+    };
+    io.out(`${JSON.stringify(report, null, 2)}\n`);
+  } else if (!opts.streamJson) {
+    if (text !== '') io.out(`${text}\n`);
+    if (result.error) io.err(`error: ${result.error.message}\n${result.error.hint}\n`);
+    else if (exitReason === 'max_cost') io.err(`Stopped: the run reached --max-cost ${maxCost} USD.\n`);
+    else if (exitReason === 'interrupted') io.err('Interrupted.\n');
+  }
+  return EXIT_CODES[exitReason];
+}

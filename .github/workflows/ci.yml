@@ -93,8 +93,9 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: build (npm bundle + linux-x64 binary)
         run: bun run build
-      - name: smoke E2E
-        # `samcode run` with the mock model joins this job once Task 2.10 lands.
+      - name: smoke E2E (`samcode run`, mock model; npm bundle on Node)
+        run: bun run test:e2e
+      - name: binary smoke
         run: |
           bin=dist/bin/samcode-linux-x64
           "$bin" --version | tee version.txt
@@ -102,6 +103,12 @@ jobs:
           grep -q 'samcode run' <<< "$("$bin" --help)"
           if "$bin" --definitely-not-a-flag 2> err.txt; then echo "expected exit 1"; exit 1; fi
           grep -q "unknown option" err.txt
+          # the compiled binary runs a headless turn with the mock model
+          mkdir -p /tmp/smoke/p && cd /tmp/smoke/p
+          echo '[{"tool":"edit","input":{"path":"hello.ts","old_string":"","new_string":"console.log(1)"}},"done"]' > ../script.json
+          SAMCODE_TEST_MODEL=mock:/tmp/smoke/script.json SAMCODE_DATA_DIR=/tmp/smoke/d SAMCODE_CONFIG_DIR=/tmp/smoke/c \
+            "$GITHUB_WORKSPACE/$bin" run "make hello.ts" -m anthropic/claude-sonnet-5-5 --permission-default allow < /dev/null | tee out.txt
+          grep -qx done out.txt && grep -q 'console.log(1)' hello.ts
 
   bundle-size:
     name: bundle size

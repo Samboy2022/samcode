@@ -538,7 +538,7 @@ Update this table whenever a task changes state (R10).
 - [x] Simulations: chunked streaming, 429 then success, context-length error, malformed tool JSON, reasoning parts (verified through the real `streamText`) — 2026-12-14 · claude-code
 - [x] `SAMCODE_TEST_MODEL=mock:<script-file>` makes `ProviderRegistry` return the mock (JSON script format documented in `script-file.ts`; wired in `loadCliCore`) — 2026-12-14 · claude-code
 - [x] Temp-dir fixture helper for tool tests (`test/fixtures.ts`) — 2026-12-14 · claude-code
-- [ ] Wire the nightly provider smoke job from Task 2.2 (3-step tool task, opens an issue on failure) (in progress — needs `samcode run`, wired with Task 2.10)
+- [ ] Wire the nightly provider smoke job from Task 2.2 (3-step tool task, opens an issue on failure) (in progress — claude-code: `nightly.yml` now runs `samcode run` per family and opens/comments an issue on failure; never run: CI blocked by D15, and needs the provider key secrets)
 
 **Task DoD**
 - [x] Mock used by at least one passing test · changeset (internal) (macOS only, D16) — 2026-12-14 · claude-code
@@ -613,23 +613,23 @@ Update this table whenever a task changes state (R10).
 ### Task 2.10 — S3.5 (part A) Minimal headless `samcode run`
 **Meta:** P0 · 2 pts · Depends on 2.8, 2.9 · FRs FR-1.3 · Decision D4
 📚 **Specs:** [S04] S3.5 · [S14] §1 · [S11] §5 (`run` flags)
-- [ ] `packages/cli/src/commands/run.ts` using `InProcessCoreClient`
-- [ ] Output modes: text (final answer), `--json` (`{ sessionId, result, usage, cost, filesChanged, exitReason }`), `--stream-json` (every event as JSONL)
-- [ ] `-m`, `-a`, `--max-steps`, `--max-cost` flags wired
-- [ ] Temporary `--permission-default allow|deny` (default deny) honoured by the permission stub
-- [ ] Exit codes 0 / 1 / 130 (2 and 3 completed in Task 3.12)
-- [ ] CI smoke E2E: `samcode run` with mock model script
-- [ ] **M1 exit test:** `samcode run "create hello.ts and run it" --permission-default allow` with Anthropic, OpenAI, Gemini, OpenRouter, Ollama — record each result in Progress log
+- [x] `packages/cli/src/commands/run.ts` using `InProcessCoreClient` — 2026-12-14 · claude-code
+- [x] Output modes: text (final answer), `--json` (`{ sessionId, result, usage, cost, filesChanged, exitReason }`), `--stream-json` (every event as JSONL) — 2026-12-14 · claude-code
+- [x] `-m`, `-a`, `--max-steps`, `--max-cost` flags wired (`--max-cost` interrupts at the limit (D22a)) — 2026-12-14 · claude-code
+- [x] Temporary `--permission-default allow|deny` (default deny) honoured by the permission stub — 2026-12-14 · claude-code
+- [x] Exit codes 0 / 1 / 130 (2 and 3 completed in Task 3.12) (plus 3 for step/cost limits (D22a)) — 2026-12-14 · claude-code
+- [x] CI smoke E2E: `samcode run` with mock model script (`bun run test:e2e` (source CLI + npm bundle on Node 22) and the compiled binary, all passing locally; wired into the CI `smoke` job) — 2026-12-14 · claude-code
+- [ ] **M1 exit test:** `samcode run "create hello.ts and run it" --permission-default allow` with Anthropic, OpenAI, Gemini, OpenRouter, Ollama — record each result in Progress log (in progress — claude-code: needs real keys, and real calls cost money; only an OpenRouter key exists on this Mac)
 
 **Task DoD**
-- [ ] Smoke E2E green in CI · M1 manual runs recorded · changeset
+- [ ] Smoke E2E green in CI · M1 manual runs recorded · changeset (in progress — smoke E2E green locally, CI blocked by D15; changeset done; M1 runs pending)
 - [ ] Tracker + Progress log updated
 
 🚦 **Phase 2 exit gate (M1)**
 - [ ] All Phase 2 tasks ticked
 - [ ] M1 exit test passed for all 5 provider families (logged)
-- [ ] No `@ai-sdk/*` import on startup path (test)
-- [ ] Install-folder `.env` loading removed; keys only from env/keychain
+- [x] No `@ai-sdk/*` import on startup path (test) (`cli/test/startup-path.test.ts`: `--version`/`--help` in a fresh Bun process load no `ai`/`@ai-sdk/*`/`@openrouter/*` module, with a control that proves the probe sees them) — 2026-12-14 · claude-code
+- [x] Install-folder `.env` loading removed; keys only from env/keychain (Task 2.4; `AuthStore` order flag → env → config → keychain) — 2026-12-14 · claude-code
 - [ ] Tracker updated
 
 ---
@@ -1569,6 +1569,7 @@ Add a row whenever a spec is unclear, two specs conflict, or you deviate from th
 | D19 | 2026-12-14 | Ids and errors not named in the specs for sessions | Turn and request ids ([S05] §5 `TurnHandle`, permission requests) use the same prefixed ULIDs as [S13] §1, with prefixes `turn_` and `req_`. Loading an unknown session raises a new catalogue code `SESSION_NOT_FOUND` ([S05] §9 names none). | claude-code | Task 2.7 |
 | D20 | 2026-12-14 | Loop details the specs leave open (Task 2.8) | (a) D17's open item: [S05] §7.1 gains `tool_running → done` (turn stops after tools: `maxSteps`, repetition detector). (b) `Retrying (n/4)…` status has no event in [S05] §6, so it is an `error` event with code `PROVIDER_RETRY` (non-fatal). New catalogue codes `PROVIDER_ERROR` (retries and fallbacks exhausted) and `CONTEXT_TOO_LONG`. (c) Fallback switches, the `maxSteps` stop and the unsupported-reasoning notice are `system_note` messages (persisted, never sent to the model). (d) The assistant message is created on its first content, so it records the model that answered. (e) Reasoning budgets: low 4,000 / medium 16,000 / high 32,000 tokens; unsupported = provider without a mapping or `capabilities.reasoning: false`; notice once per session and model. (f) Retry jitter is up to +25 %; `retry-after` is capped at 60 s. | claude-code | Task 2.8 |
 | D21 | 2026-12-14 | Interrupt and cost details (Task 2.9) | (a) `prompt()` on a session with a running turn is refused with new code `TURN_IN_PROGRESS` until queued messages (FR-2.9) arrive. (b) On interrupt, streamed text and reasoning are kept, tool calls that never ran are `cancelled`, and the message's `finish` is `interrupted` with zero usage (the provider sends none). (c) `bash` runs in its own process group and an interrupt or timeout sends SIGKILL to the group (`taskkill /T /F` on Windows, untested until D16). (d) Cost: AI SDK `inputTokens` includes cache reads/writes, so fresh = input − cacheRead − cacheWrite; cache prices fall back to the input price; reasoning is inside output. Unknown price (D18c) → `costUsd: null` in the usage file, 0 in session totals, and the model listed as `unpriced`. (e) A non-USD currency without a `rate` is shown in USD. | claude-code | Task 2.9 |
+| D22 | 2026-12-14 | `samcode run` details and the npm bundle (Task 2.10) | (a) Exit code 3 already covers `--max-steps` / `--max-cost` ([S14] §1); 2 waits for the permission engine (Task 3.12). `--max-cost` counts this run's cost from `cost.updated` and interrupts the turn (`exitReason: max_cost`); the budget turn state comes with S3.4. (b) `--allow` refuses with NOT_IMPLEMENTED (Task 3.12). (c) Root options are positional (`enablePositionalOptions`) so `samcode run -m x` reaches `run`. (d) The npm bundle is minified and split (entry 0.1 MB + lazy chunks, 7.7 MB in total); the size budget now counts every file of the bundle. (e) Since Task 2.3 the npm bundle crashed on Node at startup (`jsonc-parser` UMD `require('./impl/format')`); the build resolves `jsonc-parser` to its ESM build, and an E2E test runs the bundle on Node. | claude-code | Task 2.10 |
 
 ## Progress log
 
@@ -1600,6 +1601,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 2.7 | claude-code | JSONL session storage (7 record kinds, v1, fsync per step), prefixed ULIDs, `Session` (replay = live path), `SessionManager` + rebuildable `index.json`, `docs/dev/session-format.md`; 270 tests (macOS) | D19. Next: Task 2.8 |
 | 2026-12-14 | 2.8 | claude-code | `AgentRunner` (one `streamText` per step), dispatch via `PermissionEngine.check()` (stub), Zod validation, parallel read-only (8), truncation, maxSteps, retries/backoff/`retry-after`, fallbacks, context-length hook, reasoning mapping, quirks registry, temp `read`/`edit`/`bash`; 295 tests, agent/ ≥ 86 % lines (macOS) | D20; prompt eval pending. Next: Task 2.9 |
 | 2026-12-14 | 2.9 | claude-code | `CoreAPI` createSession/listSessions/getSession/prompt/interrupt in-process; interrupt < 200 ms incl. killing the bash process group; partial text kept + `interrupted`; `CostTracker` (cache-aware pricing, monthly usage JSONL, turn/session/day/model totals), `formatCost` (NGN manual rate); 302 tests (macOS) | D21. Next: Task 2.10 |
+| 2026-12-14 | 2.10 (partial) | claude-code | `samcode run` (text/`--json`/`--stream-json`, -m/-a/--max-steps/--max-cost/--permission-default/--continue/--session, stdin, exits 0/1/3/130); E2E smoke (source, compiled binary, npm bundle on Node 22); startup-path test; nightly provider job wired. Found + fixed: npm bundle crashed on Node since 2.3 (jsonc-parser UMD); bundle now minified + split (7.7 MB, 0.1 MB entry). 314 unit + 3 E2E tests (macOS) | D22. Open: M1 runs (owner keys/money), CI (D15) |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

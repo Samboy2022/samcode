@@ -7,7 +7,12 @@ import { SamCodeError } from '@samcode-code/core';
 import { Command, CommanderError, Option } from 'commander';
 import { authList, authLogin, authLogout } from './commands/auth.js';
 import { modelsCommand } from './commands/models.js';
+import { type RunOptions, runCommand } from './commands/run.js';
 import { type CliContext, defaultContext } from './core.js';
+import { NotImplementedError } from './errors.js';
+
+export { NotImplementedError };
+
 import { versionString } from './version.js';
 
 export interface CliIO {
@@ -50,16 +55,6 @@ export interface RootOptions {
   debug?: boolean;
 }
 
-/** Thrown by stubs; `main()` turns it into exit code 1. */
-export class NotImplementedError extends Error {
-  constructor(
-    readonly feature: string,
-    readonly task: string,
-  ) {
-    super(`samcode ${feature}: not implemented yet (planned in BUILD-PLAN.md Task ${task}).`);
-  }
-}
-
 const stub = (feature: string, task: string) => (): never => {
   throw new NotImplementedError(feature, task);
 };
@@ -87,6 +82,8 @@ export function buildProgram(io: CliIO, hooks: ProgramHooks): Command {
     .configureOutput({ writeOut: io.out, writeErr: io.err })
     .showHelpAfterError('(run `samcode --help` to see all commands and options)')
     .showSuggestionAfterError(true)
+    // Root options (-m, -a…) only before a subcommand, so `samcode run -m x` reaches `run`.
+    .enablePositionalOptions()
     .version(versionString(), '-v, --version', 'print the version and exit')
     .helpOption('-h, --help', 'show help')
     .argument('[prompt...]', 'start the TUI, optionally with a first prompt')
@@ -123,7 +120,7 @@ export function buildProgram(io: CliIO, hooks: ProgramHooks): Command {
     .option('--continue', 'continue the last session in this project')
     .option('--session <id>', 'continue this session')
     .option('--quiet', 'print only the final answer')
-    .action(stub('run', '2.10'));
+    .action((words: string[], opts: RunOptions) => exitWith(runCommand(words, opts, context(), io)));
 
   program
     .command('serve')
