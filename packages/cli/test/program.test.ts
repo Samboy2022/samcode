@@ -106,7 +106,7 @@ describe('errors (S1.2 AC3)', () => {
 describe('stubs and default action', () => {
   it.each([
     [['serve'], 'serve', '7.1'],
-    [['mcp', 'add', 'fs', '--', 'npx', 'server'], 'mcp add', '6.4'],
+    [['mcp', 'auth', 'github'], 'mcp auth', '9.10'],
     [['doctor'], 'doctor', '8.5'],
     [['upgrade'], 'upgrade', '8.4'],
     [['uninstall', '--keep-data'], 'uninstall', '8.4'],

@@ -70,6 +70,7 @@ export const McpServerConfigSchema = z.discriminatedUnion('type', [
     env: z.record(z.string(), z.string()).optional(),
     enabled: z.boolean().optional(),
     timeoutMs: z.number().int().positive().optional(),
+    tools: z.array(z.string()).optional(),
   }),
   z.object({
     type: z.literal('remote'),
@@ -78,6 +79,7 @@ export const McpServerConfigSchema = z.discriminatedUnion('type', [
     oauth: z.boolean().optional(),
     enabled: z.boolean().optional(),
     timeoutMs: z.number().int().positive().optional(),
+    tools: z.array(z.string()).optional(),
   }),
 ]);
 

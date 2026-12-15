@@ -242,5 +242,6 @@ export interface TodoItem {
 export interface McpServerStatus {
   name: string;
   state: McpServerState;
+  tools?: number;
   error?: string;
 }

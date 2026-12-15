@@ -16,6 +16,7 @@ import { type CustomCommandDef, toCommandInfo } from '../command/index.js';
 import type { ConfigService } from '../config/service.js';
 import { messagesAfterCompaction } from '../context/builder.js';
 import { type Compactor, estimateActiveTokens, pruneOldToolOutputs } from '../context/compactor.js';
+import type { McpManager } from '../mcp/manager.js';
 import type { PermissionBroker } from '../permission/broker.js';
 import type { TrustState, TrustStore } from '../permission/trust.js';
 import type { ModelCatalog } from '../provider/catalog.js';
@@ -101,6 +102,8 @@ export interface InProcessCoreClientOptions {
   agents?: AgentRegistry;
   /** Custom slash commands discovered from user + project folders (Task 6.3). */
   commands?: readonly CustomCommandDef[];
+  /** MCP server manager (Task 6.4). */
+  mcp?: McpManager;
 }
 
 function notImplemented(method: string, task: string): never {
@@ -301,7 +304,7 @@ export class InProcessCoreClient implements CoreAPI {
     (this.#o.config ?? notImplemented('updateConfig', '4.1')).update(scope, patch as Record<string, unknown>);
   }
   async mcpStatus(): Promise<McpServerStatus[]> {
-    return notImplemented('mcpStatus', '6.4');
+    return this.#o.mcp?.status() ?? [];
   }
 
   subscribe(filter: EventFilter, cb: (e: SamCodeEvent) => void): Unsubscribe {

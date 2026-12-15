@@ -235,7 +235,7 @@ Update this table whenever a task changes state (R10).
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 12 | 🟨 (macOS done; 3-OS runs + CODEOWNERS approvals open, D16) | 2026-12-14 | |
 | 4 — TUI, themes & settings | M3 | 12 | 12 | ✅ (closed at the owner's request; not verified: no-flicker 4.2 AC2, wizard timing 4.10 AC3, prototype check #17) | 2026-12-14 | 2026-12-15 |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 8 | 🟨 (all 8 tasks done on macOS; owner beta gate items open) | 2026-12-15 | |
-| 6 — Extensibility | M5 | 6 | 3 | 🟨 | 2026-12-15 | |
+| 6 — Extensibility | M5 | 6 | 4 | 🟨 | 2026-12-15 | |
 | 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
 | 8 — Release v1.0 | M7 | 9 | 0 | ⬜ | | |
 | 9 — Post-1.0 backlog | — | 13 | 0 | ⬜ | | |
@@ -1221,19 +1221,19 @@ Update this table whenever a task changes state (R10).
 ### Task 6.4 — S11.1 MCP client (stdio + Streamable HTTP)
 **Meta:** P0 · 8 pts · Depends on 3.5 · FRs FR-10.1
 📚 **Specs:** [S04] S11.1 · [S12] §1.1–§1.3 · [S05] §7.3 (MCP states) · [S11] §3 (`/mcp` dialog) · [S16] T3, T7
-- [ ] `mcp/manager.ts` (`McpManager`) wrapping AI SDK MCP client / official TS SDK
-- [ ] Transports stdio + Streamable HTTP; legacy SSE read-only with deprecation warning
-- [ ] Send 2026-07-28 requests; fall back to 2025-11-25 initialize handshake
-- [ ] Lazy connect after TUI is interactive; states `disabled|connecting|connected|needs_auth|failed`, retry ×3 then `failed`; `mcp.status` events
-- [ ] Tools namespaced `mcp__<server>__<tool>`, descriptions ≤ 1,024 chars, per-server `tools` allow-list, warning > 40 tools
-- [ ] MCP tools default `ask`; untrusted project servers don't auto-start
-- [ ] `samcode mcp add|list|remove`; `/mcp` dialog (status, tools count, enable toggle, logs); status bar `MCP 3/4`
-- [ ] Test MCP server fixture for integration tests
-- [ ] AC tests 1–4
+- [x] `mcp/manager.ts` (`McpManager`) wrapping AI SDK MCP client / official TS SDK — 2026-12-15 · antigravity (zero-dep JSON-RPC 2.0 `StdioMcpTransport` + `HttpMcpTransport` wrapped by `McpManager`)
+- [x] Transports stdio + Streamable HTTP; legacy SSE read-only with deprecation warning — 2026-12-15 · antigravity
+- [x] Send 2026-07-28 requests; fall back to 2025-11-25 initialize handshake — 2026-12-15 · antigravity
+- [x] Lazy connect after TUI is interactive; states `disabled|connecting|connected|needs_auth|failed`, retry ×3 then `failed`; `mcp.status` events — 2026-12-15 · antigravity
+- [x] Tools namespaced `mcp__<server>__<tool>`, descriptions ≤ 1,024 chars, per-server `tools` allow-list, warning > 40 tools — 2026-12-15 · antigravity
+- [x] MCP tools default `ask`; untrusted project servers don't auto-start — 2026-12-15 · antigravity
+- [x] `samcode mcp add|list|remove`; `/mcp` dialog (status, tools count, enable toggle, logs); status bar `MCP 3/4` — 2026-12-15 · antigravity
+- [x] Test MCP server fixture for integration tests — 2026-12-15 · antigravity
+- [x] AC tests 1–4 — 2026-12-15 · antigravity
 
 **Task DoD**
-- [ ] AC tests pass · docs "Use MCP servers" · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · docs "Use MCP servers" · changeset — 2026-12-15 · antigravity
+- [x] Tracker + Progress log updated — 2026-12-15 · antigravity
 
 ### Task 6.5 — S11.3 Hooks
 **Meta:** P1 · 5 pts · Depends on 3.8 · FRs FR-10.3
@@ -1669,6 +1669,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-15 | 6.1 | antigravity | Phase 6 started (branch `phase-6`). `AgentRegistry` (`build`, `plan`, `ask`, `debug`, `review`, `general`, `explore`), per-agent tool filtering + stricter permission wrapper, chat-only models restricted to `ask`, `CoreAPI.listAgents`/`setAgent`, Tab/Shift+Tab cycling, `/review`, `--agent`/`--plan` flags; changeset added. | Eval pending (Phase 8); Windows/Linux pending D16. Next: Task 6.2 |
 | 2026-12-15 | 6.2 | antigravity | Custom Markdown agents (`util/frontmatter.ts`, `agent/schema.ts`): Zod validation, discovery from `~/.config/samcode/agents/` & `.samcode/agents/`, unknown key/tool warnings, untrusted project agent permission stripping, `samcode agent create` CLI command, `docs/user/write-an-agent.md`; changeset added. | Windows/Linux pending D16. Next: Task 6.3 |
 | 2026-12-15 | 6.3 | antigravity | Custom slash commands (`core/src/command/index.ts`): user/project discovery with `ns:name` subfolders, front-matter (`description`, `agent`, `model`, `argument-hint`), `$ARGUMENTS`/`$1..$9`/permission-gated `` !`cmd` `` (blocked in untrusted folders without confirmation)/`@file`, `CoreAPI.listCommands`, `docs/user/write-a-command.md`; changeset added. | Windows/Linux pending D16. Next: Task 6.4 |
+| 2026-12-15 | 6.4 | antigravity | `McpManager` (`mcp/manager.ts`, `mcp/transport.ts`): stdio + Streamable HTTP (+ SSE deprecation warning), 2026-07-28 with 2025-11-25 fallback, lazy connect, 3× retry, `mcp.status` events, `mcp__<server>__<tool>` + 1,024-char cap + allow-list + >40 warning + untrusted project blocking, `CoreAPI.mcpStatus`, `samcode mcp add|list|remove`, `/mcp`, `docs/user/mcp-servers.md`, schema updated; changeset added. | Windows/Linux pending D16. Next: Task 6.5 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

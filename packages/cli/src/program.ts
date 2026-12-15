@@ -8,6 +8,7 @@ import { Command, CommanderError, Option } from 'commander';
 import { agentCreate } from './commands/agent.js';
 import { authList, authLogin, authLogout } from './commands/auth.js';
 import { type ConfigCommandOptions, configEdit, configGet, configPath, configSet } from './commands/config.js';
+import { mcpAdd, mcpList, mcpRemove } from './commands/mcp.js';
 import { modelsCommand } from './commands/models.js';
 import { type RunOptions, runCommand } from './commands/run.js';
 import { sessionsDelete, sessionsExport, sessionsList } from './commands/sessions.js';
@@ -160,10 +161,22 @@ export function buildProgram(io: CliIO, hooks: ProgramHooks): Command {
     .argument('<name>', 'server name')
     .argument('[command...]', 'command to start a stdio server (after --)')
     .option('--url <url>', 'Streamable HTTP server URL')
-    .action(stub('mcp add', '6.4'));
-  mcp.command('list').description('list MCP servers').action(stub('mcp list', '6.4'));
-  mcp.command('remove').description('remove an MCP server').argument('<name>').action(stub('mcp remove', '6.4'));
-  mcp.command('auth').description('authenticate an MCP server').argument('<name>').action(stub('mcp auth', '6.4'));
+    .addOption(new Option('--scope <scope>', 'config scope').choices(['user', 'project']).default('user'))
+    .action((name: string, command: string[], opts: { url?: string; scope?: 'user' | 'project' }) =>
+      exitWith(mcpAdd(name, command, opts, context(), io)),
+    );
+  mcp
+    .command('list')
+    .description('list MCP servers')
+    .option('--json', 'print JSON')
+    .action((opts: { json?: boolean }) => exitWith(mcpList(opts, context(), io)));
+  mcp
+    .command('remove')
+    .description('remove an MCP server')
+    .argument('<name>', 'server name')
+    .addOption(new Option('--scope <scope>', 'config scope').choices(['user', 'project']).default('user'))
+    .action((name: string, opts: { scope?: 'user' | 'project' }) => exitWith(mcpRemove(name, opts, context(), io)));
+  mcp.command('auth').description('authenticate an MCP server').argument('<name>').action(stub('mcp auth', '9.10'));
 
   const config = program.command('config').description('read and edit configuration');
   const scope = (what: string) =>

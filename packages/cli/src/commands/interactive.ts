@@ -87,6 +87,9 @@ export async function startInteractive(opts: InteractiveOptions, ctx: CliContext
   }
 
   try {
+    // Lazy MCP connect after startup (never blocks TUI launch, [S12] §1.3).
+    const mcpAbort = new AbortController();
+    queueMicrotask(() => void core.mcp.connectAll(mcpAbort.signal));
     await launchTui({
       client: core.client,
       cwd: projectDir,
@@ -151,6 +154,7 @@ export async function startInteractive(opts: InteractiveOptions, ctx: CliContext
       }),
     });
   } finally {
+    await core.mcp.closeAll().catch(() => undefined);
     watcher.abort();
     const ckp = core.config.sessions?.checkpoints;
     await core.checkpoints?.prune(ckp?.maxTurns ? { maxTurns: ckp.maxTurns } : {}).catch(() => undefined);

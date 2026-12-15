@@ -21,6 +21,7 @@ import {
   InProcessCoreClient,
   loadCustomAgents,
   loadCustomCommands,
+  McpManager,
   type ModelCatalog,
   type ModelRef,
   PermissionBroker,
@@ -89,6 +90,7 @@ export interface SessionCore {
   rulesLoader: RulesLoader;
   runner: AgentRunner;
   agents: AgentRegistry;
+  mcp: McpManager;
 }
 
 export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): SessionCore {
@@ -164,6 +166,32 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
     custom: customAgents.agents,
     ...(config.agents ? { overrides: config.agents } : {}),
   });
+  const tools = new ToolRegistry(
+    defaultTools({
+      ...(config.ignore ? { ignore: config.ignore } : {}),
+      ...(config.shell ? { shell: config.shell } : {}),
+      ripgrepDir: join(paths.cache, 'ripgrep'),
+      fetch: ctx.fetch,
+    }),
+  );
+  const projectMcpKeys = new Set(
+    configService
+      .layers()
+      .filter((l) => l.name === 'project' || l.name === 'projectLocal')
+      .flatMap((l) => Object.keys((l.config.mcp as Record<string, unknown> | undefined) ?? {})),
+  );
+  const mcp = new McpManager({
+    servers: Object.entries(config.mcp ?? {}).map(([name, cfg]) => ({
+      name,
+      config: cfg,
+      fromProject: projectMcpKeys.has(name),
+    })),
+    tools,
+    bus,
+    trusted,
+    ...(ctx.fetch ? { fetch: ctx.fetch } : {}),
+    onWarning: (m) => ctx.warn?.(`warning: ${m}\n`),
+  });
   const runner = new AgentRunner({
     models: registry,
     // Rules: built-in defaults + config layers (untrusted project layers stricter-only) + flags.
@@ -181,14 +209,7 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
       ? { askUser: questionBroker.ask, cancelQuestion: (id: string) => questionBroker.cancel(id) }
       : {}),
     cwd: o.projectDir,
-    tools: new ToolRegistry(
-      defaultTools({
-        ...(config.ignore ? { ignore: config.ignore } : {}),
-        ...(config.shell ? { shell: config.shell } : {}),
-        ripgrepDir: join(paths.cache, 'ripgrep'),
-        fetch: ctx.fetch,
-      }),
-    ),
+    tools,
     // The environment block in the prompt names the same shell and hides the same paths.
     ...(config.ignore ? { ignore: config.ignore } : {}),
     ...(config.shell ? { shell: config.shell } : {}),
@@ -224,6 +245,7 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
     ...(checkpoints ? { checkpoints } : {}),
     agents,
     commands: customCommands.commands,
+    mcp,
   });
   return {
     client,
@@ -244,5 +266,6 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
     rulesLoader,
     runner,
     agents,
+    mcp,
   };
 }

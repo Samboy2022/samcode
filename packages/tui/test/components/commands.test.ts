@@ -114,8 +114,8 @@ describe('slash commands', () => {
         .sort(),
     ).toEqual([...spec].sort());
     const { c, notes } = ctx();
-    await runSlashCommand('/mcp', c);
-    expect(notes.at(-1)).toEqual(['/mcp arrives in Build Plan Task 6.4.', 'info']);
+    await runSlashCommand('/doctor', c);
+    expect(notes.at(-1)).toEqual(['/doctor arrives in Build Plan Task 8.5.', 'info']);
   });
 
   it('/help lists every command from the registry', () => {
@@ -127,7 +127,7 @@ describe('slash commands', () => {
       '/logout [provider]',
       '/quit, /exit',
       'Coming later',
-      '(Task 6.4)',
+      '(Task 8.5)',
     ])
       expect(help).toContain(s);
   });

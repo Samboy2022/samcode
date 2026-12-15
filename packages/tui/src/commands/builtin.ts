@@ -168,7 +168,24 @@ export const BUILTIN_COMMANDS: readonly SlashCommand[] = [
       if (ctx.submitPrompt) await ctx.submitPrompt(target);
     },
   },
-  { name: 'mcp', description: 'command.mcp.desc', later: '6.4' },
+  {
+    name: 'mcp',
+    description: 'command.mcp.desc',
+    run: async (_a, ctx) => {
+      const servers = await ctx.client.mcpStatus().catch(() => []);
+      if (servers.length === 0) {
+        return ctx.showInfo(
+          'MCP Servers',
+          'No MCP servers configured.\nAdd one with `samcode mcp add <name> -- <cmd>` or `--url <url>`.',
+        );
+      }
+      const lines = servers.map((s) => {
+        const err = s.error ? ` — ${s.error}` : '';
+        return `  ${s.name.padEnd(20)} ${s.state.padEnd(12)} ${s.tools} tool(s)${err}`;
+      });
+      ctx.showInfo('MCP Servers', lines.join('\n'));
+    },
+  },
   { name: 'doctor', description: 'command.doctor.desc', later: '8.5' },
   { name: 'bug', description: 'command.bug.desc', later: '8.5' },
   { name: 'commit', description: 'command.commit.desc', later: '9.7' },

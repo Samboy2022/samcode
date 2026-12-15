@@ -203,6 +203,25 @@ export {
   stepCostUsd,
   type UsageLine,
 } from './cost/tracker.js';
+export {
+  MAX_MCP_DESCRIPTION_CHARS,
+  MAX_MCP_RETRIES,
+  MAX_MCP_TOOLS_WARNING,
+  McpManager,
+  type McpManagerOptions,
+  type McpServerEntry,
+  mcpToolName,
+  truncateDescription,
+} from './mcp/manager.js';
+export {
+  HttpMcpTransport,
+  MCP_PROTOCOL_FALLBACK,
+  MCP_PROTOCOL_LATEST,
+  type McpCallResult,
+  type McpToolSpec,
+  type McpTransport,
+  StdioMcpTransport,
+} from './mcp/transport.js';
 export { type SimpleCommand, type SplitResult, splitCommand } from './permission/bash-split.js';
 export { type AskRequest, PermissionBroker } from './permission/broker.js';
 export {
