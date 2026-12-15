@@ -235,7 +235,7 @@ Update this table whenever a task changes state (R10).
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 12 | 🟨 (macOS done; 3-OS runs + CODEOWNERS approvals open, D16) | 2026-12-14 | |
 | 4 — TUI, themes & settings | M3 | 12 | 12 | ✅ (closed at the owner's request; not verified: no-flicker 4.2 AC2, wizard timing 4.10 AC3, prototype check #17) | 2026-12-14 | 2026-12-15 |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 8 | 🟨 (all 8 tasks done on macOS; owner beta gate items open) | 2026-12-15 | |
-| 6 — Extensibility | M5 | 6 | 2 | 🟨 | 2026-12-15 | |
+| 6 — Extensibility | M5 | 6 | 3 | 🟨 | 2026-12-15 | |
 | 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
 | 8 — Release v1.0 | M7 | 9 | 0 | ⬜ | | |
 | 9 — Post-1.0 backlog | — | 13 | 0 | ⬜ | | |
@@ -1208,15 +1208,15 @@ Update this table whenever a task changes state (R10).
 ### Task 6.3 — S10.3 Custom slash commands
 **Meta:** P0 · 3 pts · Depends on 4.9 · FRs FR-10.2
 📚 **Specs:** [S04] S10.3 · [S12] §3 · [S16] §3 (`!cmd` in untrusted folders)
-- [ ] `core/src/command/`: load `~/.config/samcode/commands/**/*.md`, `.samcode/commands/**/*.md`; subfolders → `ns:name`
-- [ ] Expansion: `$ARGUMENTS`, `$1..$9`, `` !`cmd` `` (through bash permissions, shown to user, confirm when untrusted), `@file`
-- [ ] Front-matter `description`, `agent`, `model`, `argument-hint`
-- [ ] Palette shows them under "Project" / "User"
-- [ ] AC tests 1–2
+- [x] `core/src/command/`: load `~/.config/samcode/commands/**/*.md`, `.samcode/commands/**/*.md`; subfolders → `ns:name` — 2026-12-15 · antigravity
+- [x] Expansion: `$ARGUMENTS`, `$1..$9`, `` !`cmd` `` (through bash permissions, shown to user, confirm when untrusted), `@file` — 2026-12-15 · antigravity
+- [x] Front-matter `description`, `agent`, `model`, `argument-hint` — 2026-12-15 · antigravity
+- [x] Palette shows them under "Project" / "User" — 2026-12-15 · antigravity (`CoreAPI.listCommands` exposes `source: 'user' | 'project'` + `argumentHint`)
+- [x] AC tests 1–2 — 2026-12-15 · antigravity
 
 **Task DoD**
-- [ ] AC tests pass · docs "Write a command" · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · docs "Write a command" · changeset — 2026-12-15 · antigravity
+- [x] Tracker + Progress log updated — 2026-12-15 · antigravity
 
 ### Task 6.4 — S11.1 MCP client (stdio + Streamable HTTP)
 **Meta:** P0 · 8 pts · Depends on 3.5 · FRs FR-10.1
@@ -1668,6 +1668,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-15 | 5.8 + Phase 5 | antigravity | `undoLastTurn` / `rewindSession` (`CoreAPI.undo`, `CoreAPI.rewind` with files+conversation / conversation-only / files-only + `rewind` record), `RewindDialog` (`/rewind` + `Esc Esc` on empty input + limitations notice + input prefill), `/undo` wired; all 8 Phase 5 tasks complete on macOS (1191 unit/integration tests green, typecheck/lint/depcruise clean, 55.9 MB RSS at 200 messages). | Open Phase 5 exit gate items for owner: 3-hour real-model soak test, manual beta npm/GitHub release, GitHub Discussions feedback channel; Windows/Linux pending D16. |
 | 2026-12-15 | 6.1 | antigravity | Phase 6 started (branch `phase-6`). `AgentRegistry` (`build`, `plan`, `ask`, `debug`, `review`, `general`, `explore`), per-agent tool filtering + stricter permission wrapper, chat-only models restricted to `ask`, `CoreAPI.listAgents`/`setAgent`, Tab/Shift+Tab cycling, `/review`, `--agent`/`--plan` flags; changeset added. | Eval pending (Phase 8); Windows/Linux pending D16. Next: Task 6.2 |
 | 2026-12-15 | 6.2 | antigravity | Custom Markdown agents (`util/frontmatter.ts`, `agent/schema.ts`): Zod validation, discovery from `~/.config/samcode/agents/` & `.samcode/agents/`, unknown key/tool warnings, untrusted project agent permission stripping, `samcode agent create` CLI command, `docs/user/write-an-agent.md`; changeset added. | Windows/Linux pending D16. Next: Task 6.3 |
+| 2026-12-15 | 6.3 | antigravity | Custom slash commands (`core/src/command/index.ts`): user/project discovery with `ns:name` subfolders, front-matter (`description`, `agent`, `model`, `argument-hint`), `$ARGUMENTS`/`$1..$9`/permission-gated `` !`cmd` `` (blocked in untrusted folders without confirmation)/`@file`, `CoreAPI.listCommands`, `docs/user/write-a-command.md`; changeset added. | Windows/Linux pending D16. Next: Task 6.4 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

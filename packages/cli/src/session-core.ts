@@ -20,6 +20,7 @@ import {
   EventBus,
   InProcessCoreClient,
   loadCustomAgents,
+  loadCustomCommands,
   type ModelCatalog,
   type ModelRef,
   PermissionBroker,
@@ -206,6 +207,8 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
     agents,
   });
   const model = config.model as ModelRef | undefined;
+  const customCommands = loadCustomCommands({ projectDir: o.projectDir, configDir: paths.config });
+  for (const w of customCommands.warnings) ctx.warn?.(`warning: ${w}\n`);
   const client = new InProcessCoreClient({
     bus,
     sessions,
@@ -220,6 +223,7 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
     compactor,
     ...(checkpoints ? { checkpoints } : {}),
     agents,
+    commands: customCommands.commands,
   });
   return {
     client,

@@ -219,6 +219,8 @@ export interface AgentInfo {
 export interface CommandInfo {
   name: string;
   description: string;
+  source?: 'builtin' | 'user' | 'project';
+  argumentHint?: string;
 }
 
 /**

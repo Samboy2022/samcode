@@ -12,6 +12,7 @@ import type { AgentRunner, TurnResult } from '../agent/runner.js';
 import { EventBus } from '../bus/bus.js';
 import type { EventFilter, SamCodeEvent, Unsubscribe } from '../bus/events.js';
 import type { CheckpointStore } from '../checkpoint/store.js';
+import { type CustomCommandDef, toCommandInfo } from '../command/index.js';
 import type { ConfigService } from '../config/service.js';
 import { messagesAfterCompaction } from '../context/builder.js';
 import { type Compactor, estimateActiveTokens, pruneOldToolOutputs } from '../context/compactor.js';
@@ -98,6 +99,8 @@ export interface InProcessCoreClientOptions {
   checkpoints?: CheckpointStore;
   /** Built-in + custom agents (Task 6.1). */
   agents?: AgentRegistry;
+  /** Custom slash commands discovered from user + project folders (Task 6.3). */
+  commands?: readonly CustomCommandDef[];
 }
 
 function notImplemented(method: string, task: string): never {
@@ -289,7 +292,7 @@ export class InProcessCoreClient implements CoreAPI {
     return (this.#o.agents ?? new AgentRegistry()).list();
   }
   async listCommands(): Promise<CommandInfo[]> {
-    return notImplemented('listCommands', '4.9');
+    return (this.#o.commands ?? []).map(toCommandInfo);
   }
   async getConfig(): Promise<ResolvedConfig> {
     return (this.#o.config ?? notImplemented('getConfig', '4.1')).get();

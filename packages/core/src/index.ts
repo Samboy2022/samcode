@@ -60,6 +60,17 @@ export {
   type RestoreResult,
 } from './checkpoint/store.js';
 export {
+  type CustomCommandDef,
+  CustomCommandFrontMatterSchema,
+  commandNameFromPath,
+  type ExpandCommandOptions,
+  type ExpandedCommand,
+  expandCustomCommand,
+  loadCustomCommands,
+  splitCommandArgs,
+  toCommandInfo,
+} from './command/index.js';
+export {
   configFileFor,
   keyPath,
   PROJECT_CONFIG_FILES,
