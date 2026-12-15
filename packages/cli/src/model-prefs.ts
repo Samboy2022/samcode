@@ -33,3 +33,21 @@ export function createModelPrefsStore(stateDir: string): ModelPrefsStore {
     },
   };
 }
+
+/**
+ * `/model` saves the choice in the user config. `SAMCODE_MODEL` (often from a `.env` file, which Bun
+ * loads) outranks that config, so say so: otherwise the next start silently goes back to it.
+ */
+export async function saveModel(
+  client: { updateConfig(scope: 'user', patch: object): Promise<void> },
+  env: Readonly<Record<string, string | undefined>>,
+  ref: ModelRef,
+): Promise<void> {
+  await client.updateConfig('user', { model: ref });
+  const forced = env.SAMCODE_MODEL?.trim();
+  if (forced && forced !== ref) {
+    throw new Error(
+      `Saved ${ref}, but SAMCODE_MODEL=${forced} (environment or .env) overrides it on the next start. Remove that variable to keep your choice.`,
+    );
+  }
+}

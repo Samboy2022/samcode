@@ -193,7 +193,10 @@ describe('S6.5 AC2: pickers with fuzzy search, keyboard only', () => {
     let prefs = toggleFavourite({ favourites: [], recent: [] }, 'openai/gpt-5.2' as ModelRef);
     prefs = pushRecent(prefs, free);
     const rows = modelItems(MODELS, prefs, free);
-    expect(rows.map((r) => r.group)).toEqual(['Favourites', 'Recent', 'openrouter', 'anthropic', 'openai']);
+    expect(rows.map((r) => r.group)).toEqual(['Favourites', 'Recent', 'Free', 'openrouter', 'anthropic', 'openai']);
+    // Free models with tools get their own group near the top, and "free" finds them.
+    expect(rows.find((r) => r.group === 'Free')).toMatchObject({ value: free });
+    expect(rows.find((r) => r.group === 'Free')?.search).toContain('free');
     expect(rows[1]).toMatchObject({ detail: '128k  free', marker: '✓ current' });
     expect(rows[0]?.marker).toBe('★');
     const saved: unknown[] = [];

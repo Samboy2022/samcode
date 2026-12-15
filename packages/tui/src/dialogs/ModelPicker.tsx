@@ -32,8 +32,13 @@ export function toggleFavourite(prefs: ModelPrefs, ref: ModelRef): ModelPrefs {
   return { ...prefs, favourites: on ? prefs.favourites.filter((r) => r !== ref) : [...prefs.favourites, ref] };
 }
 
+/** No charge per token (OpenRouter `:free` models and local ones). */
+export function isFree(m: ModelInfo): boolean {
+  return m.free === true || (m.cost.input === 0 && m.cost.output === 0);
+}
+
 export function price(m: ModelInfo): string {
-  if (m.free || (m.cost.input === 0 && m.cost.output === 0)) return t('model.free');
+  if (isFree(m)) return t('model.free');
   const f = (v: number) => `$${v < 1 ? v.toFixed(2) : v.toFixed(2).replace(/\.00$/, '')}`;
   return `${f(m.cost.input)} / ${f(m.cost.output)}`;
 }
@@ -53,7 +58,7 @@ export function modelTags(m: ModelInfo): string[] {
 }
 
 /**
- * Picker rows: Favourites, Recent, then each provider. A model can be in several groups; ids are
+ * Picker rows: Favourites, Recent, Free (models with tools that cost nothing), then each provider. A model can be in several groups; ids are
  * `<group>|<ref>` and `value` is the ref (searching shows each model once).
  */
 export function modelItems(
@@ -67,7 +72,7 @@ export function modelItems(
     id: `${group}|${m.ref}`,
     value: m.ref,
     label: m.ref,
-    search: m.name,
+    search: isFree(m) ? `${m.name} free` : m.name,
     group,
     detail: `${contextSize(m.context)}  ${price(m)}`,
     tags: modelTags(m),
@@ -80,6 +85,10 @@ export function modelItems(
   const pick = (refs: readonly ModelRef[]) => refs.map((r) => byRef.get(r)).filter((m): m is ModelInfo => !!m);
   const fav = pick(prefs.favourites).map((m) => item(t('model.group.favourites'), m));
   const recent = pick(prefs.recent).map((m) => item(t('model.group.recent'), m));
+  const free = models
+    .filter((m) => isFree(m) && m.capabilities.tools && !m.deprecated)
+    .sort((a, b) => a.ref.localeCompare(b.ref))
+    .map((m) => item(t('model.group.free'), m));
   const providers = [...new Set(models.map((m) => m.provider))];
   const rest = providers.flatMap((p) =>
     models
@@ -87,7 +96,7 @@ export function modelItems(
       .sort((a, b) => Number(b.ref === current) - Number(a.ref === current) || a.ref.localeCompare(b.ref))
       .map((m) => item(providerName(p), m)),
   );
-  return [...fav, ...recent, ...rest];
+  return [...fav, ...recent, ...free, ...rest];
 }
 
 export function ModelPicker(props: {

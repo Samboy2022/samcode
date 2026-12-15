@@ -10,7 +10,7 @@ import { createAuthBridge } from '../auth-bridge.js';
 import type { CliContext } from '../core.js';
 import { createHostInfo } from '../host-info.js';
 import { createInputServices } from '../input-services.js';
-import { createModelPrefsStore } from '../model-prefs.js';
+import { createModelPrefsStore, saveModel } from '../model-prefs.js';
 import { buildSessionCore, findProjectRoot } from '../session-core.js';
 import { createSettingsHost } from '../settings-host.js';
 import { markSetupDone, setupSteps } from '../setup-state.js';
@@ -83,7 +83,7 @@ export async function startInteractive(opts: InteractiveOptions, ctx: CliContext
       ...(dirty ? { dirty } : {}),
       // /model choices are remembered in the user config (prototype check #14).
       welcome,
-      saveModel: (ref) => core.client.updateConfig('user', { model: ref }),
+      saveModel: (ref) => saveModel(core.client, ctx.env, ref),
       modelPrefs: createModelPrefsStore(core.paths.state),
       ...(steps
         ? {

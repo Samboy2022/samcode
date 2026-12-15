@@ -40,6 +40,7 @@ export const en = {
   'model.keys': 'Type to search · ↑↓ move · ⏎ select · tab ★ favourite · esc close',
   'model.group.favourites': 'Favourites',
   'model.group.recent': 'Recent',
+  'model.group.free': 'Free',
   'model.tag.vision': 'vision',
   'model.tag.reasoning': 'reasoning',
   'model.tag.free': 'free',
