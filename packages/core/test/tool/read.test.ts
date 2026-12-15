@@ -124,13 +124,14 @@ describe('image attachments in the model history', () => {
     expect(result(toModelMessages([msg([img])], { vision: true }))).toEqual({
       type: 'content',
       value: [
-        { type: 'text', text: 'Image a.png' },
+        { type: 'text', text: '<tool_output>\nImage a.png\n</tool_output>' },
         { type: 'file-data', data: 'AAAA', mediaType: 'image/png' },
       ],
     });
     expect(result(toModelMessages([msg([img])]))).toEqual({
       type: 'text',
-      value: 'Image a.png\n(This model cannot view images, so the image itself is not included.)',
+      value:
+        '<tool_output>\nImage a.png\n(This model cannot view images, so the image itself is not included.)\n</tool_output>',
     });
   });
 });

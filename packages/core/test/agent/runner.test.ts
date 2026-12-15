@@ -30,7 +30,9 @@ describe('AgentRunner — S3.2 AC1', () => {
     const second = h.mock.calls[1]?.prompt ?? [];
     expect(second.at(-1)).toMatchObject({
       role: 'tool',
-      content: [{ type: 'tool-result', output: { type: 'text', value: '     1\talpha' } }],
+      content: [
+        { type: 'tool-result', output: { type: 'text', value: '<tool_output>\n     1\talpha\n</tool_output>' } },
+      ],
     });
   });
 

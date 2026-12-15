@@ -1,6 +1,19 @@
 /** Package name, used in diagnostics and by the scaffold test. */
 export const PACKAGE_NAME = '@samcode-code/core';
 
+export { wrapToolOutput } from './agent/history.js';
+export {
+  AGENT_PROMPTS,
+  BUILT_IN_AGENTS,
+  type BuiltInAgentName,
+  FAMILY_PROMPTS,
+  PROMPT_FAMILIES,
+  type PromptFamily,
+  promptFamilyFor,
+  promptForAgent,
+  promptForFamily,
+  TOOL_USAGE_GUIDE,
+} from './agent/prompts/index.js';
 export { QuestionBroker, type QuestionRequest } from './agent/question-broker.js';
 export { callKey, type ObservedCall, RepetitionDetector, stuckMessage } from './agent/repetition.js';
 export { AgentRunner, type AgentRunnerOptions, DEFAULT_MAX_STEPS, type TurnResult } from './agent/runner.js';
@@ -72,6 +85,29 @@ export {
 } from './config/schema.js';
 export { type ConfigLayer, ConfigService, type ConfigServiceOptions } from './config/service.js';
 export { type SubstituteContext, substitute } from './config/substitute.js';
+export {
+  type BuildContextInput,
+  type BuiltContext,
+  ContextBuilder,
+  type ContextBuilderOptions,
+  type ContextSections,
+  messagesAfterCompaction,
+  type SkillIndexEntry,
+  usesAnthropicCaching,
+} from './context/builder.js';
+export {
+  buildEnvironmentBlock,
+  buildFileTree,
+  type EnvironmentOptions,
+  type GitSummary,
+  MAX_GIT_STATUS_FILES,
+  MAX_TREE_DEPTH,
+  MAX_TREE_ENTRIES,
+  parseGitStatusV2,
+  readGitSummary,
+  SECRET_ENV_PATTERN,
+  stripSecretEnv,
+} from './context/environment.js';
 export { BUDGET_WARN_SHARE, BudgetGuard, type BudgetLimits, type BudgetStatus, budgetNote } from './cost/budget.js';
 export { type CurrencySetting, formatCost } from './cost/format.js';
 export {

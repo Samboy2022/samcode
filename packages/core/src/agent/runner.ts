@@ -9,6 +9,7 @@ import type { LanguageModel } from 'ai';
 import type { Message, ModelInfo, ModelRef, PermissionAnswer, Usage, UserInput } from '../api/types.js';
 import type { EventBus } from '../bus/bus.js';
 import type { CheckpointStore } from '../checkpoint/store.js';
+import { ContextBuilder } from '../context/builder.js';
 import { type BudgetGuard, budgetNote } from '../cost/budget.js';
 import type { CostTracker } from '../cost/tracker.js';
 import type { PermissionEngine } from '../permission/engine.js';
@@ -21,7 +22,6 @@ import { defaultTools, ToolRegistry } from '../tool/registry.js';
 import { isSamCodeError, SamCodeError } from '../util/errors.js';
 import { newId } from '../util/id.js';
 import { dispatchTools } from './dispatch.js';
-import { systemPrompt } from './prompts/system.js';
 import type { QuestionRequest } from './question-broker.js';
 import { type ObservedCall, RepetitionDetector, stuckMessage } from './repetition.js';
 import { runStep, type StepResult } from './step.js';
@@ -61,6 +61,10 @@ export interface AgentRunnerOptions {
   checkpoints?: CheckpointStore;
   /** `budget.session` / `budget.daily` ([S09] §8, Task 3.11). */
   budget?: BudgetGuard;
+  /** Assembles system prompts, rules, environment and history ([S07] §3, Task 5.1). */
+  contextBuilder?: ContextBuilder;
+  /** Rules text injected into the system prompt (Task 5.2). */
+  rulesText?: string;
 }
 
 export interface TurnResult {
@@ -78,11 +82,18 @@ const zeroUsage = (): Usage => ({ input: 0, output: 0, cacheRead: 0, cacheWrite:
 export class AgentRunner {
   readonly #o: AgentRunnerOptions;
   readonly #tools: ToolRegistry;
+  readonly #context: ContextBuilder;
   readonly #noticed = new Set<string>();
 
   constructor(options: AgentRunnerOptions) {
     this.#o = options;
     this.#tools = options.tools ?? new ToolRegistry(defaultTools());
+    this.#context =
+      options.contextBuilder ??
+      new ContextBuilder({
+        cwd: options.cwd,
+        ...(options.now ? { now: options.now } : {}),
+      });
   }
 
   async runTurn(
@@ -347,18 +358,36 @@ export class AgentRunner {
         session.agent,
       );
     }
+    const info = o.modelInfo?.(ref);
     const { providerOptions } = applyQuirks(ref, { providerOptions: reasoning.providerOptions });
+    const history = session.messages.filter((m) => m.id !== messageId);
+    let instructions: string | import('ai').SystemModelMessage[];
+    let messages: import('ai').ModelMessage[] | undefined;
+    if (o.instructions !== undefined) {
+      instructions = o.instructions;
+    } else {
+      const built = await this.#context.build({
+        agent: session.agent,
+        modelRef: ref,
+        ...(info ? { modelInfo: info } : {}),
+        messages: history,
+        ...(o.rulesText ? { rulesText: o.rulesText } : {}),
+        signal,
+      });
+      instructions = built.instructions;
+      messages = built.messages;
+    }
     return runStep({
       session,
       messageId,
       model: await o.models.getModel(ref),
       modelRef: ref,
-      instructions:
-        o.instructions ?? systemPrompt({ cwd: o.cwd, platform: process.platform, date: this.#now().slice(0, 10) }),
+      instructions,
+      ...(messages ? { messages } : {}),
       tools: this.#tools,
       providerOptions,
       signal,
-      vision: o.modelInfo?.(ref)?.capabilities.vision ?? false,
+      vision: info?.capabilities.vision ?? false,
       ensureMessage,
       ...(o.bus ? { bus: o.bus } : {}),
     });

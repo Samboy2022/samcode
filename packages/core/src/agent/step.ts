@@ -3,7 +3,7 @@
  * Stream parts become session parts and `message.part.delta` / `tool.requested` events. Parts stay
  * in memory until the step succeeds; then each completed part is persisted once.
  */
-import type { LanguageModel, ToolSet } from 'ai';
+import type { LanguageModel, ModelMessage, SystemModelMessage, ToolSet } from 'ai';
 import type { ModelRef, ToolCallPart, Usage } from '../api/types.js';
 import type { EventBus } from '../bus/bus.js';
 import type { ProviderOptions } from '../provider/reasoning.js';
@@ -16,7 +16,9 @@ export interface StepRequest {
   messageId: string;
   model: LanguageModel;
   modelRef: ModelRef;
-  instructions: string;
+  instructions: string | SystemModelMessage | SystemModelMessage[];
+  /** Pre-built model messages (from `ContextBuilder`); falls back to `toModelMessages(session.messages)`. */
+  messages?: ModelMessage[];
   tools: ToolRegistry;
   providerOptions: ProviderOptions;
   signal: AbortSignal;
@@ -91,10 +93,12 @@ export async function runStep(req: StepRequest): Promise<StepResult> {
   const result = streamText({
     model: req.model,
     instructions: req.instructions,
-    messages: toModelMessages(
-      session.messages.filter((m) => m.id !== messageId),
-      { vision: req.vision ?? false },
-    ),
+    messages:
+      req.messages ??
+      toModelMessages(
+        session.messages.filter((m) => m.id !== messageId),
+        { vision: req.vision ?? false },
+      ),
     tools: await sdkTools(req.tools, req.modelRef),
     providerOptions: req.providerOptions as never,
     abortSignal: req.signal,

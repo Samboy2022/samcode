@@ -16,6 +16,8 @@ export interface WalkOptions {
   signal?: AbortSignal;
   /** Stop after this many entries. */
   limit?: number;
+  /** Maximum depth to descend (0 = root children only, 1 = two levels). */
+  maxDepth?: number;
 }
 
 export interface WalkEntry {
@@ -81,7 +83,7 @@ export async function* walk(root: string, options: WalkOptions = {}): AsyncGener
       }
       count++;
       yield { path: rel, absolute, dir, depth };
-      if (dir) {
+      if (dir && (options.maxDepth === undefined || depth < options.maxDepth)) {
         const nested = await gitignoreIn(absolute);
         yield* visit(absolute, nested ? [...layers, { base: rel, ig: nested }] : layers, depth + 1);
       }

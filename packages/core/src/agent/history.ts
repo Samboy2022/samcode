@@ -11,31 +11,47 @@ export interface HistoryOptions {
   vision?: boolean;
 }
 
+export function wrapToolOutput(text: string): string {
+  return `<tool_output>\n${text}\n</tool_output>`;
+}
+
 function toolOutput(part: ToolCallPart, o: HistoryOptions) {
   if (part.state === 'completed' && part.attachments?.length) {
     if (!o.vision) {
       return {
         type: 'text' as const,
-        value: `${part.output ?? ''}\n(This model cannot view images, so the image itself is not included.)`,
+        value: wrapToolOutput(
+          `${part.output ?? ''}\n(This model cannot view images, so the image itself is not included.)`,
+        ),
       };
     }
     return {
       type: 'content' as const,
       value: [
-        { type: 'text' as const, text: part.output ?? '' },
+        { type: 'text' as const, text: wrapToolOutput(part.output ?? '') },
         ...part.attachments.map((a) => ({ type: 'file-data' as const, data: a.data, mediaType: a.mime })),
       ],
     };
   }
-  if (part.state === 'completed') return { type: 'text' as const, value: part.output ?? '' };
-  if (part.state === 'denied') return { type: 'error-text' as const, value: part.output ?? part.error ?? 'Denied.' };
-  if (part.state === 'cancelled') return { type: 'error-text' as const, value: 'Cancelled by the user.' };
-  return { type: 'error-text' as const, value: part.output ?? part.error ?? 'Tool failed.' };
+  if (part.state === 'completed') return { type: 'text' as const, value: wrapToolOutput(part.output ?? '') };
+  if (part.state === 'denied')
+    return { type: 'error-text' as const, value: wrapToolOutput(part.output ?? part.error ?? 'Denied.') };
+  if (part.state === 'cancelled')
+    return { type: 'error-text' as const, value: wrapToolOutput('Cancelled by the user.') };
+  return { type: 'error-text' as const, value: wrapToolOutput(part.output ?? part.error ?? 'Tool failed.') };
 }
 
 export function toModelMessages(messages: readonly Message[], options: HistoryOptions = {}): ModelMessage[] {
   const out: ModelMessage[] = [];
   for (const m of messages) {
+    const compaction = m.parts.find((p) => p.type === 'compaction');
+    if (compaction && compaction.type === 'compaction') {
+      out.push({
+        role: 'user',
+        content: [{ type: 'text', text: `[Conversation summary]\n${compaction.summary}` }],
+      });
+      continue;
+    }
     if (m.role === 'system_note') continue;
     if (m.role === 'user') {
       const content: Exclude<UserContent, string> = m.parts.flatMap((p): Exclude<UserContent, string> => {
