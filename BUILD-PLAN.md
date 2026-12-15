@@ -235,7 +235,7 @@ Update this table whenever a task changes state (R10).
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 12 | 🟨 (macOS done; 3-OS runs + CODEOWNERS approvals open, D16) | 2026-12-14 | |
 | 4 — TUI, themes & settings | M3 | 12 | 12 | ✅ (closed at the owner's request; not verified: no-flicker 4.2 AC2, wizard timing 4.10 AC3, prototype check #17) | 2026-12-14 | 2026-12-15 |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 8 | 🟨 (all 8 tasks done on macOS; owner beta gate items open) | 2026-12-15 | |
-| 6 — Extensibility | M5 | 6 | 1 | 🟨 | 2026-12-15 | |
+| 6 — Extensibility | M5 | 6 | 2 | 🟨 | 2026-12-15 | |
 | 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
 | 8 — Release v1.0 | M7 | 9 | 0 | ⬜ | | |
 | 9 — Post-1.0 backlog | — | 13 | 0 | ⬜ | | |
@@ -1194,16 +1194,16 @@ Update this table whenever a task changes state (R10).
 ### Task 6.2 — S10.2 Custom agents from Markdown
 **Meta:** P0 · 5 pts · Depends on 6.1 · FRs FR-2.5
 📚 **Specs:** [S04] S10.2 · [S07] §2 (front-matter) · [S12] §2
-- [ ] `agent/schema.ts` Zod for front-matter; `gray-matter` parsing
-- [ ] Discover `~/.config/samcode/agents/*.md`, `.samcode/agents/*.md`
-- [ ] Unknown tools/keys → warning; permissions only stricter than managed/hard rules
-- [ ] Project agents that relax permissions require trust
-- [ ] `samcode agent create` (purpose → draft with current model → save)
-- [ ] AC tests 1–3
+- [x] `agent/schema.ts` Zod for front-matter; `gray-matter` parsing — 2026-12-15 · antigravity (built-in lightweight `parseFrontMatter` to keep core minimal)
+- [x] Discover `~/.config/samcode/agents/*.md`, `.samcode/agents/*.md` — 2026-12-15 · antigravity
+- [x] Unknown tools/keys → warning; permissions only stricter than managed/hard rules — 2026-12-15 · antigravity
+- [x] Project agents that relax permissions require trust — 2026-12-15 · antigravity
+- [x] `samcode agent create` (purpose → draft with current model → save) — 2026-12-15 · antigravity
+- [x] AC tests 1–3 — 2026-12-15 · antigravity
 
 **Task DoD**
-- [ ] AC tests pass · docs "Write an agent" · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · docs "Write an agent" · changeset — 2026-12-15 · antigravity
+- [x] Tracker + Progress log updated — 2026-12-15 · antigravity
 
 ### Task 6.3 — S10.3 Custom slash commands
 **Meta:** P0 · 3 pts · Depends on 4.9 · FRs FR-10.2
@@ -1667,6 +1667,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-15 | 5.7 | antigravity | Session resume (`samcode -c`, `samcode -r [id]`, `/resume` with model re-validation & stale-read reset, child sessions hidden), auto-title via `smallModel` (≤ 6 words, 50-char fallback), `/rename`, `/export`, `samcode export`, `samcode sessions list|export|delete`, redacted Markdown (`<details>` + diff fences) & v1 JSON export, `docs/user/sessions.md`; changeset added. | Windows/Linux pending D16. Next: Task 5.8 |
 | 2026-12-15 | 5.8 + Phase 5 | antigravity | `undoLastTurn` / `rewindSession` (`CoreAPI.undo`, `CoreAPI.rewind` with files+conversation / conversation-only / files-only + `rewind` record), `RewindDialog` (`/rewind` + `Esc Esc` on empty input + limitations notice + input prefill), `/undo` wired; all 8 Phase 5 tasks complete on macOS (1191 unit/integration tests green, typecheck/lint/depcruise clean, 55.9 MB RSS at 200 messages). | Open Phase 5 exit gate items for owner: 3-hour real-model soak test, manual beta npm/GitHub release, GitHub Discussions feedback channel; Windows/Linux pending D16. |
 | 2026-12-15 | 6.1 | antigravity | Phase 6 started (branch `phase-6`). `AgentRegistry` (`build`, `plan`, `ask`, `debug`, `review`, `general`, `explore`), per-agent tool filtering + stricter permission wrapper, chat-only models restricted to `ask`, `CoreAPI.listAgents`/`setAgent`, Tab/Shift+Tab cycling, `/review`, `--agent`/`--plan` flags; changeset added. | Eval pending (Phase 8); Windows/Linux pending D16. Next: Task 6.2 |
+| 2026-12-15 | 6.2 | antigravity | Custom Markdown agents (`util/frontmatter.ts`, `agent/schema.ts`): Zod validation, discovery from `~/.config/samcode/agents/` & `.samcode/agents/`, unknown key/tool warnings, untrusted project agent permission stripping, `samcode agent create` CLI command, `docs/user/write-an-agent.md`; changeset added. | Windows/Linux pending D16. Next: Task 6.3 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

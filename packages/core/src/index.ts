@@ -26,6 +26,18 @@ export {
 } from './agent/registry.js';
 export { callKey, type ObservedCall, RepetitionDetector, stuckMessage } from './agent/repetition.js';
 export { AgentRunner, type AgentRunnerOptions, DEFAULT_MAX_STEPS, type TurnResult } from './agent/runner.js';
+export {
+  CustomAgentFrontMatterSchema,
+  draftCustomAgent,
+  hasRelaxingPermissions,
+  KNOWN_AGENT_FRONTMATTER_KEYS,
+  KNOWN_TOOL_NAMES,
+  type LoadCustomAgentsOptions,
+  loadCustomAgents,
+  type ParsedCustomAgent,
+  parseCustomAgentMarkdown,
+  stripRelaxingPermissions,
+} from './agent/schema.js';
 export { type CoreAPI, InProcessCoreClient, type InProcessCoreClientOptions } from './api/core-api.js';
 export * from './api/schemas.js';
 export type * from './api/types.js';
@@ -314,6 +326,7 @@ export {
   type ToolResult,
 } from './tool/types.js';
 export { ERROR_CODES, type ErrorCode, type ErrorCodeInfo, isSamCodeError, SamCodeError } from './util/errors.js';
+export { type FrontMatterResult, parseFrontMatter } from './util/frontmatter.js';
 export { ID_PATTERN, type IdPrefix, newId, ulid } from './util/id.js';
 export {
   createLogger,

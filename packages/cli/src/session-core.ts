@@ -19,6 +19,7 @@ import {
   defaultTools,
   EventBus,
   InProcessCoreClient,
+  loadCustomAgents,
   type ModelCatalog,
   type ModelRef,
   PermissionBroker,
@@ -152,7 +153,14 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
       ...(config.smallModel ? { smallModel: config.smallModel as ModelRef } : {}),
     },
   });
+  const customAgents = loadCustomAgents({
+    projectDir: o.projectDir,
+    configDir: paths.config,
+    trusted,
+  });
+  for (const w of customAgents.warnings) ctx.warn?.(`warning: ${w}\n`);
   const agents = new AgentRegistry({
+    custom: customAgents.agents,
     ...(config.agents ? { overrides: config.agents } : {}),
   });
   const runner = new AgentRunner({

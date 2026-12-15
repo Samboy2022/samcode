@@ -5,6 +5,7 @@
 
 import { SamCodeError } from '@samcode-code/core';
 import { Command, CommanderError, Option } from 'commander';
+import { agentCreate } from './commands/agent.js';
 import { authList, authLogin, authLogout } from './commands/auth.js';
 import { type ConfigCommandOptions, configEdit, configGet, configPath, configSet } from './commands/config.js';
 import { modelsCommand } from './commands/models.js';
@@ -196,6 +197,20 @@ export function buildProgram(io: CliIO, hooks: ProgramHooks): Command {
     .description('print the config file path (every config file if no --scope)')
     .addOption(scope('default: every file'))
     .action((opts: ConfigCommandOptions) => exitWith(configPath(opts, context(), io)));
+
+  const agent = program.command('agent').description('manage custom agents');
+  agent
+    .command('create')
+    .description('draft a new custom agent Markdown file using the current model')
+    .option('--name <name>', 'agent name')
+    .option('--purpose <text>', 'what this agent should do')
+    .addOption(
+      new Option('--scope <scope>', 'where to save: project or user').choices(['project', 'user']).default('project'),
+    )
+    .option('-m, --model <provider/model>', 'model used to draft the agent')
+    .action((opts: { name?: string; purpose?: string; scope?: 'user' | 'project'; model?: string }) =>
+      exitWith(agentCreate(opts, context(), io)),
+    );
 
   const sessions = program.command('sessions').description('manage saved sessions');
   sessions
