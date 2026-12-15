@@ -9,3 +9,4 @@ coverage/
 .commandcode/
 # Bun --compile leftovers (temporary binaries)
 *.bun-build
+.samcode/config.local.jsonc

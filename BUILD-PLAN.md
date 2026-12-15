@@ -233,7 +233,7 @@ Update this table whenever a task changes state (R10).
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
 | 2 — Providers & core loop | M1 | 10 | 6 | 🟨 | 2026-12-14 | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 12 | 🟨 (macOS done; 3-OS runs + CODEOWNERS approvals open, D16) | 2026-12-14 | |
-| 4 — TUI, themes & settings | M3 | 12 | 12 | 🟨 | 2026-12-14 | |
+| 4 — TUI, themes & settings | M3 | 12 | 12 | 🟨 (macOS done; owner checks open: no-flicker 4.2 AC2, wizard timing 4.10 AC3, prototype check #17) | 2026-12-14 | |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
 | 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
 | 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
@@ -865,7 +865,7 @@ Update this table whenever a task changes state (R10).
 📚 **Specs:** [S04] S6.1 · [S11] §1 (rendering model), §2 (layout + responsive rules) · [S05] §2, §6, §8 · [S03] §6, §8
 ♻️ **Prototype:** keep the `<Static>` + live-region pattern from `src/cli.tsx` (`done`, `live`, `flush`) — it already matches [S11] §1. Move state into an event reducer fed by `CoreClient`. Then delete `packages/legacy/`.
 - [x] `tui/src/client/in-process.ts`: wraps `InProcessCoreClient`; TUI imports only `CoreClient` + core **types** — 2026-12-14 · claude-code (the CLI builds the core and passes it in; `CoreClient` = `CoreAPI`, batched subscription)
-- [ ] `tui/src/state/reducer.ts`: `SamCodeEvent` → UI state (messages, live message, tool cards, todos, dialogs queue, cost, context %) — done except context %, which comes with the status-bar meters (Task 4.6) · 2026-12-14 · claude-code
+- [x] `tui/src/state/reducer.ts`: `SamCodeEvent` → UI state (messages, live message, tool cards, todos, dialogs queue, cost, context %) — 2026-12-15 · claude-code (context % = `contextTokens`, added with the meters in Task 4.6)
 - [x] `tui/src/app.tsx`: `<Static>` completed messages; live region = streaming message, running tool cards, todo panel, input, status bar — 2026-12-14 · claude-code
 - [x] Throttle streaming renders to ≤ 30 fps — 2026-12-14 · claude-code (event batches per 33 ms frame + Ink `maxFps: 30`)
 - [x] Inline mode default; `ui.fullscreen` alt-screen option stubbed — 2026-12-14 · claude-code (startup note)
@@ -1030,10 +1030,10 @@ Update this table whenever a task changes state (R10).
 🚦 **Phase 4 exit gate (M3)**
 - [ ] All Phase 4 tasks ticked
 - [ ] Prototype behaviour script passes on the new TUI; `packages/legacy/` deleted; `src/` gone
-- [ ] Works at 80×24; adapts at 120 / 140 cols
-- [ ] Keystroke-to-render ≤ 16 ms measured (NFR-1)
-- [ ] Theme snapshot tests green for every built-in theme
-- [ ] Tracker updated
+- [x] Works at 80×24; adapts at 120 / 140 cols — 2026-12-15 · claude-code (`cli/e2e/layout.e2e.ts` in a PTY: fits at 80×24, todo list docks at 120, split diff at 140; fixed an off-by-one that kept both off at exactly 120/140)
+- [x] Keystroke-to-render ≤ 16 ms measured (NFR-1) — 2026-12-15 · claude-code (`cli/e2e/keystroke.e2e.ts`, 40 keys in a PTY on macOS: median 2.0–2.9 ms, p95 5.1–8.9 ms)
+- [x] Theme snapshot tests green for every built-in theme — 2026-12-15 · claude-code (`tui/test/theme/themes.test.tsx`, 13 themes at 80×24 and 140×40)
+- [x] Tracker updated — 2026-12-15 · claude-code
 
 ---
 
@@ -1656,6 +1656,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 4.10 | claude-code | First-run wizard `screens/Wizard.tsx`: theme → provider (free options first) → login (skipped for keyless/ready providers) → default model → small model → telemetry (exact [S16] §5 event list, default off) → folder trust. `/setup` re-runs it. The CLI shows it on first run (no user config, no `setup.json`), otherwise only the trust step while the folder is undecided; this replaces the "trust prompt arrives in 4.10" note. PTY E2E harness `cli/e2e/pty.ts` (`@lydell/node-pty` + `@xterm/headless`), `wizard.e2e.ts` AC1–AC2 pass. **AC3 (< 60 s by a person with a key) still needs the owner.** | D44 |
 | 2026-12-14 | 4.11 | claude-code | `/settings` screen: the nine [S10] §5 groups, toggle/select/text/number/list/rules fields, tab cycles the target file (User / Project / Project local), each change saved through `updateConfig` (core keeps JSONC comments and validates; an invalid value is shown inline), ⌫ resets a key in that file, relaxations confirmed (y/n), managed keys 🔒, decided folders listed with ⏎ to forget (`TrustStore.list`). Theme previews while choosing and applies on save. CLI `SettingsHost`. PTY: theme change kept the file’s comment | D45 |
 | 2026-12-14 | 4.12 | claude-code | Custom themes: `<config>/themes/*.json` loaded at start (`extends` + `defs`, built-in names refused, bad files reported), checked every 400 ms and applied live; problems show as a note and under `/settings → Appearance`, falling back to samcode-dark. `/theme`, `/settings` and the wizard list custom themes from the theme context. `schema/theme.json` from `gen:schema`; docs “Custom themes”. Also: `/settings` theme list no longer shows `system` twice; a timing-sensitive login test now waits. PTY: custom theme chosen and painted | D46 |
+| 2026-12-15 | Phase 4 gate | claude-code | Exit gate: PTY layout test at 80×24 / 120×30 / 140×40 (`cli/e2e/layout.e2e.ts`) found and fixed an off-by-one that kept the todo dock and the split diff off at exactly 120 and 140 columns; keystroke-to-render measured in a PTY (`cli/e2e/keystroke.e2e.ts`): median 2.0–2.9 ms, p95 5.1–8.9 ms (NFR-1 ≤ 16 ms); theme snapshots green. A budget test that depended on today's date now pins its clock. 1156 tests + 9 E2E pass. **Open for the owner:** manual no-flicker check in Windows Terminal / iTerm2 / GNOME Terminal (4.2 AC2), wizard < 60 s with a key (4.10 AC3), prototype check #17 with a real free model; then the gate's first two items can be ticked. | Next: Phase 5 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

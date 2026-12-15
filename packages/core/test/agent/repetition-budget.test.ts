@@ -84,10 +84,14 @@ describe('S3.4 AC1 — the loop stops on a repeated failing call', () => {
 });
 
 /** A tracker pricing the mock model at $0.10 per step (100 input tokens × $1000 / 1M). */
-function priced() {
+function priced(now?: () => Date) {
   const state = tempProject();
   made.push(state);
-  return new CostTracker({ stateDir: state.dir, price: () => ({ cost: { input: 1000, output: 0 } }) });
+  return new CostTracker({
+    stateDir: state.dir,
+    price: () => ({ cost: { input: 1000, output: 0 } }),
+    ...(now ? { now } : {}),
+  });
 }
 
 describe('S3.4 AC3 — budgets', () => {
@@ -116,8 +120,9 @@ describe('S3.4 AC3 — budgets', () => {
   });
 
   it('daily budget counts every session of the day from the usage file and stops a new turn at once', async () => {
-    const tracker = priced();
+    // The tracker and the guard share one clock, so the test does not depend on today's date.
     const now = () => new Date('2026-12-14T10:00:00Z');
+    const tracker = priced(now);
     for (let i = 0; i < 5; i++) {
       tracker.record({
         sessionId: 'other',

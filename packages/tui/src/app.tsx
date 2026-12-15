@@ -250,7 +250,8 @@ export function App(props: AppProps) {
     client.answerQuestion(requestId, answer).catch((e: Error) => note(e.message, 'error'));
   };
 
-  const docked = todoDocked(width) && todosOpen(state.todos) && !todoHidden;
+  // Thresholds are in terminal columns; `width` leaves one column free.
+  const docked = todoDocked(width + 1) && todosOpen(state.todos) && !todoHidden;
 
   // Finished items wait here (live) until their code is highlighted, then go to <Static>.
   const ready = useStaticGate(state.done);

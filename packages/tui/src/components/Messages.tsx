@@ -93,7 +93,8 @@ export function DoneItemView(props: { item: DoneItem; model?: string; cwd: strin
             output={item.output}
             expanded={item.expanded ?? false}
             width={props.header.width - 2}
-            diffMode={diffModeFor(props.header.width, diffStyle)}
+            // Thresholds are terminal columns; the App draws one column narrower.
+            diffMode={diffModeFor(props.header.width + 1, diffStyle)}
           />
         </Box>
       );
@@ -140,7 +141,7 @@ export function LiveRegion(props: {
               frame={props.frame}
               expanded={p.expanded ?? false}
               width={props.width - 2}
-              diffMode={diffModeFor(props.width, diffStyle)}
+              diffMode={diffModeFor(props.width + 1, diffStyle)}
             />
           </Box>
         ) : p.kind === 'reasoning' ? (
