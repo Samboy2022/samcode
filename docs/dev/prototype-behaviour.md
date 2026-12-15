@@ -76,5 +76,5 @@ Run in a PTY (Python `pty`, 100×30) with `SAMCODE_TEST_MODEL=mock:<script>` and
 | 14 | ✅ Model saved to the user config; relaunch without `-m` shows it |
 | 15 | ✅ `-m` wins over the saved model |
 | 16 | ✅ 429: `Retrying (n/4)…` warnings, then `✗ <model> failed: Rate limit exceeded` + hint to retry, `/model` or `fallbackModels` |
-| 17 | ⏳ Needs a real free model (network, owner approval) |
+| 17 | ⏳ Not run: needs a real free model (network, owner approval). Phase 4 was closed on 2026-12-15 at the owner's request with this check still to do |
 | K9 | ✅ Fixed: bracketed paste never submits (unit test) |

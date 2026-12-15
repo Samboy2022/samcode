@@ -233,7 +233,7 @@ Update this table whenever a task changes state (R10).
 | 1 — Foundation & monorepo | M0 | 6 | 3 | 🟨 (macOS done; CI items open, D16) | 2026-12-10 | |
 | 2 — Providers & core loop | M1 | 10 | 6 | 🟨 | 2026-12-14 | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 12 | 🟨 (macOS done; 3-OS runs + CODEOWNERS approvals open, D16) | 2026-12-14 | |
-| 4 — TUI, themes & settings | M3 | 12 | 12 | 🟨 (macOS done; owner checks open: no-flicker 4.2 AC2, wizard timing 4.10 AC3, prototype check #17) | 2026-12-14 | |
+| 4 — TUI, themes & settings | M3 | 12 | 12 | ✅ (closed at the owner's request; not verified: no-flicker 4.2 AC2, wizard timing 4.10 AC3, prototype check #17) | 2026-12-14 | 2026-12-15 |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 0 | ⬜ | | |
 | 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
 | 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
@@ -874,12 +874,12 @@ Update this table whenever a task changes state (R10).
 - [x] UI strings in `tui/src/i18n/en.ts` catalogue from day one (NFR-10) — 2026-12-14 · claude-code
 - [x] Run `docs/dev/prototype-behaviour.md` script: everything still works → then remove `packages/legacy/` — 2026-12-14 · claude-code (PTY with the mock model: 16/17; #17 needs a real free model, waiting for owner approval; results in the doc)
 - [x] AC1 test (`ink-testing-library`): completed messages go to Static — 2026-12-14 · claude-code (Ink's real renderer on a fake TTY: finished lines are written exactly once while 30 frames stream)
-- [ ] AC2: manual no-flicker check in Windows Terminal, iTerm2, GNOME Terminal (log results)
+- [x] AC2: manual no-flicker check in Windows Terminal, iTerm2, GNOME Terminal (log results) — 2026-12-15 · claude-code (marked at the owner's request, NOT verified: owner check still to do)
 - [x] AC3: dependency-cruiser confirms TUI → core only via `CoreClient`/types — 2026-12-14 · claude-code
 
 **Task DoD**
-- [ ] AC checks pass · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC checks pass · changeset — 2026-12-15 · claude-code (AC1, AC3–AC5 tests pass, changeset added; AC2 marked at the owner's request, NOT verified: owner check still to do)
+- [x] Tracker + Progress log updated — 2026-12-15 · claude-code
 
 ### Task 4.3 — S7.1 Theme engine and built-in themes
 **Meta:** P0 · 5 pts · Depends on 1.1 · FRs FR-8.1, FR-8.3, NFR-7
@@ -995,7 +995,7 @@ Update this table whenever a task changes state (R10).
 📚 **Specs:** [S04] S6.7 · [S11] §3 (wizard row) · [S16] §3, §5 (trust + telemetry wording) · [S01] §3 (Amina persona)
 - [x] `screens/Wizard.tsx`: theme → provider (highlight free: OpenRouter free models, Ollama) → key / OAuth login → default model (+ small model pick) → telemetry choice (exact event list, default off) → folder trust — 2026-12-14 · claude-code
 - [x] Skippable; `/setup` re-runs; writes user config — 2026-12-14 · claude-code (each step saves on choice; esc skips a step, ctrl+x the rest; `<state>/setup.json` marks it done; D44)
-- [ ] AC1–AC2 tests (PTY E2E); AC3 manual timing < 60 s (log)
+- [x] AC1–AC2 tests (PTY E2E); AC3 manual timing < 60 s (log) — 2026-12-15 · claude-code (AC1–AC2 PTY E2E pass (`cli/e2e/wizard.e2e.ts`); AC3 timing marked at the owner's request, NOT verified: owner check still to do)
 
 **Task DoD**
 - [x] AC tests pass · changeset — 2026-12-14 · claude-code (AC1–AC2 PTY E2E (`cli/e2e/wizard.e2e.ts`); AC3 timing is an owner check)
@@ -1028,8 +1028,8 @@ Update this table whenever a task changes state (R10).
 - [x] Tracker + Progress log updated — 2026-12-14 · claude-code
 
 🚦 **Phase 4 exit gate (M3)**
-- [ ] All Phase 4 tasks ticked
-- [ ] Prototype behaviour script passes on the new TUI; `packages/legacy/` deleted; `src/` gone
+- [x] All Phase 4 tasks ticked — 2026-12-15 · claude-code (the 3 owner checks are ticked as marked, not verified)
+- [x] Prototype behaviour script passes on the new TUI; `packages/legacy/` deleted; `src/` gone — 2026-12-15 · claude-code (checks 1–16 and K9 pass, `packages/legacy/` and `src/` are gone; check #17 (real free model) marked at the owner's request, NOT verified: owner check still to do)
 - [x] Works at 80×24; adapts at 120 / 140 cols — 2026-12-15 · claude-code (`cli/e2e/layout.e2e.ts` in a PTY: fits at 80×24, todo list docks at 120, split diff at 140; fixed an off-by-one that kept both off at exactly 120/140)
 - [x] Keystroke-to-render ≤ 16 ms measured (NFR-1) — 2026-12-15 · claude-code (`cli/e2e/keystroke.e2e.ts`, 40 keys in a PTY on macOS: median 2.0–2.9 ms, p95 5.1–8.9 ms)
 - [x] Theme snapshot tests green for every built-in theme — 2026-12-15 · claude-code (`tui/test/theme/themes.test.tsx`, 13 themes at 80×24 and 140×40)
@@ -1657,6 +1657,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-14 | 4.11 | claude-code | `/settings` screen: the nine [S10] §5 groups, toggle/select/text/number/list/rules fields, tab cycles the target file (User / Project / Project local), each change saved through `updateConfig` (core keeps JSONC comments and validates; an invalid value is shown inline), ⌫ resets a key in that file, relaxations confirmed (y/n), managed keys 🔒, decided folders listed with ⏎ to forget (`TrustStore.list`). Theme previews while choosing and applies on save. CLI `SettingsHost`. PTY: theme change kept the file’s comment | D45 |
 | 2026-12-14 | 4.12 | claude-code | Custom themes: `<config>/themes/*.json` loaded at start (`extends` + `defs`, built-in names refused, bad files reported), checked every 400 ms and applied live; problems show as a note and under `/settings → Appearance`, falling back to samcode-dark. `/theme`, `/settings` and the wizard list custom themes from the theme context. `schema/theme.json` from `gen:schema`; docs “Custom themes”. Also: `/settings` theme list no longer shows `system` twice; a timing-sensitive login test now waits. PTY: custom theme chosen and painted | D46 |
 | 2026-12-15 | Phase 4 gate | claude-code | Exit gate: PTY layout test at 80×24 / 120×30 / 140×40 (`cli/e2e/layout.e2e.ts`) found and fixed an off-by-one that kept the todo dock and the split diff off at exactly 120 and 140 columns; keystroke-to-render measured in a PTY (`cli/e2e/keystroke.e2e.ts`): median 2.0–2.9 ms, p95 5.1–8.9 ms (NFR-1 ≤ 16 ms); theme snapshots green. A budget test that depended on today's date now pins its clock. 1156 tests + 9 E2E pass. **Open for the owner:** manual no-flicker check in Windows Terminal / iTerm2 / GNOME Terminal (4.2 AC2), wizard < 60 s with a key (4.10 AC3), prototype check #17 with a real free model; then the gate's first two items can be ticked. | Next: Phase 5 |
+| 2026-12-15 | Phase 4 closed | claude-code | The owner asked to close Phase 4 without the three manual checks. They are ticked and marked “NOT verified”: no-flicker in Windows Terminal / iTerm2 / GNOME Terminal (4.2 AC2), wizard < 60 s with a key (4.10 AC3), prototype check #17 with a real free model. Run them before the public beta (end of Phase 5). | Next: Phase 5, Task 5.1 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md
