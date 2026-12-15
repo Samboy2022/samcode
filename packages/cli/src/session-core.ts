@@ -26,6 +26,7 @@ import {
   QuestionBroker,
   type RuleLayer,
   RulePermissionEngine,
+  RulesLoader,
   resolvePermissionMode,
   type SamCodeConfig,
   type SamCodePaths,
@@ -81,6 +82,8 @@ export interface SessionCore {
   model: ModelRef | undefined;
   tracker: CostTracker;
   checkpoints: CheckpointStore | undefined;
+  rulesLoader: RulesLoader;
+  runner: AgentRunner;
 }
 
 export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): SessionCore {
@@ -125,6 +128,13 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
   const permissionBroker = o.interactive ? new PermissionBroker() : undefined;
   const questionBroker = o.interactive ? new QuestionBroker() : undefined;
   const maxSteps = o.maxSteps ?? config.maxSteps;
+  const rulesLoader = new RulesLoader({
+    projectDir: o.projectDir,
+    cwd: ctx.cwd,
+    configDir: paths.config,
+    ...(config.instructions ? { extraPaths: config.instructions } : {}),
+    trusted,
+  });
   const runner = new AgentRunner({
     models: registry,
     // Rules: built-in defaults + config layers (untrusted project layers stricter-only) + flags.
@@ -158,6 +168,7 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
     cost: tracker,
     ...(config.budget ? { budget: new BudgetGuard(config.budget, { tracker }) } : {}),
     ...(checkpoints ? { checkpoints } : {}),
+    rulesLoader,
   });
   const model = config.model as ModelRef | undefined;
   const client = new InProcessCoreClient({
@@ -188,5 +199,7 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
     model,
     tracker,
     checkpoints,
+    rulesLoader,
+    runner,
   };
 }

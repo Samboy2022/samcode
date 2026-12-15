@@ -103,6 +103,16 @@ export async function showStatus(_args: string, ctx: CommandContext): Promise<vo
         (100 * s.context.used) / s.context.window,
       )}%)`
     : undefined;
+  const rules = ctx.host?.rulesSummary?.();
+  const rulesValue = rules
+    ? rules.files.length === 0
+      ? 'none'
+      : [
+          `${rules.files.length} file(s), ~${formatTokens(rules.tokens)} tokens${rules.untrusted ? ' (untrusted)' : ''}${rules.truncated ? ' [TRUNCATED]' : ''}`,
+          ...rules.files.map((f) => `${' '.repeat(20)}${f}`),
+          ...(rules.warning ? [`${' '.repeat(20)}⚠ ${rules.warning}`] : []),
+        ].join('\n')
+    : t('status.rulesLater');
   ctx.showInfo(
     t('status.title'),
     pairs([
@@ -117,7 +127,7 @@ export async function showStatus(_args: string, ctx: CommandContext): Promise<vo
       ['context', context],
       ['cost', s.cost ? money(s.cost) : undefined],
       ['config files', ctx.host?.configFiles?.length ? ctx.host.configFiles.join(`\n${' '.repeat(20)}`) : undefined],
-      ['rules (AGENTS.md)', t('status.rulesLater')],
+      ['rules (AGENTS.md)', rulesValue],
       [
         'MCP servers',
         mcp ? mcp.map((m) => `${m.name} ${m.state}`).join(', ') || t('status.none') : t('status.mcpLater'),

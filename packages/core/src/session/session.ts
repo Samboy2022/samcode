@@ -70,6 +70,10 @@ export class Session {
   cost: CostTotals = zeroCost();
   /** Messages typed while a turn runs (FR-2.9), added at the next step boundary. Runtime only. */
   readonly queuedInputs: UserInput[] = [];
+  /** Subfolders whose nested `AGENTS.md` has already been checked in this session ([S07] §4). Runtime only. */
+  readonly loadedRuleDirs = new Set<string>();
+  /** Formatted nested `AGENTS.md` blocks discovered lazily on `read` calls. Runtime only. */
+  readonly nestedRules: string[] = [];
   readonly turn: TurnStateMachine;
   readonly #deps: SessionDeps;
   /** What each file looked like when it was last read ([S08] §2.1 stale-read check). Not persisted (D23). */

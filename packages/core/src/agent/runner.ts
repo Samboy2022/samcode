@@ -10,6 +10,7 @@ import type { Message, ModelInfo, ModelRef, PermissionAnswer, Usage, UserInput }
 import type { EventBus } from '../bus/bus.js';
 import type { CheckpointStore } from '../checkpoint/store.js';
 import { ContextBuilder } from '../context/builder.js';
+import type { RulesLoader } from '../context/rules.js';
 import { type BudgetGuard, budgetNote } from '../cost/budget.js';
 import type { CostTracker } from '../cost/tracker.js';
 import type { PermissionEngine } from '../permission/engine.js';
@@ -65,6 +66,8 @@ export interface AgentRunnerOptions {
   contextBuilder?: ContextBuilder;
   /** Rules text injected into the system prompt (Task 5.2). */
   rulesText?: string;
+  /** Loads global/project/nested rules files ([S07] §4, Task 5.2). */
+  rulesLoader?: RulesLoader;
 }
 
 export interface TurnResult {
@@ -275,6 +278,24 @@ export class AgentRunner {
             result.calls,
             () => session.turn.transition('tool_running'),
           );
+          // Lazy nested AGENTS.md loading when `read` reads a file inside a subfolder ([S07] §4).
+          if (o.rulesLoader) {
+            const msg = session.message(messageId);
+            for (const p of msg?.parts ?? []) {
+              if (p.type !== 'tool_call' || p.tool !== 'read' || p.state !== 'completed') continue;
+              const filePath =
+                p.input && typeof p.input === 'object' && 'path' in p.input && typeof p.input.path === 'string'
+                  ? p.input.path
+                  : undefined;
+              if (!filePath) continue;
+              const nested = o.rulesLoader.loadNestedFor(filePath, session.loadedRuleDirs);
+              for (const entry of nested) {
+                const label = entry.untrusted ? `${entry.path} (untrusted folder)` : entry.path;
+                session.nestedRules.push(`### Nested Rules: ${label}\n${entry.content.trim()}`);
+                session.note(`Loaded nested rules from ${label}`, newId('msg'), agent);
+              }
+            }
+          }
         }
         emit('message.completed', { message: structuredClone(session.message(messageId) as Message) }, sid);
         emit('cost.updated', { totals: { ...session.cost } }, sid);
@@ -366,12 +387,14 @@ export class AgentRunner {
     if (o.instructions !== undefined) {
       instructions = o.instructions;
     } else {
+      const baseRules = o.rulesText ?? o.rulesLoader?.load().text ?? '';
+      const combinedRules = [baseRules, ...session.nestedRules].filter(Boolean).join('\n\n');
       const built = await this.#context.build({
         agent: session.agent,
         modelRef: ref,
         ...(info ? { modelInfo: info } : {}),
         messages: history,
-        ...(o.rulesText ? { rulesText: o.rulesText } : {}),
+        ...(combinedRules ? { rulesText: combinedRules } : {}),
         signal,
       });
       instructions = built.instructions;

@@ -182,7 +182,18 @@ export function App(props: AppProps) {
     const kind = submitKind(text);
     if (kind === 'command') return runSlashCommand(text, commands, BUILTIN_COMMANDS);
     if (kind === 'shell') return runShell(text.trimStart().slice(1).trim());
-    if (kind === 'memory') return note(t('memory.later'), 'info');
+    if (kind === 'memory') {
+      const mem = text.trimStart().slice(1).trim();
+      if (!mem) return note('Type `# <rule>` to save a memory line to AGENTS.md.', 'info');
+      if (!props.host?.appendMemory) return note(t('memory.later'), 'info');
+      try {
+        const savedPath = await props.host.appendMemory(mem);
+        note(`Saved memory to ${savedPath}`, 'success');
+      } catch (err) {
+        note((err as Error).message ?? String(err), 'error');
+      }
+      return;
+    }
     try {
       const sessionId = await ensureSession();
       if (!sessionId) return;

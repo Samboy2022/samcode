@@ -58,8 +58,33 @@ export const BUILTIN_COMMANDS: readonly SlashCommand[] = [
   { name: 'keys', description: 'command.keys.desc', run: (_a, ctx) => ctx.showInfo(t('keys.title'), keysText()) },
   { name: 'settings', description: 'command.settings.desc', run: (_a, ctx) => ctx.openSettings() },
   { name: 'setup', description: 'command.setup.desc', run: (_a, ctx) => ctx.openSetup() },
-  { name: 'init', description: 'command.init.desc', later: '5.2' },
-  { name: 'memory', description: 'command.memory.desc', later: '5.2' },
+  {
+    name: 'init',
+    description: 'command.init.desc',
+    run: async (_a, ctx) => {
+      if (!ctx.host?.runInit) return ctx.note('Unable to run /init in this host.', 'warning');
+      ctx.note('Exploring repository to generate AGENTS.md…', 'info');
+      try {
+        const path = await ctx.host.runInit(ctx.snapshot().sessionId);
+        ctx.note(`Created ${path}`, 'success');
+      } catch (err) {
+        ctx.note((err as Error).message ?? String(err), 'error');
+      }
+    },
+  },
+  {
+    name: 'memory',
+    description: 'command.memory.desc',
+    run: async (_a, ctx) => {
+      if (!ctx.host?.openMemory) return ctx.note('Unable to open rules file in this host.', 'warning');
+      try {
+        const path = await ctx.host.openMemory();
+        ctx.note(`Edited ${path}`, 'success');
+      } catch (err) {
+        ctx.note((err as Error).message ?? String(err), 'error');
+      }
+    },
+  },
   { name: 'compact', description: 'command.compact.desc', args: '[focus]', later: '5.5' },
   { name: 'resume', description: 'command.resume.desc', run: (_a, ctx) => ctx.openPicker('sessions') },
   { name: 'rename', description: 'command.rename.desc', args: '<title>', later: '5.7' },

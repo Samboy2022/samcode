@@ -108,6 +108,23 @@ export {
   SECRET_ENV_PATTERN,
   stripSecretEnv,
 } from './context/environment.js';
+export {
+  INIT_EXPLORE_PROMPT,
+  type InitRulesOptions,
+  type InitRulesResult,
+  initAgentsFile,
+} from './context/init.js';
+export {
+  appendMemoryToRulesFile,
+  expandImports,
+  isAlwaysApplyMdc,
+  type LoadedRules,
+  MAX_IMPORT_DEPTH,
+  RULES_TOKEN_BUDGET,
+  type RuleFileEntry,
+  RulesLoader,
+  type RulesLoaderOptions,
+} from './context/rules.js';
 export { BUDGET_WARN_SHARE, BudgetGuard, type BudgetLimits, type BudgetStatus, budgetNote } from './cost/budget.js';
 export { type CurrencySetting, formatCost } from './cost/format.js';
 export {

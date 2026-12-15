@@ -18,12 +18,24 @@ export interface CostReport {
   byModel: Record<string, UsageTotals>;
 }
 
-/** What the host (the CLI) adds for `/status` and `/cost`. */
+export interface RulesSummary {
+  files: string[];
+  tokens: number;
+  truncated: boolean;
+  untrusted: boolean;
+  warning?: string;
+}
+
+/** What the host (the CLI) adds for `/status`, `/cost`, `/init`, `/memory`, and `#`. */
 export interface HostInfo {
   version?: string;
   /** Config files that were loaded, in order. */
   configFiles?: string[];
   costReport?: (sessionId: string | undefined) => Promise<CostReport>;
+  rulesSummary?: () => RulesSummary;
+  appendMemory?: (text: string) => Promise<string>;
+  openMemory?: () => Promise<string>;
+  runInit?: (sessionId: string | undefined) => Promise<string>;
 }
 
 /** The shell's state, read by `/status`, `/cost` and `/permissions`. */

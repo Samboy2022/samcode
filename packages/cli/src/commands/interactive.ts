@@ -97,7 +97,17 @@ export async function startInteractive(opts: InteractiveOptions, ctx: CliContext
         : {}),
       themesDir: join(core.paths.config, 'themes'),
       settings: createSettingsHost({ configService: core.configService, trust: core.trust, client: core.client }),
-      host: createHostInfo({ version: samcodeVersion(), configService: core.configService, tracker: core.tracker }),
+      host: createHostInfo({
+        version: samcodeVersion(),
+        configService: core.configService,
+        tracker: core.tracker,
+        projectDir,
+        rulesLoader: core.rulesLoader,
+        runner: core.runner,
+        sessions: core.sessions,
+        model: () => core.model,
+        env: ctx.env,
+      }),
       input: createInputServices({
         projectDir,
         stateDir: core.paths.state,
