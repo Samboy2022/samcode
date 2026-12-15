@@ -12,6 +12,7 @@ import type { CheckpointStore } from '../checkpoint/store.js';
 import { ContextBuilder } from '../context/builder.js';
 import { MentionResolver } from '../context/mentions.js';
 import type { RulesLoader } from '../context/rules.js';
+import { TokenEstimator } from '../context/tokens.js';
 import { type BudgetGuard, budgetNote } from '../cost/budget.js';
 import type { CostTracker } from '../cost/tracker.js';
 import type { PermissionEngine } from '../permission/engine.js';
@@ -71,6 +72,8 @@ export interface AgentRunnerOptions {
   rulesLoader?: RulesLoader;
   /** Optional custom fetch for `@https://…` mentions (Task 5.3). */
   fetch?: typeof globalThis.fetch;
+  /** Per-model calibrated token estimator ([S07] §9, Task 5.4). */
+  tokens?: TokenEstimator;
 }
 
 export interface TurnResult {
@@ -90,7 +93,9 @@ export class AgentRunner {
   readonly #tools: ToolRegistry;
   readonly #context: ContextBuilder;
   readonly #mentions: MentionResolver;
+  readonly #tokens: TokenEstimator;
   readonly #noticed = new Set<string>();
+  #lastRawEstimate = 0;
 
   constructor(options: AgentRunnerOptions) {
     this.#o = options;
@@ -107,6 +112,7 @@ export class AgentRunner {
       ...(options.askPermission ? { askPermission: options.askPermission } : {}),
       ...(options.fetch ? { fetch: options.fetch } : {}),
     });
+    this.#tokens = options.tokens ?? new TokenEstimator();
   }
 
   async runTurn(
@@ -266,6 +272,9 @@ export class AgentRunner {
           stepUsage = priced;
         }
         session.recordUsage(messageId, stepUsage, result.finish);
+        if (stepUsage.input > 0 && this.#lastRawEstimate > 0) {
+          this.#tokens.calibrate(model, this.#lastRawEstimate, stepUsage.input);
+        }
         for (const k of Object.keys(usage) as (keyof Usage)[]) usage[k] += stepUsage[k];
         current = undefined;
 
@@ -419,6 +428,12 @@ export class AgentRunner {
       instructions = built.instructions;
       messages = built.messages;
     }
+    const systemText = typeof instructions === 'string' ? instructions : instructions.map((s) => s.content).join('\n');
+    this.#lastRawEstimate = this.#tokens.estimatePrompt(ref, {
+      systemText,
+      messages: history,
+      ...(info ? { family: info.family } : {}),
+    }).raw;
     return runStep({
       session,
       messageId,

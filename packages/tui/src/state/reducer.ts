@@ -225,6 +225,15 @@ function onEvent(s: UiState, e: SamCodeEvent): UiState {
       return { ...s, todos: (e.data as SamCodeEventDataMap['todo.updated']).todos };
     case 'cost.updated':
       return { ...s, cost: (e.data as SamCodeEventDataMap['cost.updated']).totals };
+    case 'compaction.completed': {
+      const d = e.data as SamCodeEventDataMap['compaction.completed'];
+      const next = d.tokensAfter !== undefined ? { ...s, contextTokens: d.tokensAfter } : s;
+      const detail =
+        d.tokensBefore !== undefined && d.tokensAfter !== undefined
+          ? ` (${d.tokensBefore} → ${d.tokensAfter} tokens)`
+          : '';
+      return note(next, `Compacted conversation${detail}.`, 'info');
+    }
     case 'session.updated': {
       const info = (e.data as SamCodeEventDataMap['session.updated']).session;
       return info.id === s.sessionId && info.model !== s.model ? { ...s, model: info.model } : s;

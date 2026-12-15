@@ -89,7 +89,12 @@ export interface SamCodeEventDataMap {
   'turn.failed': { turnId: string; error: ErrorData };
   'cost.updated': { totals: CostTotals };
   'compaction.started': { focus?: string };
-  'compaction.completed': { summaryMessageId: string; replacedMessageIds: string[] };
+  'compaction.completed': {
+    summaryMessageId: string;
+    replacedMessageIds: string[];
+    tokensBefore?: number;
+    tokensAfter?: number;
+  };
   'mcp.status': { server: McpServerStatus };
   'config.changed': { keys: string[] };
   'checkpoint.created': { checkpointId: string; callId?: string; paths: string[] };

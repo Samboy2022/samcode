@@ -109,7 +109,11 @@ export function App(props: AppProps) {
   }, [state.busy, spinner.length]);
 
   const modelInfo = useModelInfo(client, state.model);
-  const contextWindow = modelInfo?.context;
+  const contextWindow = modelInfo
+    ? modelInfo.context - modelInfo.maxOutput > 0
+      ? modelInfo.context - modelInfo.maxOutput
+      : modelInfo.context
+    : undefined;
   useTurnNotifications(state, props.notify ?? createNotifier(notifications), props.project);
   const { queued, setQueued, restore } = useQueuedMessages(state);
 

@@ -136,6 +136,15 @@ export {
   RulesLoader,
   type RulesLoaderOptions,
 } from './context/rules.js';
+export {
+  contextUsageRatio,
+  effectiveContextWindow,
+  estimateMessagesTokens,
+  estimateOpenAiTokens,
+  estimatePartTokens,
+  estimateTextTokens,
+  TokenEstimator,
+} from './context/tokens.js';
 export { BUDGET_WARN_SHARE, BudgetGuard, type BudgetLimits, type BudgetStatus, budgetNote } from './cost/budget.js';
 export { type CurrencySetting, formatCost } from './cost/format.js';
 export {
