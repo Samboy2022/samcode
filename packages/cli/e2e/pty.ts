@@ -18,6 +18,8 @@ export interface PtySession {
   waitFor(text: string | RegExp, timeoutMs?: number): Promise<void>;
   exited(): Promise<number>;
   kill(): void;
+  /** The samcode process id (memory measurements). */
+  pid(): number;
 }
 
 export function startSamcode(o: {
@@ -68,6 +70,7 @@ export function startSamcode(o: {
     },
     exited: () => exit,
     kill: () => p.kill(),
+    pid: () => p.pid,
   };
 }
 

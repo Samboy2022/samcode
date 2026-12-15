@@ -71,6 +71,7 @@ export const UI_EVENT_TYPES: readonly SamCodeEventType[] = [
   'question.asked',
   'todo.updated',
   'cost.updated',
+  'compaction.completed',
   'session.updated',
   'turn.completed',
   'turn.failed',

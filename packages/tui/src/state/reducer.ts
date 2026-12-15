@@ -183,6 +183,8 @@ function onEvent(s: UiState, e: SamCodeEvent): UiState {
       const m = (e.data as SamCodeEventDataMap['message.created']).message;
       if (m.role === 'user') return { ...s, done: [...s.done, { kind: 'user', id: m.id, text: textOf(m) }] };
       if (m.role === 'system_note') return note(s, textOf(m), 'warning');
+      // A compaction summary is reported by `compaction.completed`, not shown as a reply.
+      if (m.parts.some((p) => p.type === 'compaction')) return s;
       return { ...flush(s, true), live: { messageId: m.id, parts: [], flushed: 0 } };
     }
     case 'message.part.delta': {

@@ -32,7 +32,7 @@ function ctx() {
       getConfig: async () => ({}),
       listProviders: async () => [],
       mcpStatus: async () => [],
-      compact: async () => {},
+      compact: async () => ({ action: 'summarised' as const }),
       undo: async () => {},
     },
     exit: vi.fn(),

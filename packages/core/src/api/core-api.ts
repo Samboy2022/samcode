@@ -54,7 +54,8 @@ export interface CoreAPI {
   answerQuestion(requestId: string, answer: string | string[]): Promise<void>;
   undo(sessionId: string): Promise<void>;
   rewind(sessionId: string, messageId: string, opts: { files: boolean; conversation: boolean }): Promise<void>;
-  compact(sessionId: string, focus?: string): Promise<void>;
+  /** `none`: nothing could be freed (too little history). */
+  compact(sessionId: string, focus?: string): Promise<{ action: 'none' | 'pruned' | 'summarised' }>;
   setModel(sessionId: string, model: ModelRef): Promise<void>;
   setAgent(sessionId: string, agent: string): Promise<void>;
   exportSession(id: string, format: 'md' | 'json'): Promise<string>;
@@ -235,10 +236,11 @@ export class InProcessCoreClient implements CoreAPI {
     const session = this.#idle('rewind', sessionId);
     await rewindSession(session, messageId, opts, this.#o.checkpoints);
   }
-  async compact(sessionId: string, focus?: string): Promise<void> {
+  async compact(sessionId: string, focus?: string): Promise<{ action: 'none' | 'pruned' | 'summarised' }> {
     const compactor = this.#o.compactor ?? notImplemented('compact', '5.5');
     const session = this.#idle('compact', sessionId);
-    await compactor.compact(session, { ...(focus ? { focus } : {}), forceSummary: true });
+    const { action } = await compactor.compact(session, { ...(focus ? { focus } : {}), forceSummary: true });
+    return { action };
   }
   /**
    * Switch the session's model mid-session ([S09] §5, Task 5.6).

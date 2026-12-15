@@ -3,77 +3,32 @@
  * native scrollback); the live region holds the streaming message, running tool cards, the current
  * dialog, the input box and the status bar. State comes only from core events via `CoreClient`.
  */
-import type { CoreAPI, ModelRef, PermissionAnswer } from '@samcode-code/core';
+import type { ModelRef, PermissionAnswer } from '@samcode-code/core';
 import { Box, Static, useApp, useInput, useWindowSize } from 'ink';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import type { AuthBridge } from './auth/bridge.js';
+import type { AppProps } from './app-props.js';
 import { subscribeBatched } from './client/in-process.js';
 import { BUILTIN_COMMANDS } from './commands/builtin.js';
 import { createCommandContext } from './commands/context.js';
-import { type HostInfo, type ReasoningEffort, runSlashCommand } from './commands/registry.js';
+import { type ReasoningEffort, runSlashCommand } from './commands/registry.js';
 import { InputBox } from './components/InputBox.js';
-import { DoneItemView, LiveRegion } from './components/Messages.js';
-import { type PermissionModeName, StatusBar } from './components/StatusBar.js';
-import { DOCK_WIDTH, TodoPanel, todoDocked, todosOpen } from './components/TodoPanel.js';
-import type { WelcomeInfo } from './components/Welcome.js';
+import { LiveArea } from './components/LiveArea.js';
+import { DoneItemView } from './components/Messages.js';
+import { StatusBar } from './components/StatusBar.js';
+import { todoDocked, todosOpen } from './components/TodoPanel.js';
 import { DialogHost } from './DialogHost.js';
-import type { ModelPrefsStore } from './dialogs/ModelPicker.js';
+import type { RewindChoice } from './dialogs/Rewind.js';
 import { t } from './i18n/en.js';
-import type { InputServices } from './input/services.js';
-import { buildPrompt, shellNote, submitKind } from './input/submit.js';
-import { createNotifier, type Notifier } from './notify.js';
-import type { SettingsHost } from './screens/Settings.js';
-import { WIZARD_STEPS, Wizard, type WizardResult, type WizardStep } from './screens/Wizard.js';
+import { appKeys } from './input/app-keys.js';
+import { buildPrompt, runUserShell, submitKind } from './input/submit.js';
+import { createNotifier } from './notify.js';
+import { WIZARD_STEPS, Wizard, type WizardStep } from './screens/Wizard.js';
 import { useModelInfo, useQueuedMessages, useThemeProblems, useTurnNotifications } from './state/app-hooks.js';
 import { type DoneItem, initialState, type NoteTone, reducer } from './state/reducer.js';
 import { useStaticGate } from './state/static-gate.js';
 import { useTheme } from './theme/context.js';
 
-export interface AppProps {
-  client: CoreAPI;
-  /** Project root (git root or cwd). */
-  cwd: string;
-  project: string;
-  branch?: string;
-  model?: ModelRef;
-  agent?: string;
-  /** `samcode "<prompt>"`: submitted once at start. */
-  firstPrompt?: string;
-  /** `samcode -c` / `samcode -r <id>`: resume this session on startup. */
-  resumeSessionId?: string;
-  /** `samcode -r`: open the session picker on startup. */
-  openResumePicker?: boolean;
-  /** Permission mode of the session, for the status-bar badge (S5.3 AC3). */
-  mode?: PermissionModeName;
-  /** Uncommitted changes in the project (`●` after the branch). */
-  dirty?: boolean;
-  /** Turn notifications; defaults to `ui.notifications` (bell / OS notification). */
-  notify?: Notifier;
-  /** Notes shown at start (untrusted folder, config errors…). */
-  startupNotes?: { text: string; tone?: NoteTone; hint?: string }[];
-  /** Batch interval for streaming renders (ms); tests use 0. */
-  frameMs?: number;
-  /** Persist a model chosen with /model (user config). */
-  saveModel?: (ref: ModelRef) => Promise<void>;
-  /** Summary for the welcome box (version, model and provider names, effort). */
-  welcome?: WelcomeInfo;
-  /** `/login` and `/logout`; without it they explain how to log in from a terminal. */
-  auth?: AuthBridge;
-  /** Favourite and recent models for the model picker. */
-  modelPrefs?: ModelPrefsStore;
-  /** Configured theme name (for the theme picker). */
-  theme?: string;
-  /** Persist a theme chosen with /theme (user config). */
-  saveTheme?: (name: string) => Promise<void>;
-  /** History, `@` files, `!` shell and image files for the input box. */
-  input?: InputServices;
-  /** Version, config files and the cost ledger for `/status` and `/cost`. */
-  host?: HostInfo;
-  /** Files, managed keys and trust decisions for `/settings`. */
-  settings?: SettingsHost;
-  /** Start with the setup wizard (first run) or just its folder-trust step (new folder). */
-  setup?: { steps: readonly WizardStep[]; onDone?: (r: WizardResult) => void };
-}
+export type { AppProps } from './app-props.js';
 
 export function App(props: AppProps) {
   const { client } = props;
@@ -187,18 +142,7 @@ export function App(props: AppProps) {
     },
   });
 
-  const runShell = async (command: string): Promise<void> => {
-    const run = props.input?.runShell;
-    if (!run || !command) return note(t('shell.unavailable'), 'warning');
-    const ac = new AbortController();
-    shellAbort.current = ac;
-    try {
-      const r = shellNote(command, await run(command, ac.signal));
-      note(r.text, r.tone);
-    } finally {
-      shellAbort.current = undefined;
-    }
-  };
+  const runShell = (command: string) => runUserShell(command, props.input?.runShell, shellAbort, note);
 
   const submit = async (text: string): Promise<void> => {
     const kind = submitKind(text);
@@ -317,6 +261,18 @@ export function App(props: AppProps) {
     dispatch({ type: 'answered', requestId, answer });
     client.answerPermission(requestId, answer).catch((e: Error) => note(e.message, 'error'));
   };
+  const onRewind = async (choice: RewindChoice): Promise<void> => {
+    const sid = sessionRef.current;
+    if (!sid) return;
+    const { messageId, files, conversation, messageText } = choice;
+    try {
+      await client.rewind(sid, messageId, { files, conversation });
+      if (conversation) setRewindPrefill({ seq: Date.now(), text: messageText });
+      note('Rewound session.', 'success');
+    } catch (err) {
+      note((err as Error).message ?? String(err), 'error');
+    }
+  };
   const answerQuestion = (requestId: string, answer: string | string[]): void => {
     dispatch({ type: 'answered', requestId });
     client.answerQuestion(requestId, answer).catch((e: Error) => note(e.message, 'error'));
@@ -349,33 +305,7 @@ export function App(props: AppProps) {
       <Static items={state.done.slice(0, ready)}>{(item) => renderDone(item)}</Static>
       <Box flexDirection="column" width={width}>
         {state.done.slice(ready).map((item) => renderDone(item))}
-        {docked ? (
-          <Box flexDirection="row">
-            <Box flexDirection="column" width={width - DOCK_WIDTH - 1}>
-              <LiveRegion
-                {...(state.live ? { live: state.live } : {})}
-                busy={state.busy}
-                frame={spinner[frame] ?? ''}
-                width={width - DOCK_WIDTH - 1}
-                afterTool={state.done.at(-1)?.kind === 'tool'}
-              />
-            </Box>
-            <Box marginLeft={1} marginTop={1}>
-              <TodoPanel todos={state.todos} hidden={todoHidden} width={DOCK_WIDTH} />
-            </Box>
-          </Box>
-        ) : (
-          <>
-            <LiveRegion
-              {...(state.live ? { live: state.live } : {})}
-              busy={state.busy}
-              frame={spinner[frame] ?? ''}
-              width={width}
-              afterTool={state.done.at(-1)?.kind === 'tool'}
-            />
-            <TodoPanel todos={state.todos} hidden={todoHidden} />
-          </>
-        )}
+        <LiveArea state={state} docked={docked} hidden={todoHidden} frame={spinner[frame] ?? ''} width={width} />
         <Box marginTop={1} flexDirection="column">
           {wizard && !dialog ? (
             <Wizard
@@ -409,19 +339,7 @@ export function App(props: AppProps) {
                 commands,
                 ...(sessionRef.current ? { sessionId: sessionRef.current } : {}),
                 onResume: (id) => void resumeSession(id),
-                onRewind: (choice) => {
-                  const sid = sessionRef.current;
-                  if (!sid) return;
-                  void client
-                    .rewind(sid, choice.messageId, { files: choice.files, conversation: choice.conversation })
-                    .then(
-                      () => {
-                        if (choice.conversation) setRewindPrefill({ seq: Date.now(), text: choice.messageText });
-                        note('Rewound session.', 'success');
-                      },
-                      (err: Error) => note(err.message ?? String(err), 'error'),
-                    );
-                },
+                onRewind,
                 note,
                 answerPermission,
                 answerQuestion,
@@ -444,29 +362,13 @@ export function App(props: AppProps) {
                   {...(props.input?.history ? { history: props.input.history } : {})}
                   {...(props.input?.listFiles ? { listFiles: props.input.listFiles } : {})}
                   onNote={(text, tone) => note(text, tone)}
-                  onKey={(input, key, empty) => {
-                    // Ctrl+D on an empty input quits ([S03] §7).
-                    if (key.ctrl && input === 'd' && empty) {
-                      exit();
-                      return true;
-                    }
-                    // `?` on an empty input opens help ([S11] §4).
-                    if (input === '?' && empty && !key.ctrl && !key.meta) {
-                      void runSlashCommand('/help', commands, BUILTIN_COMMANDS);
-                      return true;
-                    }
-                    // Esc Esc on empty input opens the Rewind dialog ([S11] §3, Task 5.8).
-                    if (key.escape && empty && !state.busy && sessionRef.current) {
-                      const now = Date.now();
-                      if (now - escEmptyAt.current < 600) {
-                        escEmptyAt.current = 0;
-                        dispatch({ type: 'openDialog', dialog: { kind: 'rewind' } });
-                        return true;
-                      }
-                      escEmptyAt.current = now;
-                    }
-                    return undefined;
-                  }}
+                  onKey={appKeys({
+                    exit,
+                    help: () => void runSlashCommand('/help', commands, BUILTIN_COMMANDS),
+                    rewind: () => dispatch({ type: 'openDialog', dialog: { kind: 'rewind' } }),
+                    canRewind: () => !state.busy && sessionRef.current !== undefined,
+                    escAt: escEmptyAt,
+                  })}
                 />
               ))}
         </Box>

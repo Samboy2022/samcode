@@ -5,143 +5,28 @@
  * are applied per step. Drives the session's turn state machine ([S05] §7.1).
  */
 
-import type { LanguageModel } from 'ai';
-import type { Message, ModelInfo, ModelRef, PermissionAnswer, Usage, UserInput } from '../api/types.js';
-import type { EventBus } from '../bus/bus.js';
-import type { CheckpointStore } from '../checkpoint/store.js';
+import type { Message, ModelRef, Usage, UserInput } from '../api/types.js';
 import { ContextBuilder, messagesAfterCompaction } from '../context/builder.js';
-import type { Compactor } from '../context/compactor.js';
 import { estimateActiveTokens } from '../context/compactor.js';
 import { MentionResolver } from '../context/mentions.js';
-import type { RulesLoader } from '../context/rules.js';
 import { TokenEstimator } from '../context/tokens.js';
-import { type BudgetGuard, budgetNote } from '../cost/budget.js';
-import type { CostTracker } from '../cost/tracker.js';
-import type { HookRunner } from '../hooks/runner.js';
-import {
-  type PermissionCheck,
-  type PermissionDecision,
-  type PermissionEngine,
-  RulePermissionEngine,
-} from '../permission/engine.js';
-import { layerRules } from '../permission/rules.js';
+import { budgetNote } from '../cost/budget.js';
 import { parseModelRef } from '../provider/model-ref.js';
-import { applyQuirks } from '../provider/quirks.js';
-import { type ReasoningEffort, reasoningOptions } from '../provider/reasoning.js';
-import { classifyError, type RetryOptions, withRetry } from '../provider/retry.js';
+import { classifyError, withRetry } from '../provider/retry.js';
 import type { Session } from '../session/session.js';
 import { generateSessionTitle } from '../session/title.js';
-import type { SkillRegistry } from '../skills/index.js';
-import type { ShellConfig } from '../tool/bash/shell.js';
 import { defaultTools, ToolRegistry } from '../tool/registry.js';
 import { isSamCodeError, SamCodeError } from '../util/errors.js';
 import { newId } from '../util/id.js';
 import { dispatchTools } from './dispatch.js';
-import type { QuestionRequest } from './question-broker.js';
-import { type AgentDef, AgentRegistry, assertModelAllowedForAgent, isToolAllowedForAgent } from './registry.js';
-import { type ObservedCall, RepetitionDetector, stuckMessage } from './repetition.js';
-import { runStep, type StepResult } from './step.js';
+import { AgentRegistry, assertModelAllowedForAgent, isToolAllowedForAgent } from './registry.js';
+import { RepetitionDetector, stuckMessage } from './repetition.js';
+import { observedCalls, wrapAgentPermissions, zeroUsage } from './runner-helpers.js';
+import { type AgentRunnerOptions, DEFAULT_MAX_STEPS, type TurnResult } from './runner-options.js';
+import type { StepResult } from './step.js';
+import { runAgentStep } from './step-context.js';
 
-export const DEFAULT_MAX_STEPS = 100;
-
-export interface AgentRunnerOptions {
-  models: { getModel(ref: ModelRef): Promise<LanguageModel> };
-  permissions: PermissionEngine;
-  cwd: string;
-  tools?: ToolRegistry;
-  bus?: EventBus;
-  modelInfo?: (ref: ModelRef) => ModelInfo | undefined;
-  maxSteps?: number;
-  fallbackModels?: readonly ModelRef[];
-  reasoning?: ReasoningEffort;
-  instructions?: string;
-  retry?: Pick<RetryOptions, 'retries' | 'baseDelayMs' | 'sleep' | 'random'>;
-  /**
-   * Compaction hook (Task 5.5): called once when the model reports the context is too long. Resolve
-   * `false` when nothing was freed, so the request is not retried unchanged.
-   */
-  onContextOverflow?: (session: Session) => Promise<unknown>;
-  askPermission?: (req: {
-    requestId: string;
-    callId: string;
-    tool: string;
-    input: unknown;
-    suggestedPattern?: string;
-  }) => Promise<PermissionAnswer>;
-  /** Drop a pending ask whose turn was interrupted (the broker's `cancel`). */
-  cancelAsk?: (requestId: string) => void;
-  askUser?: (q: QuestionRequest) => Promise<string | string[]>;
-  cancelQuestion?: (requestId: string) => void;
-  truncateDir?: string;
-  now?: () => Date;
-  /** Prices each step and records it in the usage file ([S09] §8). */
-  cost?: CostTracker;
-  /** Snapshots before file-changing tools and bash ([S08] §4, Task 3.9). */
-  checkpoints?: CheckpointStore;
-  /** `budget.session` / `budget.daily` ([S09] §8, Task 3.11). */
-  budget?: BudgetGuard;
-  /** Assembles system prompts, rules, environment and history ([S07] §3, Task 5.1). */
-  contextBuilder?: ContextBuilder;
-  /** The bash tool's shell and the config `ignore` list, so the environment block matches them. */
-  shell?: ShellConfig;
-  ignore?: readonly string[];
-  /** Rules text injected into the system prompt (Task 5.2). */
-  rulesText?: string;
-  /** Loads global/project/nested rules files ([S07] §4, Task 5.2). */
-  rulesLoader?: RulesLoader;
-  /** Optional custom fetch for `@https://…` mentions (Task 5.3). */
-  fetch?: typeof globalThis.fetch;
-  /** Per-model calibrated token estimator ([S07] §9, Task 5.4). */
-  tokens?: TokenEstimator;
-  /** Auto-compaction and overflow recovery ([S07] §5, Task 5.5). */
-  compactor?: Compactor;
-  /** Small model for auto-titles and summaries ([S13] §2). */
-  smallModel?: ModelRef;
-  /** Enable async auto-title generation after the first assistant reply (default false in raw runner, true in CLI). */
-  autoTitle?: boolean;
-  /** Built-in + custom agents ([S07] §2, Task 6.1). */
-  agents?: AgentRegistry;
-  /** Lifecycle shell hooks ([S12] §4, Task 6.5). */
-  hooks?: HookRunner;
-  /** Discovered SKILL.md skills ([S12] §5, Task 6.6). */
-  skills?: SkillRegistry;
-}
-
-export interface TurnResult {
-  turnId: string;
-  state: 'done' | 'interrupted' | 'error' | 'budget_exceeded';
-  usage: Usage;
-  steps: number;
-  /** Set when the turn stopped at a limit rather than because the model finished. */
-  limit?: 'max_steps' | 'repetition' | 'budget';
-  error?: SamCodeError;
-}
-
-const zeroUsage = (): Usage => ({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0, costUsd: 0 });
-
-/**
- * Enforce an agent's `permissionMode` and stricter `permission` rules without ever weakening the
- * session's base `PermissionEngine` ([S07] §2, [S12] §2).
- */
-function wrapAgentPermissions(base: PermissionEngine, agentDef: AgentDef | undefined, cwd: string): PermissionEngine {
-  if (!agentDef || (!agentDef.permissionMode && !agentDef.permission)) return base;
-  const agentEngine = agentDef.permission
-    ? new RulePermissionEngine({
-        projectDir: cwd,
-        layers: [{ name: 'agent', rules: layerRules({ permission: agentDef.permission }) }],
-      })
-    : undefined;
-  return {
-    async check(req: PermissionCheck): Promise<PermissionDecision> {
-      if (agentEngine) {
-        const d = await agentEngine.check(req);
-        if (d.decision === 'deny') return d;
-      }
-      return base.check({ ...req, ...(agentDef.permissionMode ? { mode: agentDef.permissionMode } : {}) });
-    },
-    ...(base.remember ? { remember: base.remember.bind(base) } : {}),
-  };
-}
+export { type AgentRunnerOptions, DEFAULT_MAX_STEPS, type TurnResult } from './runner-options.js';
 
 export class AgentRunner {
   readonly #o: AgentRunnerOptions;
@@ -316,7 +201,27 @@ export class AgentRunner {
           const ref = model;
           try {
             result = await withRetry(
-              () => this.#step(session, messageId, ref, signal, ensureMessage, turnId, agent, agentDef, effectiveTools),
+              () =>
+                runAgentStep(
+                  {
+                    options: o,
+                    context: this.#context,
+                    tokens: this.#tokens,
+                    noticed: this.#noticed,
+                    setRawEstimate: (n) => {
+                      this.#lastRawEstimate = n;
+                    },
+                  },
+                  session,
+                  messageId,
+                  ref,
+                  signal,
+                  ensureMessage,
+                  turnId,
+                  agent,
+                  agentDef,
+                  effectiveTools,
+                ),
               {
                 ...o.retry,
                 signal,
@@ -455,7 +360,7 @@ export class AgentRunner {
           }
           return finishTurn('done');
         }
-        const stuck = repetition.observe(steps, this.#observed(session, messageId));
+        const stuck = repetition.observe(steps, observedCalls(session, messageId, this.#tools));
         if (stuck !== undefined) {
           session.note(stuckMessage(stuck), newId('msg'), agent);
           return finishTurn('done', undefined, 'repetition');
@@ -486,98 +391,5 @@ export class AgentRunner {
 
   #now(): string {
     return (this.#o.now?.() ?? new Date()).toISOString();
-  }
-
-  /** The step's tool calls as the repetition detector sees them. */
-  #observed(session: Session, messageId: string): ObservedCall[] {
-    return (session.message(messageId)?.parts ?? []).flatMap((p) => {
-      if (p.type !== 'tool_call') return [];
-      const tool = this.#tools.get(p.tool);
-      let keyArg: string | undefined;
-      try {
-        keyArg = tool?.render?.(p.input as never).keyArg;
-      } catch {
-        keyArg = undefined; // invalid input: the tool name alone
-      }
-      const changes = tool !== undefined && (tool.category === 'edit' || tool.name === 'bash');
-      return [
-        {
-          tool: p.tool,
-          input: p.input,
-          state: p.state,
-          action: keyArg ? `${p.tool}: ${keyArg}` : p.tool,
-          changedFiles: changes,
-        },
-      ];
-    });
-  }
-
-  async #step(
-    session: Session,
-    messageId: string,
-    ref: ModelRef,
-    signal: AbortSignal,
-    ensureMessage: () => void,
-    turnId: string,
-    agent: string,
-    agentDef: AgentDef | undefined,
-    tools: ToolRegistry,
-  ): Promise<StepResult> {
-    const o = this.#o;
-    const provider = parseModelRef(ref)?.provider ?? ref;
-    const effort = session.reasoning ?? o.reasoning ?? 'off';
-    const reasoning = reasoningOptions(provider, effort, o.modelInfo?.(ref));
-    if (reasoning.unsupported && !this.#noticed.has(`${session.id}:${ref}`)) {
-      this.#noticed.add(`${session.id}:${ref}`);
-      session.note(
-        `${ref} does not support reasoning controls; /think ${effort} is ignored for it.`,
-        newId('msg'),
-        session.agent,
-      );
-    }
-    const info = o.modelInfo?.(ref);
-    const { providerOptions } = applyQuirks(ref, { providerOptions: reasoning.providerOptions });
-    const history = session.messages.filter((m) => m.id !== messageId);
-    let instructions: string | import('ai').SystemModelMessage[];
-    let messages: import('ai').ModelMessage[] | undefined;
-    if (o.instructions !== undefined) {
-      instructions = o.instructions;
-    } else {
-      const baseRules = o.rulesText ?? o.rulesLoader?.load().text ?? '';
-      const combinedRules = [baseRules, ...session.nestedRules].filter(Boolean).join('\n\n');
-      const built = await this.#context.build({
-        agent,
-        modelRef: ref,
-        ...(info ? { modelInfo: info } : {}),
-        messages: history,
-        ...(combinedRules ? { rulesText: combinedRules } : {}),
-        ...(o.skills ? { skills: o.skills.index() } : {}),
-        ...(agentDef && !agentDef.builtIn ? { customIdentity: agentDef.prompt } : {}),
-        prunedCallIds: session.prunedCallIds,
-        turnId,
-        signal,
-      });
-      instructions = built.instructions;
-      messages = built.messages;
-    }
-    const systemText = typeof instructions === 'string' ? instructions : instructions.map((s) => s.content).join('\n');
-    // Calibrate against what is actually sent: the compacted, pruned history, not every message.
-    this.#lastRawEstimate =
-      this.#tokens.estimatePrompt(ref, { systemText, messages: [], ...(info ? { family: info.family } : {}) }).raw +
-      estimateActiveTokens(messagesAfterCompaction(history), session.prunedCallIds, info?.family);
-    return runStep({
-      session,
-      messageId,
-      model: await o.models.getModel(ref),
-      modelRef: ref,
-      instructions,
-      ...(messages ? { messages } : {}),
-      tools,
-      providerOptions,
-      signal,
-      vision: info?.capabilities.vision ?? false,
-      ensureMessage,
-      ...(o.bus ? { bus: o.bus } : {}),
-    });
   }
 }

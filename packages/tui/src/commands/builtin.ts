@@ -99,7 +99,8 @@ export const BUILTIN_COMMANDS: readonly SlashCommand[] = [
       if (!sid) return ctx.note('No active session to compact.', 'warning');
       ctx.note('Compacting conversation…', 'info');
       try {
-        await ctx.client.compact(sid, args || undefined);
+        const { action } = await ctx.client.compact(sid, args || undefined);
+        if (action === 'none') ctx.note('Nothing to compact yet: the conversation is still short.', 'info');
       } catch (err) {
         ctx.note((err as Error).message ?? String(err), 'error');
       }
