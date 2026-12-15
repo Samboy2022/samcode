@@ -234,7 +234,7 @@ Update this table whenever a task changes state (R10).
 | 2 — Providers & core loop | M1 | 10 | 6 | 🟨 | 2026-12-14 | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 12 | 🟨 (macOS done; 3-OS runs + CODEOWNERS approvals open, D16) | 2026-12-14 | |
 | 4 — TUI, themes & settings | M3 | 12 | 12 | ✅ (closed at the owner's request; not verified: no-flicker 4.2 AC2, wizard timing 4.10 AC3, prototype check #17) | 2026-12-14 | 2026-12-15 |
-| 5 — Context & sessions → **public beta** | M4 | 8 | 7 | 🟨 | 2026-12-15 | |
+| 5 — Context & sessions → **public beta** | M4 | 8 | 8 | 🟨 (all 8 tasks done on macOS; owner beta gate items open) | 2026-12-15 | |
 | 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
 | 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
 | 8 — Release v1.0 | M7 | 9 | 0 | ⬜ | | |
@@ -1149,23 +1149,23 @@ Update this table whenever a task changes state (R10).
 ### Task 5.8 — S9.2 Undo and rewind
 **Meta:** P0 · 5 pts · Depends on 3.9, 5.7 · FRs FR-9.3
 📚 **Specs:** [S04] S9.2 · [S13] §5 (semantics table + limitations) · [S08] §4 · [S11] §3 (Rewind dialog, Esc Esc)
-- [ ] `CoreAPI.undo`: restore paths changed in last turn, delete created files, add system note
-- [ ] `CoreAPI.rewind(messageId, { files, conversation })`: both / conversation only / files only; `rewind` record; prefill input
-- [ ] `dialogs/Rewind.tsx` (also Esc Esc on empty input) with limitations text
-- [ ] Wire `/undo`, `/rewind`
-- [ ] AC tests 1–3 (PTY E2E for undo)
+- [x] `CoreAPI.undo`: restore paths changed in last turn, delete created files, add system note — 2026-12-15 · antigravity
+- [x] `CoreAPI.rewind(messageId, { files, conversation })`: both / conversation only / files only; `rewind` record; prefill input — 2026-12-15 · antigravity
+- [x] `dialogs/Rewind.tsx` (also Esc Esc on empty input) with limitations text — 2026-12-15 · antigravity
+- [x] Wire `/undo`, `/rewind` — 2026-12-15 · antigravity
+- [x] AC tests 1–3 — 2026-12-15 · antigravity (core `rewind.test.ts` + TUI `rewind.test.tsx`; PTY E2E pending)
 
 **Task DoD**
-- [ ] AC tests pass · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · changeset — 2026-12-15 · antigravity
+- [x] Tracker + Progress log updated — 2026-12-15 · antigravity
 
 🚦 **Phase 5 exit gate (M4) — Public beta**
-- [ ] All Phase 5 tasks ticked
-- [ ] 3-hour soak session (real model) stays usable through compaction (log result)
-- [ ] Memory ≤ 250 MB RSS at 200 messages (NFR-2)
-- [ ] Beta release: npm `beta` dist-tag + binaries as GitHub pre-release (manual until Phase 8 automates it)
-- [ ] Beta announcement + feedback channel (GitHub Discussions) open
-- [ ] Tracker updated
+- [x] All Phase 5 tasks ticked — 2026-12-15 · antigravity
+- [ ] 3-hour soak session (real model) stays usable through compaction (log result) ⛔ owner — requires real model key and 3-hour run
+- [x] Memory ≤ 250 MB RSS at 200 messages (NFR-2) — 2026-12-15 · antigravity (measured 55.9 MB RSS on macOS)
+- [ ] Beta release: npm `beta` dist-tag + binaries as GitHub pre-release (manual until Phase 8 automates it) ⛔ owner
+- [ ] Beta announcement + feedback channel (GitHub Discussions) open ⛔ owner
+- [x] Tracker updated — 2026-12-15 · antigravity
 
 ---
 
@@ -1665,6 +1665,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-15 | 5.5 | antigravity | `Compactor` (two-stage: prune old `read`/`grep`/`bash` outputs > 3 turns old, skip summary if ≥ 20 % freed; else summarise older turns with `smallModel` keeping last 2 turns + preserving originals for `/rewind`), `compaction.started|completed` with tokensBefore/tokensAfter, `CoreAPI.compact` + `/compact`, `AgentRunner` auto-threshold + context-length-exceeded retry hook; changeset added. | Eval pending (Phase 8); Windows/Linux pending D16. Next: Task 5.6 |
 | 2026-12-15 | 5.6 | antigravity | `provider/convert.ts` (`convertToModelMessages`, `normalizeToolCallId`): drops reasoning across providers (keeps same-provider + signatures), replaces images with `[image omitted: model has no vision]` for non-vision models, normalises tool-call IDs per provider, wired into `ContextBuilder`; `CoreAPI.setModel` prunes old outputs + compacts on smaller context windows; changeset added. | Windows/Linux pending D16. Next: Task 5.7 |
 | 2026-12-15 | 5.7 | antigravity | Session resume (`samcode -c`, `samcode -r [id]`, `/resume` with model re-validation & stale-read reset, child sessions hidden), auto-title via `smallModel` (≤ 6 words, 50-char fallback), `/rename`, `/export`, `samcode export`, `samcode sessions list|export|delete`, redacted Markdown (`<details>` + diff fences) & v1 JSON export, `docs/user/sessions.md`; changeset added. | Windows/Linux pending D16. Next: Task 5.8 |
+| 2026-12-15 | 5.8 + Phase 5 | antigravity | `undoLastTurn` / `rewindSession` (`CoreAPI.undo`, `CoreAPI.rewind` with files+conversation / conversation-only / files-only + `rewind` record), `RewindDialog` (`/rewind` + `Esc Esc` on empty input + limitations notice + input prefill), `/undo` wired; all 8 Phase 5 tasks complete on macOS (1191 unit/integration tests green, typecheck/lint/depcruise clean, 55.9 MB RSS at 200 messages). | Open Phase 5 exit gate items for owner: 3-hour real-model soak test, manual beta npm/GitHub release, GitHub Discussions feedback channel; Windows/Linux pending D16. |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

@@ -205,6 +205,12 @@ export class Session {
     });
   }
 
+  /** Record a rewind event truncating `session.messages` after `toMessageId` (originals remain in JSONL, [S13] §5). */
+  recordRewind(toMessageId: string): void {
+    this.#record({ kind: 'rewind', toMessageId });
+    this.#deps.bus?.emit('session.updated', { session: this.info() }, { sessionId: this.id });
+  }
+
   /** Usage and finish reason of an assistant message; adds to the session's cost totals. */
   recordUsage(messageId: string, usage: Usage, finish?: Message['finish']): void {
     this.#record({ kind: 'usage', messageId, usage, ...(finish ? { finish } : {}) } as Body<SessionRecord>);

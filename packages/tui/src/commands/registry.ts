@@ -68,12 +68,14 @@ export interface CommandContext {
   openSettings: () => void;
   /** `/setup`: run the first-run wizard again. */
   openSetup: () => void;
+  /** `/rewind`: open the rewind dialog. */
+  openRewind: () => void;
   /** `/think`: effort for the next messages. */
   setReasoning: (effort: ReasoningEffort) => void;
   /** A read-only text dialog (help, keys, cost, status, permissions). */
   showInfo: (title: string, body: string) => void;
   snapshot: () => CommandSnapshot;
-  client: Pick<CoreAPI, 'getConfig' | 'listProviders' | 'mcpStatus' | 'compact'>;
+  client: Pick<CoreAPI, 'getConfig' | 'listProviders' | 'mcpStatus' | 'compact' | 'undo'>;
   host?: HostInfo;
   newSession: () => Promise<void>;
   exit: () => void;

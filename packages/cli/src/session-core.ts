@@ -200,6 +200,7 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
     ...(permissionBroker ? { permissionBroker } : {}),
     ...(questionBroker ? { questionBroker } : {}),
     compactor,
+    ...(checkpoints ? { checkpoints } : {}),
   });
   return {
     client,

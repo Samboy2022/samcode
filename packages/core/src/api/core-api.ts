@@ -10,6 +10,7 @@ import type { QuestionBroker } from '../agent/question-broker.js';
 import type { AgentRunner, TurnResult } from '../agent/runner.js';
 import { EventBus } from '../bus/bus.js';
 import type { EventFilter, SamCodeEvent, Unsubscribe } from '../bus/events.js';
+import type { CheckpointStore } from '../checkpoint/store.js';
 import type { ConfigService } from '../config/service.js';
 import { messagesAfterCompaction } from '../context/builder.js';
 import { type Compactor, estimateActiveTokens, pruneOldToolOutputs } from '../context/compactor.js';
@@ -19,6 +20,7 @@ import type { ModelCatalog } from '../provider/catalog.js';
 import type { ProviderRegistry } from '../provider/registry.js';
 import { exportSessionJson, exportSessionMarkdown } from '../session/export.js';
 import type { SessionManager } from '../session/manager.js';
+import { rewindSession, undoLastTurn } from '../session/rewind.js';
 import { SamCodeError } from '../util/errors.js';
 import { newId } from '../util/id.js';
 import type {
@@ -91,6 +93,8 @@ export interface InProcessCoreClientOptions {
   questionBroker?: QuestionBroker;
   /** Conversation compactor (Task 5.5). */
   compactor?: Compactor;
+  /** File checkpoints for `/undo` and `/rewind` (Task 5.8). */
+  checkpoints?: CheckpointStore;
 }
 
 function notImplemented(method: string, task: string): never {
@@ -204,15 +208,13 @@ export class InProcessCoreClient implements CoreAPI {
     const broker = this.#o.questionBroker ?? notImplemented('answerQuestion', '3.10');
     broker.answer(requestId, answer);
   }
-  async undo(_sessionId: string): Promise<void> {
-    return notImplemented('undo', '5.8');
+  async undo(sessionId: string): Promise<void> {
+    const session = this.#sessions('undo').load(sessionId);
+    await undoLastTurn(session, this.#o.checkpoints);
   }
-  async rewind(
-    _sessionId: string,
-    _messageId: string,
-    _opts: { files: boolean; conversation: boolean },
-  ): Promise<void> {
-    return notImplemented('rewind', '5.8');
+  async rewind(sessionId: string, messageId: string, opts: { files: boolean; conversation: boolean }): Promise<void> {
+    const session = this.#sessions('rewind').load(sessionId);
+    await rewindSession(session, messageId, opts, this.#o.checkpoints);
   }
   async compact(sessionId: string, focus?: string): Promise<void> {
     const compactor = this.#o.compactor ?? notImplemented('compact', '5.5');

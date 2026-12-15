@@ -135,8 +135,28 @@ export const BUILTIN_COMMANDS: readonly SlashCommand[] = [
       }
     },
   },
-  { name: 'undo', description: 'command.undo.desc', later: '5.8' },
-  { name: 'rewind', description: 'command.rewind.desc', later: '5.8' },
+  {
+    name: 'undo',
+    description: 'command.undo.desc',
+    run: async (_a, ctx) => {
+      const sid = ctx.snapshot().sessionId;
+      if (!sid) return ctx.note('No active session to undo.', 'warning');
+      try {
+        await ctx.client.undo(sid);
+        ctx.note("Undid the last turn's file changes.", 'success');
+      } catch (err) {
+        ctx.note((err as Error).message ?? String(err), 'error');
+      }
+    },
+  },
+  {
+    name: 'rewind',
+    description: 'command.rewind.desc',
+    run: (_a, ctx) => {
+      if (!ctx.snapshot().sessionId) return ctx.note('No active session to rewind.', 'warning');
+      ctx.openRewind();
+    },
+  },
   { name: 'review', description: 'command.review.desc', later: '6.1' },
   { name: 'mcp', description: 'command.mcp.desc', later: '6.4' },
   { name: 'doctor', description: 'command.doctor.desc', later: '8.5' },

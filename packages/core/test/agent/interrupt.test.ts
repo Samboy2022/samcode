@@ -75,7 +75,7 @@ describe('S3.3 interrupts', () => {
     const result = await h.client.waitForTurn(s.id);
     expect(result?.state).toBe('done');
     const sent = h.model.calls[1]?.prompt ?? [];
-    expect(sent.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user']);
+    expect(sent.map((m) => m.role)).toEqual(['system', 'system', 'user', 'assistant', 'user']);
     expect((await h.client.getSession(s.id)).messages.at(-1)?.parts).toEqual([{ type: 'text', text: 'next ok' }]);
   });
 

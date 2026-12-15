@@ -12,6 +12,7 @@ import { InfoDialog } from './dialogs/InfoDialog.js';
 import { LoginDialog } from './dialogs/LoginDialog.js';
 import { ModelPicker, type ModelPrefsStore } from './dialogs/ModelPicker.js';
 import { PermissionDialog } from './dialogs/PermissionDialog.js';
+import { type RewindChoice, RewindDialog } from './dialogs/Rewind.js';
 import { SessionPicker } from './dialogs/SessionPicker.js';
 import { ThemePicker } from './dialogs/ThemePicker.js';
 import { t } from './i18n/en.js';
@@ -30,7 +31,9 @@ export interface DialogHostProps {
   modelPrefs?: ModelPrefsStore;
   settings?: SettingsHost;
   commands: CommandContext;
+  sessionId?: string;
   onResume?: (id: string) => void;
+  onRewind?: (choice: RewindChoice) => void;
   close: (kind: Dialog['kind']) => void;
   note: (text: string, tone?: NoteTone) => void;
   answerPermission: (requestId: string, a: PermissionAnswer) => void;
@@ -108,6 +111,16 @@ export function DialogHost(p: DialogHostProps): ReactNode {
         p.close('sessions');
         if (p.onResume) p.onResume(id);
         else note(t('session.resumeLater', { id }), 'info');
+      }}
+    />
+  ) : dialog?.kind === 'rewind' ? (
+    <RewindDialog
+      width={width}
+      loadMessages={async () => (p.sessionId ? (await client.getSession(p.sessionId)).messages : [])}
+      onClose={() => p.close('rewind')}
+      onConfirm={(choice) => {
+        p.close('rewind');
+        p.onRewind?.(choice);
       }}
     />
   ) : dialog?.kind === 'settings' && p.settings ? (

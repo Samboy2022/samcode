@@ -24,6 +24,7 @@ function ctx() {
     newSession: vi.fn(async () => undefined),
     setReasoning: vi.fn(),
     openSetup: vi.fn(),
+    openRewind: vi.fn(),
     openSettings: vi.fn(),
     showInfo: vi.fn(),
     snapshot: () => ({ cwd: '/w', agent: 'build', mode: 'default' }),
@@ -32,6 +33,7 @@ function ctx() {
       listProviders: async () => [],
       mcpStatus: async () => [],
       compact: async () => {},
+      undo: async () => {},
     },
     exit: vi.fn(),
   };
@@ -112,8 +114,8 @@ describe('slash commands', () => {
         .sort(),
     ).toEqual([...spec].sort());
     const { c, notes } = ctx();
-    await runSlashCommand('/undo', c);
-    expect(notes.at(-1)).toEqual(['/undo arrives in Build Plan Task 5.8.', 'info']);
+    await runSlashCommand('/review', c);
+    expect(notes.at(-1)).toEqual(['/review arrives in Build Plan Task 6.1.', 'info']);
   });
 
   it('/help lists every command from the registry', () => {

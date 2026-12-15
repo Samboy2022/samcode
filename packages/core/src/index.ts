@@ -264,6 +264,7 @@ export { classifyError, type ErrorClass, type RetryOptions, withRetry } from './
 export { exportSessionJson, exportSessionMarkdown } from './session/export.js';
 export { SessionManager, type SessionManagerOptions } from './session/manager.js';
 export { type HeaderRecord, RECORD_VERSION, type SessionRecord, SessionRecordSchema } from './session/records.js';
+export { REWIND_LIMITATIONS, rewindSession, type UndoResult, undoLastTurn } from './session/rewind.js';
 export { Session, type SessionDeps } from './session/session.js';
 export {
   FALLBACK_TITLE_CHARS,

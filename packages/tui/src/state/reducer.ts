@@ -48,6 +48,7 @@ export type Dialog =
   | { kind: 'agent' }
   | { kind: 'theme' }
   | { kind: 'sessions' }
+  | { kind: 'rewind' }
   | { kind: 'login'; mode: 'login' | 'logout'; provider?: string }
   | { kind: 'info'; title: string; body: string }
   | { kind: 'settings' };

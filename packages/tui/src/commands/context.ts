@@ -40,6 +40,7 @@ export function createCommandContext(d: CommandDeps): CommandContext {
     snapshot: d.snapshot,
     setReasoning: d.setReasoning,
     openSetup: d.openSetup,
+    openRewind: () => dispatch({ type: 'openDialog', dialog: { kind: 'rewind' } }),
     openSettings: () =>
       d.hasSettings
         ? dispatch({ type: 'openDialog', dialog: { kind: 'settings' } })

@@ -87,6 +87,8 @@ export function App(props: AppProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [todoHidden, setTodoHidden] = useState(false);
   const shellAbort = useRef<AbortController | undefined>(undefined);
+  const escEmptyAt = useRef(0);
+  const [rewindPrefill, setRewindPrefill] = useState<{ seq: number; text: string } | undefined>();
   const [agent, setAgentName] = useState(props.agent ?? 'build');
   const agentRef = useRef(agent);
   agentRef.current = agent;
@@ -373,7 +375,21 @@ export function App(props: AppProps) {
                 cwd: props.cwd,
                 agent,
                 commands,
+                ...(sessionRef.current ? { sessionId: sessionRef.current } : {}),
                 onResume: (id) => void resumeSession(id),
+                onRewind: (choice) => {
+                  const sid = sessionRef.current;
+                  if (!sid) return;
+                  void client
+                    .rewind(sid, choice.messageId, { files: choice.files, conversation: choice.conversation })
+                    .then(
+                      () => {
+                        if (choice.conversation) setRewindPrefill({ seq: Date.now(), text: choice.messageText });
+                        note('Rewound session.', 'success');
+                      },
+                      (err: Error) => note(err.message ?? String(err), 'error'),
+                    );
+                },
                 note,
                 answerPermission,
                 answerQuestion,
@@ -392,7 +408,7 @@ export function App(props: AppProps) {
                   onMenuChange={setMenuOpen}
                   onSubmit={(text) => void submit(text)}
                   queued={queued}
-                  {...(restore ? { restore } : {})}
+                  {...((rewindPrefill ?? restore) ? { restore: rewindPrefill ?? restore } : {})}
                   {...(props.input?.history ? { history: props.input.history } : {})}
                   {...(props.input?.listFiles ? { listFiles: props.input.listFiles } : {})}
                   onNote={(text, tone) => note(text, tone)}
@@ -406,6 +422,16 @@ export function App(props: AppProps) {
                     if (input === '?' && empty && !key.ctrl && !key.meta) {
                       void runSlashCommand('/help', commands, BUILTIN_COMMANDS);
                       return true;
+                    }
+                    // Esc Esc on empty input opens the Rewind dialog ([S11] §3, Task 5.8).
+                    if (key.escape && empty && !state.busy && sessionRef.current) {
+                      const now = Date.now();
+                      if (now - escEmptyAt.current < 600) {
+                        escEmptyAt.current = 0;
+                        dispatch({ type: 'openDialog', dialog: { kind: 'rewind' } });
+                        return true;
+                      }
+                      escEmptyAt.current = now;
                     }
                     return undefined;
                   }}
