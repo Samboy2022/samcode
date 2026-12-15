@@ -20,6 +20,8 @@ export interface PtySession {
   kill(): void;
   /** The samcode process id (memory measurements). */
   pid(): number;
+  /** Resize the terminal, as a user dragging the window would. */
+  resize(cols: number, rows: number): void;
 }
 
 export function startSamcode(o: {
@@ -71,6 +73,10 @@ export function startSamcode(o: {
     exited: () => exit,
     kill: () => p.kill(),
     pid: () => p.pid,
+    resize: (c, r) => {
+      term.resize(c, r);
+      p.resize(c, r);
+    },
   };
 }
 

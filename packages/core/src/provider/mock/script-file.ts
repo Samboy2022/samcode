@@ -104,7 +104,12 @@ export function testModelOverride(env: Readonly<Record<string, string | undefine
   return async (ref: ModelRef) => {
     model ??= (async () => {
       const { MockLanguageModel } = await import('./mock-model.js');
-      return new MockLanguageModel(await loadMockScript(file), { modelId: ref });
+      // SAMCODE_TEST_STREAM_MS: delay between streamed chunks, to test rendering while text streams.
+      const delay = Number(env.SAMCODE_TEST_STREAM_MS ?? 0);
+      return new MockLanguageModel(await loadMockScript(file), {
+        modelId: ref,
+        ...(delay > 0 ? { chunkDelayMs: delay, chunkSize: 4 } : {}),
+      });
     })();
     return model;
   };

@@ -19,19 +19,22 @@ import type {
   Usage,
 } from '@samcode-code/core';
 import { t } from '../i18n/en.js';
+import { completedBlocksEnd } from './stream-split.js';
 
 export type NoteTone = 'info' | 'success' | 'warning' | 'error';
 
 export type DoneItem =
   | { kind: 'banner'; id: string }
   | { kind: 'user'; id: string; text: string }
-  | { kind: 'text'; id: string; text: string }
+  /** `cont`: a later paragraph of a reply already started (no `✦`). */
+  | { kind: 'text'; id: string; text: string; cont?: boolean }
   | { kind: 'reasoning'; id: string; chars: number }
   | { kind: 'tool'; id: string; part: ToolCallPart; output: string; expanded?: boolean }
   | { kind: 'note'; id: string; text: string; tone: NoteTone; hint?: string };
 
 export type LivePart =
-  | { kind: 'text' | 'reasoning'; index: number; text: string }
+  /** `committed`: characters of `text` already moved to `done` (finished paragraphs). */
+  | { kind: 'text' | 'reasoning'; index: number; text: string; committed?: number }
   | { kind: 'tool'; callId: string; part: ToolCallPart; output: string; expanded?: boolean };
 
 export interface LiveMessage {
@@ -134,7 +137,45 @@ function toDone(live: LiveMessage, p: LivePart): DoneItem | undefined {
   if (p.kind === 'tool') return { kind: 'tool', id: partId(live, p), part: p.part, output: p.output };
   if (p.kind === 'reasoning')
     return p.text ? { kind: 'reasoning', id: partId(live, p), chars: p.text.length } : undefined;
-  return p.text.trim() ? { kind: 'text', id: partId(live, p), text: p.text.replace(/\s+$/, '') } : undefined;
+  const from = p.committed ?? 0;
+  const rest = p.text
+    .slice(from)
+    .replace(/^\s*\n/, '')
+    .replace(/\s+$/, '');
+  if (!rest.trim()) return undefined;
+  return {
+    kind: 'text',
+    id: from > 0 ? `${partId(live, p)}-${from}` : partId(live, p),
+    text: rest,
+    ...(from > 0 ? { cont: true } : {}),
+  };
+}
+
+/**
+ * Commit the finished paragraphs of the live text part that is next in line (all parts before it
+ * are already in `done`), so the live region stays short while a long reply streams.
+ */
+function commitParagraphs(s: UiState): UiState {
+  const live = s.live;
+  const p = live?.parts[live.flushed];
+  if (!live || !p || p.kind !== 'text') return s;
+  const from = p.committed ?? 0;
+  const end = completedBlocksEnd(p.text.slice(from));
+  if (end === 0) return s;
+  const chunk = p.text
+    .slice(from, from + end)
+    .replace(/^\s*\n/, '')
+    .replace(/\s+$/, '');
+  const item: DoneItem | undefined = chunk.trim()
+    ? {
+        kind: 'text',
+        id: from > 0 ? `${partId(live, p)}-${from}` : partId(live, p),
+        text: chunk,
+        ...(from > 0 ? { cont: true } : {}),
+      }
+    : undefined;
+  const parts = live.parts.map((q, i) => (i === live.flushed ? { ...p, committed: from + end } : q));
+  return { ...s, live: { ...live, parts }, done: item ? [...s.done, item] : s.done };
 }
 
 /** Move finished leading parts (or all, `all`) of the live message to `done`. */
@@ -195,7 +236,7 @@ function onEvent(s: UiState, e: SamCodeEvent): UiState {
         at >= 0
           ? live.parts.map((p, i) => (i === at && p.kind !== 'tool' ? { ...p, text: p.text + d.text } : p))
           : [...live.parts, { kind: d.kind, index: d.index, text: d.text } as LivePart];
-      return flush({ ...s, live: { ...live, parts } });
+      return commitParagraphs(flush({ ...s, live: { ...live, parts } }));
     }
     case 'tool.requested': {
       const d = e.data as SamCodeEventDataMap['tool.requested'];

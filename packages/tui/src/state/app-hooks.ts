@@ -1,5 +1,6 @@
 /** Effects of the shell that only read UI state: model info, turn notifications, queued messages. */
 import type { CoreAPI, ModelInfo, ModelRef } from '@samcode-code/core';
+import { useStdout } from 'ink';
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n/en.js';
 import { NOTIFY_AFTER_MS, type Notifier } from '../notify.js';
@@ -75,4 +76,26 @@ export function useThemeProblems(error: string | undefined, note: (text: string,
   useEffect(() => {
     if (error) note(t('theme.problem', { error }), 'warning');
   }, [error, note]);
+}
+
+/**
+ * Repaint everything after the terminal width changes ([S03] §6). When a window narrows, the
+ * terminal re-wraps Ink's last frame onto more rows than Ink knows about, so its erase leaves
+ * copies of the input box and live text behind. Clear the screen and scrollback once the resize
+ * settles, then remount `<Static>` (returned key) so the conversation is reprinted at the new width.
+ */
+export function useResizeRepaint(columns: number, delayMs = 120): number {
+  const { write } = useStdout();
+  const [key, setKey] = useState(0);
+  const last = useRef(columns);
+  useEffect(() => {
+    if (columns === last.current) return;
+    const id = setTimeout(() => {
+      last.current = columns;
+      write('\x1b[2J\x1b[3J\x1b[H');
+      setKey((k) => k + 1);
+    }, delayMs);
+    return () => clearTimeout(id);
+  }, [columns, delayMs, write]);
+  return key;
 }

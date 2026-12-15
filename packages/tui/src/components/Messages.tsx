@@ -4,6 +4,7 @@
  */
 import { Box, Text, useWindowSize } from 'ink';
 import type { DoneItem, LiveMessage, NoteTone } from '../state/reducer.js';
+import { fitRows } from '../state/stream-split.js';
 import { useTheme } from '../theme/context.js';
 import type { TokenName } from '../theme/tokens.js';
 import { diffModeFor } from './DiffView.js';
@@ -18,16 +19,23 @@ const TONE: Record<NoteTone, TokenName> = {
   error: 'danger',
 };
 
-/** An assistant reply: `✦` then the Markdown, indented under it. */
-export function AssistantText(props: { text: string }) {
+/**
+ * An assistant reply: `✦` then the Markdown, indented under it. `cont`: a later paragraph of the
+ * same reply (indented, no `✦`). `live`: still streaming, so only the tail that fits in the window
+ * is drawn (a live region taller than the window duplicates itself in the scrollback).
+ */
+export function AssistantText(props: { text: string; cont?: boolean; live?: boolean }) {
   const { theme, glyphs } = useTheme();
-  const { columns } = useWindowSize();
+  const { columns, rows } = useWindowSize();
   const width = Math.max(20, (columns || 80) - 4);
+  // Room left for the live text: the input box, status bar and margins take about 8 rows.
+  const fit = props.live ? fitRows(props.text, Math.max(3, (rows || 24) - 8), width) : { text: props.text, cut: false };
   return (
     <Box flexDirection="row">
-      <Text color={theme.color('accent')}>{glyphs.brand} </Text>
+      <Text color={theme.color('accent')}>{props.cont ? '  ' : `${glyphs.brand} `}</Text>
       <Box flexDirection="column" width={width}>
-        <Markdown text={props.text} width={width} />
+        {fit.cut ? <Text color={theme.color('textSubtle')}>…</Text> : null}
+        <Markdown text={fit.text} width={width} />
       </Box>
     </Box>
   );
@@ -74,7 +82,7 @@ export function DoneItemView(props: { item: DoneItem; model?: string; cwd: strin
     case 'text':
       return (
         <Box marginTop={1}>
-          <AssistantText text={item.text} />
+          <AssistantText text={item.text} {...(item.cont ? { cont: true } : {})} />
         </Box>
       );
     case 'reasoning':
@@ -149,7 +157,12 @@ export function LiveRegion(props: {
             <Text color={c('textSubtle')}>{p.text.split('\n').slice(-3).join('\n')}</Text>
           </Box>
         ) : (
-          <AssistantText key={`t${p.index}`} text={p.text} />
+          <AssistantText
+            key={`t${p.index}`}
+            text={p.text.slice(p.committed ?? 0).replace(/^\s*\n/, '')}
+            {...((p.committed ?? 0) > 0 ? { cont: true } : {})}
+            live
+          />
         ),
       )}
     </Box>

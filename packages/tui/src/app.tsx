@@ -23,7 +23,13 @@ import { appKeys } from './input/app-keys.js';
 import { buildPrompt, runUserShell, submitKind } from './input/submit.js';
 import { createNotifier } from './notify.js';
 import { WIZARD_STEPS, Wizard, type WizardStep } from './screens/Wizard.js';
-import { useModelInfo, useQueuedMessages, useThemeProblems, useTurnNotifications } from './state/app-hooks.js';
+import {
+  useModelInfo,
+  useQueuedMessages,
+  useResizeRepaint,
+  useThemeProblems,
+  useTurnNotifications,
+} from './state/app-hooks.js';
 import { type DoneItem, initialState, type NoteTone, reducer } from './state/reducer.js';
 import { useStaticGate } from './state/static-gate.js';
 import { useTheme } from './theme/context.js';
@@ -278,11 +284,11 @@ export function App(props: AppProps) {
     client.answerQuestion(requestId, answer).catch((e: Error) => note(e.message, 'error'));
   };
 
-  // Thresholds are in terminal columns; `width` leaves one column free.
-  const docked = todoDocked(width + 1) && todosOpen(state.todos) && !todoHidden;
-
-  // Finished items wait here (live) until their code is highlighted, then go to <Static>.
+  const docked = todoDocked(width + 1) && todosOpen(state.todos) && !todoHidden; // +1: thresholds are terminal columns
+  // Finished items wait (live) until their code is highlighted, then go to <Static>; a width
+  // change reprints <Static> (`repaint` key) so nothing is left duplicated.
   const ready = useStaticGate(state.done);
+  const repaint = useResizeRepaint(columns);
   const renderDone = (item: DoneItem) => (
     <Box key={item.id} width={width}>
       <DoneItemView
@@ -302,7 +308,9 @@ export function App(props: AppProps) {
 
   return (
     <>
-      <Static items={state.done.slice(0, ready)}>{(item) => renderDone(item)}</Static>
+      <Static key={repaint} items={state.done.slice(0, ready)}>
+        {(item) => renderDone(item)}
+      </Static>
       <Box flexDirection="column" width={width}>
         {state.done.slice(ready).map((item) => renderDone(item))}
         <LiveArea state={state} docked={docked} hidden={todoHidden} frame={spinner[frame] ?? ''} width={width} />
