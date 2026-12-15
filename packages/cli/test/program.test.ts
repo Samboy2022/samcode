@@ -110,7 +110,7 @@ describe('stubs and default action', () => {
     [['doctor'], 'doctor', '8.5'],
     [['upgrade'], 'upgrade', '8.4'],
     [['uninstall', '--keep-data'], 'uninstall', '8.4'],
-    [['--plan'], '--plan', '6.1'],
+    [['--attach', 'http://localhost:4096'], '--attach', '7.1'],
   ])('%j → "not implemented yet", exit 1', async (argv, feature, task) => {
     const r = await run(...argv);
     expect(r.code).toBe(1);

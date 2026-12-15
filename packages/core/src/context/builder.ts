@@ -48,6 +48,13 @@ export interface BuildContextInput {
   convertMessages?: (messages: readonly Message[], modelInfo?: ModelInfo, modelRef?: ModelRef) => ModelMessage[];
   /** Tool call IDs whose outputs were pruned by `Compactor`. */
   prunedCallIds?: ReadonlySet<string>;
+  /** Custom identity prompt override for custom agents (Task 6.2). */
+  customIdentity?: string;
+  /**
+   * The environment block (git status, tree, date) is built once per turn: steps of the same turn
+   * reuse it, so file edits do not change the cached prompt prefix mid-turn or re-run git each step.
+   */
+  turnId?: string;
   signal?: AbortSignal;
 }
 
@@ -79,28 +86,23 @@ export function usesAnthropicCaching(modelRef: ModelRef, modelInfo?: ModelInfo):
 }
 
 /**
- * Select messages after the last compaction ([S07] §3 item 7, §5).
- * Original messages remain in `session.messages` for `/rewind`, but anything replaced by the
- * latest compaction is excluded from the prompt.
+ * The messages the model sees ([S07] §3 item 7, §5). Every message replaced by any compaction is
+ * left out (a later compaction's list may not repeat an earlier one's), and summaries come first:
+ * each summarises history older than every message still kept. Originals stay in
+ * `session.messages` for `/rewind`.
  */
 export function messagesAfterCompaction(messages: readonly Message[]): Message[] {
-  let lastCompactionIdx = -1;
-  for (let i = messages.length - 1; i >= 0; i--) {
-    if (messages[i]?.parts.some((p) => p.type === 'compaction')) {
-      lastCompactionIdx = i;
-      break;
-    }
-  }
-  if (lastCompactionIdx === -1) return [...messages];
-  const compMsg = messages[lastCompactionIdx];
   const replaced = new Set<string>();
-  for (const p of compMsg?.parts ?? []) {
-    if (p.type === 'compaction') {
-      for (const id of p.replacedMessageIds) replaced.add(id);
-    }
+  for (const m of messages) {
+    for (const p of m.parts) if (p.type === 'compaction') for (const id of p.replacedMessageIds) replaced.add(id);
   }
-  // Keep the compaction message itself and any non-replaced messages (e.g. kept recent turns and newer messages).
-  return messages.filter((m) => !replaced.has(m.id));
+  if (replaced.size === 0 && !messages.some(isSummary)) return [...messages];
+  const kept = messages.filter((m) => !replaced.has(m.id));
+  return [...kept.filter(isSummary), ...kept.filter((m) => !isSummary(m))];
+}
+
+function isSummary(m: Message): boolean {
+  return m.parts.some((p) => p.type === 'compaction');
 }
 
 function formatSkillsIndex(skills: readonly SkillIndexEntry[] | undefined): string {
@@ -110,17 +112,30 @@ function formatSkillsIndex(skills: readonly SkillIndexEntry[] | undefined): stri
 
 export class ContextBuilder {
   readonly #o: ContextBuilderOptions;
+  #env: { turnId: string; text: string } | undefined;
 
   constructor(options: ContextBuilderOptions) {
     this.#o = options;
   }
 
   async build(input: BuildContextInput): Promise<BuiltContext> {
-    const identity = this.#o.customIdentity ?? promptForAgent(input.agent);
+    const identity = input.customIdentity ?? this.#o.customIdentity ?? promptForAgent(input.agent);
     const family = promptForFamily(input.modelInfo?.family);
     const toolGuide = TOOL_USAGE_GUIDE;
     const rules = input.rulesText?.trim() ?? '';
-    const environment = await buildEnvironmentBlock({
+    const environment =
+      input.turnId !== undefined && this.#env?.turnId === input.turnId
+        ? this.#env.text
+        : await this.#environment(input);
+    if (input.turnId !== undefined) this.#env = { turnId: input.turnId, text: environment };
+    const skills = formatSkillsIndex(input.skills);
+
+    const sections: ContextSections = { identity, family, toolGuide, rules, environment, skills };
+    return this.#assemble(input, sections);
+  }
+
+  #environment(input: BuildContextInput): Promise<string> {
+    return buildEnvironmentBlock({
       cwd: this.#o.cwd,
       ...(this.#o.platform ? { platform: this.#o.platform } : {}),
       ...(this.#o.env ? { env: this.#o.env } : {}),
@@ -129,9 +144,10 @@ export class ContextBuilder {
       ...(this.#o.now ? { now: this.#o.now() } : {}),
       ...(input.signal ? { signal: input.signal } : {}),
     });
-    const skills = formatSkillsIndex(input.skills);
+  }
 
-    const sections: ContextSections = { identity, family, toolGuide, rules, environment, skills };
+  #assemble(input: BuildContextInput, sections: ContextSections): BuiltContext {
+    const { identity, family, toolGuide, rules, environment, skills } = sections;
     const anthropicCaching = usesAnthropicCaching(input.modelRef, input.modelInfo);
 
     const stableContent = [identity, family, toolGuide, rules].filter(Boolean).join('\n\n');

@@ -21,6 +21,8 @@ export interface InteractiveOptions {
   continue?: boolean;
   resume?: string | boolean;
   model?: string;
+  agent?: string;
+  plan?: boolean;
   yolo?: boolean;
   config?: string;
   plain?: boolean;
@@ -94,6 +96,13 @@ export async function startInteractive(opts: InteractiveOptions, ctx: CliContext
       startupNotes: notes,
       ...(branch ? { branch } : {}),
       ...(core.model ? { model: core.model } : {}),
+      ...(opts.plan
+        ? { agent: 'plan' }
+        : opts.agent
+          ? { agent: opts.agent }
+          : core.config.agent
+            ? { agent: core.config.agent }
+            : {}),
       ...(opts.prompt.length > 0 ? { firstPrompt: opts.prompt.join(' ') } : {}),
       ...(resumeSessionId ? { resumeSessionId } : {}),
       ...(openResumePicker ? { openResumePicker: true } : {}),

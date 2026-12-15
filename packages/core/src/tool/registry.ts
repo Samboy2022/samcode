@@ -67,6 +67,20 @@ export class ToolRegistry {
     return this.#tools.get(name);
   }
 
+  /** Return a new `ToolRegistry` containing only tools matching `predicate`. */
+  filter(predicate: (tool: ToolDef) => boolean): ToolRegistry {
+    const out = new ToolRegistry();
+    for (const t of this.#tools.values()) {
+      if (predicate(t)) out.#tools.set(t.name, t);
+    }
+    return out;
+  }
+
+  /** Remove a tool by name (used when disconnecting MCP servers). */
+  unregister(name: string): boolean {
+    return this.#tools.delete(name);
+  }
+
   list(): ToolDef[] {
     return [...this.#tools.values()];
   }

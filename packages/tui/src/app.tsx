@@ -88,6 +88,7 @@ export function App(props: AppProps) {
   const [todoHidden, setTodoHidden] = useState(false);
   const shellAbort = useRef<AbortController | undefined>(undefined);
   const escEmptyAt = useRef(0);
+  const submitRef = useRef<((text: string) => Promise<void>) | undefined>(undefined);
   const [rewindPrefill, setRewindPrefill] = useState<{ seq: number; text: string } | undefined>();
   const [agent, setAgentName] = useState(props.agent ?? 'build');
   const agentRef = useRef(agent);
@@ -173,6 +174,9 @@ export function App(props: AppProps) {
     ...(props.saveTheme ? { saveTheme: props.saveTheme } : {}),
     ...(props.modelPrefs ? { modelPrefs: props.modelPrefs } : {}),
     ...(props.host ? { host: props.host } : {}),
+    submitPrompt: async (text) => {
+      if (submitRef.current) await submitRef.current(text);
+    },
   });
 
   const runShell = async (command: string): Promise<void> => {
@@ -234,6 +238,8 @@ export function App(props: AppProps) {
     }
   };
 
+  submitRef.current = submit;
+
   useThemeProblems(themeError, note);
 
   const resumeSession = async (id: string): Promise<void> => {
@@ -279,6 +285,20 @@ export function App(props: AppProps) {
     if (key.escape && shellAbort.current && !dialog && !menuOpen) return shellAbort.current.abort();
     if (key.escape && state.busy && !dialog && !menuOpen && sessionRef.current)
       void client.interrupt(sessionRef.current);
+    // Tab / Shift+Tab cycles primary agents when no dialog or completion menu is open ([S03] §7, Task 6.1).
+    if (key.tab && !dialog && !menuOpen && !state.busy) {
+      const dir = key.shift ? -1 : 1;
+      void client.listAgents().then(
+        (list) => {
+          const primary = list.filter((a) => a.mode !== 'subagent');
+          if (primary.length === 0) return;
+          const idx = primary.findIndex((a) => a.name === agent);
+          const next = primary[idx === -1 ? 0 : (idx + dir + primary.length) % primary.length];
+          if (next && next.name !== agent) void commands.setAgent(next.name);
+        },
+        () => undefined,
+      );
+    }
   });
 
   const answerPermission = (requestId: string, answer: PermissionAnswer): void => {

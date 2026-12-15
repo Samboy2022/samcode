@@ -70,6 +70,8 @@ export interface CommandContext {
   openSetup: () => void;
   /** `/rewind`: open the rewind dialog. */
   openRewind: () => void;
+  /** Submit a prompt directly (used by `/review` and custom commands). */
+  submitPrompt?: (text: string) => Promise<void>;
   /** `/think`: effort for the next messages. */
   setReasoning: (effort: ReasoningEffort) => void;
   /** A read-only text dialog (help, keys, cost, status, permissions). */

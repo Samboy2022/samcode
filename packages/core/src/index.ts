@@ -15,6 +15,15 @@ export {
   TOOL_USAGE_GUIDE,
 } from './agent/prompts/index.js';
 export { QuestionBroker, type QuestionRequest } from './agent/question-broker.js';
+export {
+  type AgentDef,
+  type AgentMode,
+  AgentRegistry,
+  type AgentRegistryOptions,
+  assertModelAllowedForAgent,
+  BUILTIN_AGENT_DEFS,
+  isToolAllowedForAgent,
+} from './agent/registry.js';
 export { callKey, type ObservedCall, RepetitionDetector, stuckMessage } from './agent/repetition.js';
 export { AgentRunner, type AgentRunnerOptions, DEFAULT_MAX_STEPS, type TurnResult } from './agent/runner.js';
 export { type CoreAPI, InProcessCoreClient, type InProcessCoreClientOptions } from './api/core-api.js';

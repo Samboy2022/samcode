@@ -21,6 +21,7 @@ export interface CommandDeps {
   themeNames: () => readonly string[];
   snapshot: () => CommandSnapshot;
   exit: () => void;
+  submitPrompt?: (text: string) => Promise<void>;
   hasAuth: boolean;
   saveModel?: (ref: ModelRef) => Promise<void>;
   saveTheme?: (name: string) => Promise<void>;
@@ -98,6 +99,7 @@ export function createCommandContext(d: CommandDeps): CommandContext {
       const id = await d.ensureSession();
       if (id) note(t('command.cleared', { id }), 'success');
     },
+    ...(d.submitPrompt ? { submitPrompt: d.submitPrompt } : {}),
     exit: d.exit,
   };
 }

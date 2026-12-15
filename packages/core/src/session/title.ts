@@ -3,8 +3,11 @@
  * After the first assistant reply, uses `smallModel` (fallback `session.model`) to generate
  * a ≤ 6-word title from the first user message. On failure, falls back to the first 50 chars.
  */
+
 import type { LanguageModel } from 'ai';
 import type { ModelRef } from '../api/types.js';
+import { recordSideUsage } from '../cost/side-usage.js';
+import type { CostTracker } from '../cost/tracker.js';
 import type { Session } from './session.js';
 
 export const MAX_TITLE_WORDS = 6;
@@ -33,6 +36,8 @@ export interface GenerateTitleOptions {
   session: Session;
   models: { getModel(ref: ModelRef): Promise<LanguageModel> };
   smallModel?: ModelRef;
+  /** Records the title call's usage like a step's ([S09] §8). */
+  cost?: CostTracker;
   signal?: AbortSignal;
 }
 
@@ -62,6 +67,13 @@ export async function generateSessionTitle(options: GenerateTitleOptions): Promi
       onError: () => undefined,
     });
     const generated = normalizeTitle(await res.text);
+    await recordSideUsage({
+      session,
+      model: ref,
+      usage: res.totalUsage,
+      ...(options.cost ? { cost: options.cost } : {}),
+      kind: 'title',
+    });
     if (generated) title = generated;
   } catch {
     // Fallback to first 50 chars ([S13] §2)

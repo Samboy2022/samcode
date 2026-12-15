@@ -17,18 +17,26 @@ import type { RulesLoader } from '../context/rules.js';
 import { TokenEstimator } from '../context/tokens.js';
 import { type BudgetGuard, budgetNote } from '../cost/budget.js';
 import type { CostTracker } from '../cost/tracker.js';
-import type { PermissionEngine } from '../permission/engine.js';
+import {
+  type PermissionCheck,
+  type PermissionDecision,
+  type PermissionEngine,
+  RulePermissionEngine,
+} from '../permission/engine.js';
+import { layerRules } from '../permission/rules.js';
 import { parseModelRef } from '../provider/model-ref.js';
 import { applyQuirks } from '../provider/quirks.js';
 import { type ReasoningEffort, reasoningOptions } from '../provider/reasoning.js';
 import { classifyError, type RetryOptions, withRetry } from '../provider/retry.js';
 import type { Session } from '../session/session.js';
 import { generateSessionTitle } from '../session/title.js';
+import type { ShellConfig } from '../tool/bash/shell.js';
 import { defaultTools, ToolRegistry } from '../tool/registry.js';
 import { isSamCodeError, SamCodeError } from '../util/errors.js';
 import { newId } from '../util/id.js';
 import { dispatchTools } from './dispatch.js';
 import type { QuestionRequest } from './question-broker.js';
+import { type AgentDef, AgentRegistry, assertModelAllowedForAgent, isToolAllowedForAgent } from './registry.js';
 import { type ObservedCall, RepetitionDetector, stuckMessage } from './repetition.js';
 import { runStep, type StepResult } from './step.js';
 
@@ -47,7 +55,8 @@ export interface AgentRunnerOptions {
   instructions?: string;
   retry?: Pick<RetryOptions, 'retries' | 'baseDelayMs' | 'sleep' | 'random'>;
   /** Compaction hook (Task 5.5): called once when the model reports the context is too long. */
-  onContextOverflow?: (session: Session) => Promise<void>;
+  /** Frees context after a context-length error; `false` means nothing was freed (no retry). */
+  onContextOverflow?: (session: Session) => Promise<boolean | undefined | void>;
   askPermission?: (req: {
     requestId: string;
     callId: string;
@@ -69,6 +78,9 @@ export interface AgentRunnerOptions {
   budget?: BudgetGuard;
   /** Assembles system prompts, rules, environment and history ([S07] §3, Task 5.1). */
   contextBuilder?: ContextBuilder;
+  /** The bash tool's shell and the config `ignore` list, so the environment block matches them. */
+  shell?: ShellConfig;
+  ignore?: readonly string[];
   /** Rules text injected into the system prompt (Task 5.2). */
   rulesText?: string;
   /** Loads global/project/nested rules files ([S07] §4, Task 5.2). */
@@ -83,6 +95,8 @@ export interface AgentRunnerOptions {
   smallModel?: ModelRef;
   /** Enable async auto-title generation after the first assistant reply (default false in raw runner, true in CLI). */
   autoTitle?: boolean;
+  /** Built-in + custom agents ([S07] §2, Task 6.1). */
+  agents?: AgentRegistry;
 }
 
 export interface TurnResult {
@@ -97,9 +111,34 @@ export interface TurnResult {
 
 const zeroUsage = (): Usage => ({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0, costUsd: 0 });
 
+/**
+ * Enforce an agent's `permissionMode` and stricter `permission` rules without ever weakening the
+ * session's base `PermissionEngine` ([S07] §2, [S12] §2).
+ */
+function wrapAgentPermissions(base: PermissionEngine, agentDef: AgentDef | undefined, cwd: string): PermissionEngine {
+  if (!agentDef || (!agentDef.permissionMode && !agentDef.permission)) return base;
+  const agentEngine = agentDef.permission
+    ? new RulePermissionEngine({
+        projectDir: cwd,
+        layers: [{ name: 'agent', rules: layerRules({ permission: agentDef.permission }) }],
+      })
+    : undefined;
+  return {
+    async check(req: PermissionCheck): Promise<PermissionDecision> {
+      if (agentEngine) {
+        const d = await agentEngine.check(req);
+        if (d.decision === 'deny') return d;
+      }
+      return base.check({ ...req, ...(agentDef.permissionMode ? { mode: agentDef.permissionMode } : {}) });
+    },
+    ...(base.remember ? { remember: base.remember.bind(base) } : {}),
+  };
+}
+
 export class AgentRunner {
   readonly #o: AgentRunnerOptions;
   readonly #tools: ToolRegistry;
+  readonly #agents: AgentRegistry;
   readonly #context: ContextBuilder;
   readonly #mentions: MentionResolver;
   readonly #tokens: TokenEstimator;
@@ -109,11 +148,14 @@ export class AgentRunner {
   constructor(options: AgentRunnerOptions) {
     this.#o = options;
     this.#tools = options.tools ?? new ToolRegistry(defaultTools());
+    this.#agents = options.agents ?? new AgentRegistry();
     this.#context =
       options.contextBuilder ??
       new ContextBuilder({
         cwd: options.cwd,
         ...(options.now ? { now: options.now } : {}),
+        ...(options.shell ? { shell: options.shell } : {}),
+        ...(options.ignore ? { ignore: options.ignore } : {}),
       });
     this.#mentions = new MentionResolver({
       cwd: options.cwd,
@@ -136,9 +178,13 @@ export class AgentRunner {
     // The step being streamed, so an interrupt can mark its message.
     let current: { messageId: string; added: () => boolean } | undefined;
     const agent = input.agent ?? session.agent;
+    const agentDef = this.#agents.get(agent);
     if (input.reasoning) session.reasoning = input.reasoning;
     const usage = zeroUsage();
-    let model: ModelRef = input.model ?? session.model;
+    let model: ModelRef = input.model ?? agentDef?.model ?? session.model;
+    assertModelAllowedForAgent(agent, o.modelInfo?.(model));
+    const effectiveTools = agentDef ? this.#tools.filter((t) => isToolAllowedForAgent(agentDef, t.name)) : this.#tools;
+    const effectivePermissions = wrapAgentPermissions(o.permissions, agentDef, o.cwd);
     const fallbacks = [...(o.fallbackModels ?? [])];
     let steps = 0;
 
@@ -231,20 +277,23 @@ export class AgentRunner {
         while (result === undefined) {
           const ref = model;
           try {
-            result = await withRetry(() => this.#step(session, messageId, ref, signal, ensureMessage), {
-              ...o.retry,
-              signal,
-              onRetry: ({ attempt, of, delayMs, error }) =>
-                emit(
-                  'error',
-                  {
-                    code: 'PROVIDER_RETRY',
-                    message: `Retrying (${attempt}/${of})… ${ref}: ${(error as Error).message ?? String(error)}`,
-                    hint: `Waiting ${Math.ceil(delayMs / 1000)} s before the next attempt.`,
-                  },
-                  sid,
-                ),
-            });
+            result = await withRetry(
+              () => this.#step(session, messageId, ref, signal, ensureMessage, turnId, agent, agentDef, effectiveTools),
+              {
+                ...o.retry,
+                signal,
+                onRetry: ({ attempt, of, delayMs, error }) =>
+                  emit(
+                    'error',
+                    {
+                      code: 'PROVIDER_RETRY',
+                      message: `Retrying (${attempt}/${of})… ${ref}: ${(error as Error).message ?? String(error)}`,
+                      hint: `Waiting ${Math.ceil(delayMs / 1000)} s before the next attempt.`,
+                    },
+                    sid,
+                  ),
+              },
+            );
           } catch (err) {
             if (signal.aborted) throw err;
             if (isSamCodeError(err)) throw err;
@@ -254,12 +303,12 @@ export class AgentRunner {
             const overflowHandler =
               o.onContextOverflow ??
               (compactor
-                ? (s: Session) => compactor.compact(s, { forceSummary: true, signal }).then(() => {})
+                ? (s: Session) => compactor.compact(s, { forceSummary: true, signal }).then((r) => r.action !== 'none')
                 : undefined);
             if (cls.kind === 'context-length' && !contextRetried && overflowHandler) {
               contextRetried = true;
-              await overflowHandler(session);
-              continue;
+              // Retry only if something was freed: otherwise the same request would fail again.
+              if ((await overflowHandler(session)) !== false) continue;
             }
             if (cls.kind === 'auth') {
               throw new SamCodeError('AUTH_FAILED', `${provider} rejected the API key (HTTP ${cls.status}).`, {
@@ -313,8 +362,8 @@ export class AgentRunner {
               turnId,
               agent,
               cwd: o.cwd,
-              tools: this.#tools,
-              permissions: o.permissions,
+              tools: effectiveTools,
+              permissions: effectivePermissions,
               signal,
               ...(o.bus ? { bus: o.bus } : {}),
               ...(o.askPermission ? { askPermission: o.askPermission } : {}),
@@ -362,6 +411,7 @@ export class AgentRunner {
               session,
               models: o.models,
               ...(o.smallModel ? { smallModel: o.smallModel } : {}),
+              ...(o.cost ? { cost: o.cost } : {}),
             }).catch(() => undefined);
           }
           return finishTurn('done');
@@ -429,6 +479,10 @@ export class AgentRunner {
     ref: ModelRef,
     signal: AbortSignal,
     ensureMessage: () => void,
+    turnId: string,
+    agent: string,
+    agentDef: AgentDef | undefined,
+    tools: ToolRegistry,
   ): Promise<StepResult> {
     const o = this.#o;
     const provider = parseModelRef(ref)?.provider ?? ref;
@@ -453,23 +507,24 @@ export class AgentRunner {
       const baseRules = o.rulesText ?? o.rulesLoader?.load().text ?? '';
       const combinedRules = [baseRules, ...session.nestedRules].filter(Boolean).join('\n\n');
       const built = await this.#context.build({
-        agent: session.agent,
+        agent,
         modelRef: ref,
         ...(info ? { modelInfo: info } : {}),
         messages: history,
         ...(combinedRules ? { rulesText: combinedRules } : {}),
+        ...(agentDef && !agentDef.builtIn ? { customIdentity: agentDef.prompt } : {}),
         prunedCallIds: session.prunedCallIds,
+        turnId,
         signal,
       });
       instructions = built.instructions;
       messages = built.messages;
     }
     const systemText = typeof instructions === 'string' ? instructions : instructions.map((s) => s.content).join('\n');
-    this.#lastRawEstimate = this.#tokens.estimatePrompt(ref, {
-      systemText,
-      messages: history,
-      ...(info ? { family: info.family } : {}),
-    }).raw;
+    // Calibrate against what is actually sent: the compacted, pruned history, not every message.
+    this.#lastRawEstimate =
+      this.#tokens.estimatePrompt(ref, { systemText, messages: [], ...(info ? { family: info.family } : {}) }).raw +
+      estimateActiveTokens(messagesAfterCompaction(history), session.prunedCallIds, info?.family);
     return runStep({
       session,
       messageId,
@@ -477,7 +532,7 @@ export class AgentRunner {
       modelRef: ref,
       instructions,
       ...(messages ? { messages } : {}),
-      tools: this.#tools,
+      tools,
       providerOptions,
       signal,
       vision: info?.capabilities.vision ?? false,

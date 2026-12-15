@@ -7,6 +7,7 @@
  * works because the `EventBus` exists.
  */
 import type { QuestionBroker } from '../agent/question-broker.js';
+import { AgentRegistry, assertModelAllowedForAgent } from '../agent/registry.js';
 import type { AgentRunner, TurnResult } from '../agent/runner.js';
 import { EventBus } from '../bus/bus.js';
 import type { EventFilter, SamCodeEvent, Unsubscribe } from '../bus/events.js';
@@ -95,6 +96,8 @@ export interface InProcessCoreClientOptions {
   compactor?: Compactor;
   /** File checkpoints for `/undo` and `/rewind` (Task 5.8). */
   checkpoints?: CheckpointStore;
+  /** Built-in + custom agents (Task 6.1). */
+  agents?: AgentRegistry;
 }
 
 function notImplemented(method: string, task: string): never {
@@ -247,8 +250,20 @@ export class InProcessCoreClient implements CoreAPI {
       }
     }
   }
-  async setAgent(_sessionId: string, _agent: string): Promise<void> {
-    return notImplemented('setAgent', '6.1');
+  async setAgent(sessionId: string, agent: string): Promise<void> {
+    const agents = this.#o.agents ?? new AgentRegistry();
+    const def = agents.get(agent);
+    if (!def || def.mode === 'subagent') {
+      throw new SamCodeError('CONFIG_INVALID', `Unknown or non-primary agent "${agent}".`, {
+        hint: `Available primary agents: ${agents
+          .primaryAgents()
+          .map((a) => a.name)
+          .join(', ')}.`,
+      });
+    }
+    const session = this.#sessions('setAgent').load(sessionId);
+    assertModelAllowedForAgent(agent, this.#catalog?.get(session.model));
+    session.setMeta({ agent });
   }
   async exportSession(id: string, format: 'md' | 'json'): Promise<string> {
     const sessions = this.#sessions('exportSession');
@@ -271,7 +286,7 @@ export class InProcessCoreClient implements CoreAPI {
     return catalog.list(provider).filter((m) => allowed === undefined || allowed.has(m.provider));
   }
   async listAgents(): Promise<AgentInfo[]> {
-    return notImplemented('listAgents', '6.1');
+    return (this.#o.agents ?? new AgentRegistry()).list();
   }
   async listCommands(): Promise<CommandInfo[]> {
     return notImplemented('listCommands', '4.9');

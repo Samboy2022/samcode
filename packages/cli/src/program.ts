@@ -62,11 +62,7 @@ const stub = (feature: string, task: string) => (): never => {
 };
 
 /** Root options the TUI cannot honour yet, with the task that adds them. */
-const ROOT_OPTION_TASKS: [Exclude<keyof RootOptions, 'prompt'>, string, string][] = [
-  ['agent', '--agent', '6.1'],
-  ['plan', '--plan', '6.1'],
-  ['attach', '--attach', '7.1'],
-];
+const ROOT_OPTION_TASKS: [Exclude<keyof RootOptions, 'prompt'>, string, string][] = [['attach', '--attach', '7.1']];
 
 /** Commander collector for repeatable options. */
 const collect = (value: string, previous: string[]): string[] => [...previous, value];

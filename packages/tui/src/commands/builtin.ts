@@ -157,7 +157,17 @@ export const BUILTIN_COMMANDS: readonly SlashCommand[] = [
       ctx.openRewind();
     },
   },
-  { name: 'review', description: 'command.review.desc', later: '6.1' },
+  {
+    name: 'review',
+    description: 'command.review.desc',
+    run: async (args, ctx) => {
+      await ctx.setAgent('review');
+      const target = args.trim()
+        ? `Review the changes for: ${args.trim()}`
+        : 'Review the current uncommitted git diff (`git diff` and `git status`) and report findings by severity.';
+      if (ctx.submitPrompt) await ctx.submitPrompt(target);
+    },
+  },
   { name: 'mcp', description: 'command.mcp.desc', later: '6.4' },
   { name: 'doctor', description: 'command.doctor.desc', later: '8.5' },
   { name: 'bug', description: 'command.bug.desc', later: '8.5' },

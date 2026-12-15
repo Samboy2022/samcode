@@ -12,6 +12,8 @@ import type { LanguageModel } from 'ai';
 import { PRUNED_OUTPUT_PLACEHOLDER } from '../agent/history.js';
 import type { Message, ModelInfo, ModelRef, TodoItem, ToolCallPart } from '../api/types.js';
 import type { EventBus } from '../bus/bus.js';
+import { recordSideUsage } from '../cost/side-usage.js';
+import type { CostTracker } from '../cost/tracker.js';
 import type { Session } from '../session/session.js';
 import { newId } from '../util/id.js';
 import { messagesAfterCompaction } from './builder.js';
@@ -22,6 +24,8 @@ export const DEFAULT_COMPACTION_THRESHOLD = 0.85;
 export const DEFAULT_KEEP_RECENT_TURNS = 2;
 export const PRUNE_KEEP_RECENT_TURNS = 3;
 export const PRUNE_SUFFICIENT_SHARE = 0.2;
+/** Inside one long turn, the latest steps whose tool outputs are never pruned. */
+export const PRUNE_KEEP_RECENT_STEPS = 4;
 const PRUNABLE_TOOLS = new Set(['read', 'grep', 'bash']);
 
 export interface CompactorConfig {
@@ -38,6 +42,8 @@ export interface CompactorOptions {
   models: { getModel(ref: ModelRef): Promise<LanguageModel> };
   modelInfo?: (ref: ModelRef) => ModelInfo | undefined;
   bus?: EventBus;
+  /** Records the summary call's usage (usage file + session totals, so budgets see it). */
+  cost?: CostTracker;
   config?: CompactorConfig;
   now?: () => Date;
 }
@@ -77,8 +83,16 @@ export function pruneOldToolOutputs(
   keepRecentTurns = PRUNE_KEEP_RECENT_TURNS,
 ): string[] {
   const starts = turnStartIndices(activeMessages);
-  if (starts.length <= keepRecentTurns) return [];
-  const cutoff = starts[starts.length - keepRecentTurns] ?? 0;
+  // Older turns are pruned whole; with too few turns (one long turn of many tool steps), older steps
+  // of the current turn are pruned instead and the latest few steps are kept.
+  let cutoff: number;
+  if (starts.length > keepRecentTurns) {
+    cutoff = starts[starts.length - keepRecentTurns] ?? 0;
+  } else {
+    const steps = activeMessages.flatMap((m, i) => (m.role === 'assistant' ? [i] : []));
+    if (steps.length <= PRUNE_KEEP_RECENT_STEPS) return [];
+    cutoff = steps[steps.length - PRUNE_KEEP_RECENT_STEPS] ?? 0;
+  }
   const newlyPruned: string[] = [];
 
   for (let i = 0; i < cutoff; i++) {
@@ -177,7 +191,7 @@ export class Compactor {
     const active = messagesAfterCompaction(session.messages);
     const tokensBefore = estimateActiveTokens(active, session.prunedCallIds, info?.family);
 
-    emit('compaction.started', { ...(options.focus ? { focus: options.focus } : {}) }, sid);
+    const started = () => emit('compaction.started', { ...(options.focus ? { focus: options.focus } : {}) }, sid);
 
     // Step 1: cheaper tool-output pruning first ([S07] §5)
     const prunedCallIds = pruneOldToolOutputs(session, active, PRUNE_KEEP_RECENT_TURNS);
@@ -185,6 +199,7 @@ export class Compactor {
     const freedShare = tokensBefore > 0 ? (tokensBefore - tokensAfterPrune) / tokensBefore : 0;
 
     if (!options.forceSummary && prunedCallIds.length > 0 && freedShare >= PRUNE_SUFFICIENT_SHARE) {
+      started();
       emit(
         'compaction.completed',
         { summaryMessageId: '', replacedMessageIds: [], tokensBefore, tokensAfter: tokensAfterPrune },
@@ -206,11 +221,15 @@ export class Compactor {
     const older = active.slice(0, splitIdx).filter((m) => m.role !== 'system_note');
 
     if (older.length === 0) {
-      emit(
-        'compaction.completed',
-        { summaryMessageId: '', replacedMessageIds: [], tokensBefore, tokensAfter: tokensAfterPrune },
-        sid,
-      );
+      // Nothing to summarise: report only if pruning freed something, so callers can tell.
+      if (prunedCallIds.length > 0) {
+        started();
+        emit(
+          'compaction.completed',
+          { summaryMessageId: '', replacedMessageIds: [], tokensBefore, tokensAfter: tokensAfterPrune },
+          sid,
+        );
+      }
       return {
         action: prunedCallIds.length > 0 ? 'pruned' : 'none',
         tokensBefore,
@@ -220,6 +239,7 @@ export class Compactor {
       };
     }
 
+    started();
     const summaryModelRef = this.#o.config?.smallModel ?? session.model;
     const model = await this.#o.models.getModel(summaryModelRef);
     const { streamText } = await import('ai');
@@ -235,6 +255,7 @@ export class Compactor {
 
     const replacedMessageIds = older.map((m) => m.id);
     const summaryMessageId = newId('msg');
+
     const now = (this.#o.now?.() ?? new Date()).toISOString();
 
     session.recordCompaction({
@@ -244,6 +265,15 @@ export class Compactor {
       createdAt: now,
       agent: session.agent,
       model: summaryModelRef,
+    });
+    // After the summary message exists, so the usage attaches to it.
+    await recordSideUsage({
+      session,
+      model: summaryModelRef,
+      usage: res.totalUsage,
+      ...(this.#o.cost ? { cost: this.#o.cost } : {}),
+      messageId: summaryMessageId,
+      kind: 'compaction',
     });
     session.sync();
 

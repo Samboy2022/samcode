@@ -235,7 +235,7 @@ Update this table whenever a task changes state (R10).
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 12 | 🟨 (macOS done; 3-OS runs + CODEOWNERS approvals open, D16) | 2026-12-14 | |
 | 4 — TUI, themes & settings | M3 | 12 | 12 | ✅ (closed at the owner's request; not verified: no-flicker 4.2 AC2, wizard timing 4.10 AC3, prototype check #17) | 2026-12-14 | 2026-12-15 |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 8 | 🟨 (all 8 tasks done on macOS; owner beta gate items open) | 2026-12-15 | |
-| 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
+| 6 — Extensibility | M5 | 6 | 1 | 🟨 | 2026-12-15 | |
 | 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
 | 8 — Release v1.0 | M7 | 9 | 0 | ⬜ | | |
 | 9 — Post-1.0 backlog | — | 13 | 0 | ⬜ | | |
@@ -1180,16 +1180,16 @@ Update this table whenever a task changes state (R10).
 ### Task 6.1 — S10.1 Built-in agents and Tab switching
 **Meta:** P0 · 5 pts · Depends on 5.1, 3.7 · FRs FR-2.3, FR-2.4
 📚 **Specs:** [S04] S10.1 · [S07] §2 (agents table) · [S03] §2 (`agent.*` colours), §7 (Tab) · [S09] §3 (chat-only models)
-- [ ] `agent/registry.ts` (`AgentRegistry`): `build`, `plan`, `ask`, `debug`, `review`, subagents `general`, `explore`
-- [ ] Per-agent tools + permission mode (plan → `plan` mode; review → bash limited to `git diff/log/show`)
-- [ ] Chat-only models allowed only in `ask`
-- [ ] Tab / Shift+Tab cycles primary agents; badge colour; `/agent`; `--agent`, `--plan`
-- [ ] `/review` switches to review agent on current diff
-- [ ] AC tests 1–2
+- [x] `agent/registry.ts` (`AgentRegistry`): `build`, `plan`, `ask`, `debug`, `review`, subagents `general`, `explore` — 2026-12-15 · antigravity
+- [x] Per-agent tools + permission mode (plan → `plan` mode; review → bash limited to `git diff/log/show`) — 2026-12-15 · antigravity
+- [x] Chat-only models allowed only in `ask` — 2026-12-15 · antigravity
+- [x] Tab / Shift+Tab cycles primary agents; badge colour; `/agent`; `--agent`, `--plan` — 2026-12-15 · antigravity
+- [x] `/review` switches to review agent on current diff — 2026-12-15 · antigravity
+- [x] AC tests 1–2 — 2026-12-15 · antigravity
 
 **Task DoD**
-- [ ] AC tests pass · eval pending · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · eval pending · changeset — 2026-12-15 · antigravity
+- [x] Tracker + Progress log updated — 2026-12-15 · antigravity
 
 ### Task 6.2 — S10.2 Custom agents from Markdown
 **Meta:** P0 · 5 pts · Depends on 6.1 · FRs FR-2.5
@@ -1666,6 +1666,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-15 | 5.6 | antigravity | `provider/convert.ts` (`convertToModelMessages`, `normalizeToolCallId`): drops reasoning across providers (keeps same-provider + signatures), replaces images with `[image omitted: model has no vision]` for non-vision models, normalises tool-call IDs per provider, wired into `ContextBuilder`; `CoreAPI.setModel` prunes old outputs + compacts on smaller context windows; changeset added. | Windows/Linux pending D16. Next: Task 5.7 |
 | 2026-12-15 | 5.7 | antigravity | Session resume (`samcode -c`, `samcode -r [id]`, `/resume` with model re-validation & stale-read reset, child sessions hidden), auto-title via `smallModel` (≤ 6 words, 50-char fallback), `/rename`, `/export`, `samcode export`, `samcode sessions list|export|delete`, redacted Markdown (`<details>` + diff fences) & v1 JSON export, `docs/user/sessions.md`; changeset added. | Windows/Linux pending D16. Next: Task 5.8 |
 | 2026-12-15 | 5.8 + Phase 5 | antigravity | `undoLastTurn` / `rewindSession` (`CoreAPI.undo`, `CoreAPI.rewind` with files+conversation / conversation-only / files-only + `rewind` record), `RewindDialog` (`/rewind` + `Esc Esc` on empty input + limitations notice + input prefill), `/undo` wired; all 8 Phase 5 tasks complete on macOS (1191 unit/integration tests green, typecheck/lint/depcruise clean, 55.9 MB RSS at 200 messages). | Open Phase 5 exit gate items for owner: 3-hour real-model soak test, manual beta npm/GitHub release, GitHub Discussions feedback channel; Windows/Linux pending D16. |
+| 2026-12-15 | 6.1 | antigravity | Phase 6 started (branch `phase-6`). `AgentRegistry` (`build`, `plan`, `ask`, `debug`, `review`, `general`, `explore`), per-agent tool filtering + stricter permission wrapper, chat-only models restricted to `ask`, `CoreAPI.listAgents`/`setAgent`, Tab/Shift+Tab cycling, `/review`, `--agent`/`--plan` flags; changeset added. | Eval pending (Phase 8); Windows/Linux pending D16. Next: Task 6.2 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

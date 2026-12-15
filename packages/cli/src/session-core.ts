@@ -6,6 +6,7 @@
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
+  AgentRegistry,
   AgentRunner,
   type AuthStore,
   assertModeAllowed,
@@ -85,6 +86,7 @@ export interface SessionCore {
   checkpoints: CheckpointStore | undefined;
   rulesLoader: RulesLoader;
   runner: AgentRunner;
+  agents: AgentRegistry;
 }
 
 export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): SessionCore {
@@ -140,6 +142,7 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
     models: registry,
     modelInfo: (ref) => catalog.get(ref),
     bus,
+    cost: tracker,
     config: {
       ...(config.compaction?.auto !== undefined ? { enabled: config.compaction.auto } : {}),
       ...(config.compaction?.threshold !== undefined ? { threshold: config.compaction.threshold } : {}),
@@ -148,6 +151,9 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
         : {}),
       ...(config.smallModel ? { smallModel: config.smallModel as ModelRef } : {}),
     },
+  });
+  const agents = new AgentRegistry({
+    ...(config.agents ? { overrides: config.agents } : {}),
   });
   const runner = new AgentRunner({
     models: registry,
@@ -174,6 +180,9 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
         fetch: ctx.fetch,
       }),
     ),
+    // The environment block in the prompt names the same shell and hides the same paths.
+    ...(config.ignore ? { ignore: config.ignore } : {}),
+    ...(config.shell ? { shell: config.shell } : {}),
     bus,
     modelInfo: (ref) => catalog.get(ref),
     ...(maxSteps !== undefined ? { maxSteps } : {}),
@@ -186,6 +195,7 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
     compactor,
     ...(config.smallModel ? { smallModel: config.smallModel as ModelRef } : {}),
     autoTitle: o.interactive,
+    agents,
   });
   const model = config.model as ModelRef | undefined;
   const client = new InProcessCoreClient({
@@ -201,6 +211,7 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
     ...(questionBroker ? { questionBroker } : {}),
     compactor,
     ...(checkpoints ? { checkpoints } : {}),
+    agents,
   });
   return {
     client,
@@ -220,5 +231,6 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
     checkpoints,
     rulesLoader,
     runner,
+    agents,
   };
 }
