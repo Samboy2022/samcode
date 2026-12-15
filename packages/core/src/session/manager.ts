@@ -3,7 +3,7 @@
  * Files live in `<data>/projects/<project-hash>/sessions/<ses_id>.jsonl`; `index.json` caches each
  * session's `SessionInfo` for fast pickers and is rebuilt by replaying the files when missing or bad.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { SessionInfoSchema } from '../api/schemas.js';
@@ -66,9 +66,47 @@ export class SessionManager {
     return session;
   }
 
-  /** All sessions of this project, newest first (from `index.json`; rebuilt when missing). */
-  list(): SessionInfo[] {
-    return Object.values(this.#loadIndex()).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+  /** All sessions of this project, newest first (from `index.json`; rebuilt when missing). Child sessions hidden by default ([S13] §3). */
+  list(opts: { includeChildren?: boolean } = {}): SessionInfo[] {
+    return Object.values(this.#loadIndex())
+      .filter((s) => opts.includeChildren || s.parentId === undefined)
+      .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+  }
+
+  /** Most recent top-level session for this project (`samcode -c`, [S13] §3). */
+  latest(): SessionInfo | undefined {
+    return this.list()[0];
+  }
+
+  /** Rename a session and update the index. */
+  rename(id: string, title: string): SessionInfo {
+    const s = this.load(id);
+    s.setMeta({ title });
+    s.sync();
+    return s.info();
+  }
+
+  /** Delete a session file and remove it from `index.json`. */
+  delete(id: string): boolean {
+    const open = this.#open.get(id);
+    if (open) {
+      open.close();
+      this.#open.delete(id);
+    }
+    const file = this.#file(id);
+    const existed = existsSync(file);
+    if (existed) rmSync(file, { force: true });
+    const index = this.#loadIndex();
+    if (id in index) {
+      delete index[id];
+      this.#writeIndex();
+    }
+    return existed;
+  }
+
+  /** Read the raw JSONL records for a session (used by JSON export, [S13] §4). */
+  readRecords(id: string): SessionRecord[] {
+    return this.#readRecords(id);
   }
 
   close(): void {

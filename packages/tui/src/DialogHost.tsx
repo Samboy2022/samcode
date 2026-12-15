@@ -30,6 +30,7 @@ export interface DialogHostProps {
   modelPrefs?: ModelPrefsStore;
   settings?: SettingsHost;
   commands: CommandContext;
+  onResume?: (id: string) => void;
   close: (kind: Dialog['kind']) => void;
   note: (text: string, tone?: NoteTone) => void;
   answerPermission: (requestId: string, a: PermissionAnswer) => void;
@@ -105,7 +106,8 @@ export function DialogHost(p: DialogHostProps): ReactNode {
       onClose={() => p.close('sessions')}
       onSelect={(id) => {
         p.close('sessions');
-        note(t('session.resumeLater', { id }), 'info');
+        if (p.onResume) p.onResume(id);
+        else note(t('session.resumeLater', { id }), 'info');
       }}
     />
   ) : dialog?.kind === 'settings' && p.settings ? (

@@ -7,6 +7,8 @@ import {
   appendMemoryToRulesFile,
   type ConfigService,
   type CostTracker,
+  exportSessionJson,
+  exportSessionMarkdown,
   initAgentsFile,
   type ModelRef,
   type RulesLoader,
@@ -85,6 +87,25 @@ export function createHostInfo(o: {
               ...(sessionId ? { parentSessionId: sessionId } : {}),
             });
             return res.path;
+          },
+        }
+      : {}),
+    ...(sessions
+      ? {
+          renameSession: async (sessionId: string, title: string) => {
+            sessions.rename(sessionId, title);
+          },
+          deleteSession: async (sessionId: string) => {
+            sessions.delete(sessionId);
+          },
+          exportToFile: async (sessionId: string, format: 'md' | 'json', outPath?: string) => {
+            const content =
+              format === 'json'
+                ? exportSessionJson(sessions.readRecords(sessionId))
+                : exportSessionMarkdown(sessions.load(sessionId).detail());
+            const target = outPath ?? join(projectDir ?? process.cwd(), `${sessionId}.${format}`);
+            writeFileSync(target, content, 'utf8');
+            return target;
           },
         }
       : {}),

@@ -9,6 +9,7 @@ import { authList, authLogin, authLogout } from './commands/auth.js';
 import { type ConfigCommandOptions, configEdit, configGet, configPath, configSet } from './commands/config.js';
 import { modelsCommand } from './commands/models.js';
 import { type RunOptions, runCommand } from './commands/run.js';
+import { sessionsDelete, sessionsExport, sessionsList } from './commands/sessions.js';
 import { type CliContext, defaultContext } from './core.js';
 import { NotImplementedError } from './errors.js';
 
@@ -60,10 +61,8 @@ const stub = (feature: string, task: string) => (): never => {
   throw new NotImplementedError(feature, task);
 };
 
-/** Root options the prototype UI cannot honour yet, with the task that adds them. */
+/** Root options the TUI cannot honour yet, with the task that adds them. */
 const ROOT_OPTION_TASKS: [Exclude<keyof RootOptions, 'prompt'>, string, string][] = [
-  ['continue', '--continue', '5.7'],
-  ['resume', '--resume', '5.7'],
   ['agent', '--agent', '6.1'],
   ['plan', '--plan', '6.1'],
   ['attach', '--attach', '7.1'],
@@ -203,9 +202,35 @@ export function buildProgram(io: CliIO, hooks: ProgramHooks): Command {
     .action((opts: ConfigCommandOptions) => exitWith(configPath(opts, context(), io)));
 
   const sessions = program.command('sessions').description('manage saved sessions');
-  sessions.command('list').description('list sessions').action(stub('sessions list', '5.7'));
-  sessions.command('export').argument('<id>').description('export a session').action(stub('sessions export', '5.7'));
-  sessions.command('delete').argument('<id>').description('delete a session').action(stub('sessions delete', '5.7'));
+  sessions
+    .command('list')
+    .description('list sessions')
+    .option('--json', 'print JSON')
+    .action((opts: { json?: boolean }) => exitWith(sessionsList(opts, context(), io)));
+  sessions
+    .command('export')
+    .argument('<id>', 'session id')
+    .description('export a session')
+    .addOption(new Option('-f, --format <format>', 'export format').choices(['md', 'json']).default('md'))
+    .option('-o, --out <path>', 'write to file instead of stdout')
+    .action((id: string, opts: { format?: 'md' | 'json'; out?: string }) =>
+      exitWith(sessionsExport(id, opts, context(), io)),
+    );
+  sessions
+    .command('delete')
+    .argument('<id>', 'session id')
+    .description('delete a session')
+    .action((id: string) => exitWith(sessionsDelete(id, context(), io)));
+
+  program
+    .command('export')
+    .argument('<id>', 'session id')
+    .description('export a session as Markdown or JSON')
+    .addOption(new Option('-f, --format <format>', 'export format').choices(['md', 'json']).default('md'))
+    .option('-o, --out <path>', 'write to file instead of stdout')
+    .action((id: string, opts: { format?: 'md' | 'json'; out?: string }) =>
+      exitWith(sessionsExport(id, opts, context(), io)),
+    );
 
   program.command('doctor').description('check your setup and print a report').action(stub('doctor', '8.5'));
   program

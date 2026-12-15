@@ -24,6 +24,7 @@ export function relativeDate(iso: string, now = Date.now()): string {
 
 export function sessionItems(sessions: readonly SessionInfo[], now = Date.now()): PickerItem[] {
   return [...sessions]
+    .filter((s) => s.parentId === undefined)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .map((s) => ({
       id: s.id,

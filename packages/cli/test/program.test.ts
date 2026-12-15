@@ -107,11 +107,10 @@ describe('stubs and default action', () => {
   it.each([
     [['serve'], 'serve', '7.1'],
     [['mcp', 'add', 'fs', '--', 'npx', 'server'], 'mcp add', '6.4'],
-    [['sessions', 'list'], 'sessions list', '5.7'],
     [['doctor'], 'doctor', '8.5'],
     [['upgrade'], 'upgrade', '8.4'],
     [['uninstall', '--keep-data'], 'uninstall', '8.4'],
-    [['--continue'], '--continue', '5.7'],
+    [['--plan'], '--plan', '6.1'],
   ])('%j → "not implemented yet", exit 1', async (argv, feature, task) => {
     const r = await run(...argv);
     expect(r.code).toBe(1);

@@ -39,6 +39,10 @@ export interface AppProps {
   agent?: string;
   /** `samcode "<prompt>"`: submitted once at start. */
   firstPrompt?: string;
+  /** `samcode -c` / `samcode -r <id>`: resume this session on startup. */
+  resumeSessionId?: string;
+  /** `samcode -r`: open the session picker on startup. */
+  openResumePicker?: boolean;
   /** Permission mode of the session, for the status-bar badge (S5.3 AC3). */
   mode?: PermissionModeName;
   /** Uncommitted changes in the project (`●` after the branch). */
@@ -230,10 +234,29 @@ export function App(props: AppProps) {
 
   useThemeProblems(themeError, note);
 
-  // First prompt and startup notes, once.
+  const resumeSession = async (id: string): Promise<void> => {
+    try {
+      const detail = await client.getSession(id);
+      sessionRef.current = detail.id;
+      modelRef.current = detail.model;
+      dispatch({ type: 'model', model: detail.model });
+      const available = await client.listModels().catch(() => []);
+      if (available.length > 0 && !available.some((m) => m.ref === detail.model)) {
+        note(`Model ${detail.model} from resumed session is unavailable. Please select a model.`, 'warning');
+        dispatch({ type: 'openDialog', dialog: { kind: 'model' } });
+      }
+      note(`Resumed session "${detail.title || detail.id}" (${detail.messages.length} messages).`, 'success');
+    } catch (err) {
+      note((err as Error).message ?? String(err), 'error');
+    }
+  };
+
+  // First prompt, resume, and startup notes, once.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once at mount
   useEffect(() => {
     for (const n of props.startupNotes ?? []) note(n.text, n.tone, n.hint);
+    if (props.resumeSessionId) void resumeSession(props.resumeSessionId);
+    else if (props.openResumePicker) dispatch({ type: 'openDialog', dialog: { kind: 'sessions' } });
     if (props.firstPrompt) void submit(props.firstPrompt);
   }, []);
 
@@ -350,6 +373,7 @@ export function App(props: AppProps) {
                 cwd: props.cwd,
                 agent,
                 commands,
+                onResume: (id) => void resumeSession(id),
                 note,
                 answerPermission,
                 answerQuestion,

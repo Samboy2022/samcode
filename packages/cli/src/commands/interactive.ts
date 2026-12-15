@@ -18,6 +18,8 @@ import { samcodeVersion } from '../version.js';
 
 export interface InteractiveOptions {
   prompt: string[];
+  continue?: boolean;
+  resume?: string | boolean;
   model?: string;
   yolo?: boolean;
   config?: string;
@@ -67,6 +69,21 @@ export async function startInteractive(opts: InteractiveOptions, ctx: CliContext
     ...(provider ? { provider: core.registry.providerName(provider) } : {}),
     ...(core.config.reasoning?.effort ? { effort: core.config.reasoning.effort } : {}),
   };
+  let resumeSessionId: string | undefined;
+  let openResumePicker = false;
+  if (opts.continue) {
+    const latest = core.sessions.latest();
+    if (latest) {
+      resumeSessionId = latest.id;
+    } else {
+      notes.push({ text: 'No previous session found in this project; starting a new session.', tone: 'info' });
+    }
+  } else if (typeof opts.resume === 'string' && opts.resume.trim()) {
+    resumeSessionId = opts.resume.trim();
+  } else if (opts.resume === true) {
+    openResumePicker = true;
+  }
+
   try {
     await launchTui({
       client: core.client,
@@ -78,6 +95,8 @@ export async function startInteractive(opts: InteractiveOptions, ctx: CliContext
       ...(branch ? { branch } : {}),
       ...(core.model ? { model: core.model } : {}),
       ...(opts.prompt.length > 0 ? { firstPrompt: opts.prompt.join(' ') } : {}),
+      ...(resumeSessionId ? { resumeSessionId } : {}),
+      ...(openResumePicker ? { openResumePicker: true } : {}),
       ...(opts.plain ? { plain: true } : {}),
       mode: core.permissionMode,
       ...(dirty ? { dirty } : {}),

@@ -101,8 +101,40 @@ export const BUILTIN_COMMANDS: readonly SlashCommand[] = [
     },
   },
   { name: 'resume', description: 'command.resume.desc', run: (_a, ctx) => ctx.openPicker('sessions') },
-  { name: 'rename', description: 'command.rename.desc', args: '<title>', later: '5.7' },
-  { name: 'export', description: 'command.export.desc', args: '[md|json] [path]', later: '5.7' },
+  {
+    name: 'rename',
+    description: 'command.rename.desc',
+    args: '<title>',
+    run: async (args, ctx) => {
+      const sid = ctx.snapshot().sessionId;
+      if (!sid) return ctx.note('No active session to rename.', 'warning');
+      const title = args.trim();
+      if (!title) return ctx.note('Usage: /rename <title>', 'warning');
+      if (!ctx.host?.renameSession) return ctx.note('Rename is unavailable in this host.', 'warning');
+      await ctx.host.renameSession(sid, title);
+      ctx.note(`Renamed session to "${title}".`, 'success');
+    },
+  },
+  {
+    name: 'export',
+    description: 'command.export.desc',
+    args: '[md|json] [path]',
+    run: async (args, ctx) => {
+      const sid = ctx.snapshot().sessionId;
+      if (!sid) return ctx.note('No active session to export.', 'warning');
+      if (!ctx.host?.exportToFile) return ctx.note('Export is unavailable in this host.', 'warning');
+      const parts = args.trim().split(/\s+/).filter(Boolean);
+      const first = parts[0]?.toLowerCase();
+      const format: 'md' | 'json' = first === 'json' || first === 'md' ? first : 'md';
+      const outPath = first === 'json' || first === 'md' ? parts[1] : parts[0];
+      try {
+        const saved = await ctx.host.exportToFile(sid, format, outPath);
+        ctx.note(`Exported session (${format}) to ${saved}`, 'success');
+      } catch (err) {
+        ctx.note((err as Error).message ?? String(err), 'error');
+      }
+    },
+  },
   { name: 'undo', description: 'command.undo.desc', later: '5.8' },
   { name: 'rewind', description: 'command.rewind.desc', later: '5.8' },
   { name: 'review', description: 'command.review.desc', later: '6.1' },

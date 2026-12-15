@@ -261,9 +261,18 @@ export {
   type ProviderRegistryOptions,
 } from './provider/registry.js';
 export { classifyError, type ErrorClass, type RetryOptions, withRetry } from './provider/retry.js';
+export { exportSessionJson, exportSessionMarkdown } from './session/export.js';
 export { SessionManager, type SessionManagerOptions } from './session/manager.js';
 export { type HeaderRecord, RECORD_VERSION, type SessionRecord, SessionRecordSchema } from './session/records.js';
 export { Session, type SessionDeps } from './session/session.js';
+export {
+  FALLBACK_TITLE_CHARS,
+  fallbackTitle,
+  type GenerateTitleOptions,
+  generateSessionTitle,
+  MAX_TITLE_WORDS,
+  normalizeTitle,
+} from './session/title.js';
 export {
   ACTIVE_TURN_STATES,
   canTransition,

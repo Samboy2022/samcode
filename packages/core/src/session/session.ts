@@ -229,6 +229,11 @@ export class Session {
     return this.#reads.get(path);
   }
 
+  /** Clear in-memory stale-read snapshots (called on resume, [S13] §3). */
+  clearReadSnapshots(): void {
+    this.#reads.clear();
+  }
+
   /** fsync the session file (once per step) and let the manager update the index. */
   sync(): void {
     this.#deps.writer?.sync();

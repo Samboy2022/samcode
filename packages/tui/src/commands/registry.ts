@@ -36,6 +36,9 @@ export interface HostInfo {
   appendMemory?: (text: string) => Promise<string>;
   openMemory?: () => Promise<string>;
   runInit?: (sessionId: string | undefined) => Promise<string>;
+  renameSession?: (sessionId: string, title: string) => Promise<void>;
+  deleteSession?: (sessionId: string) => Promise<void>;
+  exportToFile?: (sessionId: string, format: 'md' | 'json', outPath?: string) => Promise<string>;
 }
 
 /** The shell's state, read by `/status`, `/cost` and `/permissions`. */

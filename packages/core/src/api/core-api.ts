@@ -17,6 +17,7 @@ import type { PermissionBroker } from '../permission/broker.js';
 import type { TrustState, TrustStore } from '../permission/trust.js';
 import type { ModelCatalog } from '../provider/catalog.js';
 import type { ProviderRegistry } from '../provider/registry.js';
+import { exportSessionJson, exportSessionMarkdown } from '../session/export.js';
 import type { SessionManager } from '../session/manager.js';
 import { SamCodeError } from '../util/errors.js';
 import { newId } from '../util/id.js';
@@ -247,8 +248,12 @@ export class InProcessCoreClient implements CoreAPI {
   async setAgent(_sessionId: string, _agent: string): Promise<void> {
     return notImplemented('setAgent', '6.1');
   }
-  async exportSession(_id: string, _format: 'md' | 'json'): Promise<string> {
-    return notImplemented('exportSession', '5.7');
+  async exportSession(id: string, format: 'md' | 'json'): Promise<string> {
+    const sessions = this.#sessions('exportSession');
+    if (format === 'json') {
+      return exportSessionJson(sessions.readRecords(id));
+    }
+    return exportSessionMarkdown(sessions.load(id).detail());
   }
   async listProviders(): Promise<ProviderInfo[]> {
     if (this.#registry === undefined) return notImplemented('listProviders', '2.2');

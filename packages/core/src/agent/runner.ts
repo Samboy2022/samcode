@@ -23,6 +23,7 @@ import { applyQuirks } from '../provider/quirks.js';
 import { type ReasoningEffort, reasoningOptions } from '../provider/reasoning.js';
 import { classifyError, type RetryOptions, withRetry } from '../provider/retry.js';
 import type { Session } from '../session/session.js';
+import { generateSessionTitle } from '../session/title.js';
 import { defaultTools, ToolRegistry } from '../tool/registry.js';
 import { isSamCodeError, SamCodeError } from '../util/errors.js';
 import { newId } from '../util/id.js';
@@ -78,6 +79,10 @@ export interface AgentRunnerOptions {
   tokens?: TokenEstimator;
   /** Auto-compaction and overflow recovery ([S07] §5, Task 5.5). */
   compactor?: Compactor;
+  /** Small model for auto-titles and summaries ([S13] §2). */
+  smallModel?: ModelRef;
+  /** Enable async auto-title generation after the first assistant reply (default false in raw runner, true in CLI). */
+  autoTitle?: boolean;
 }
 
 export interface TurnResult {
@@ -351,7 +356,16 @@ export class AgentRunner {
         session.sync();
         if (signal.aborted) throw signal.reason;
         // The model is done, but the user wrote meanwhile: answer that in the same turn.
-        if (result.calls.length === 0 && !(await drainQueuedUserMessages())) return finishTurn('done');
+        if (result.calls.length === 0 && !(await drainQueuedUserMessages())) {
+          if (o.autoTitle && !session.title && !session.parentId) {
+            void generateSessionTitle({
+              session,
+              models: o.models,
+              ...(o.smallModel ? { smallModel: o.smallModel } : {}),
+            }).catch(() => undefined);
+          }
+          return finishTurn('done');
+        }
         const stuck = repetition.observe(steps, this.#observed(session, messageId));
         if (stuck !== undefined) {
           session.note(stuckMessage(stuck), newId('msg'), agent);

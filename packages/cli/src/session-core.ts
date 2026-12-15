@@ -184,6 +184,8 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
     ...(checkpoints ? { checkpoints } : {}),
     rulesLoader,
     compactor,
+    ...(config.smallModel ? { smallModel: config.smallModel as ModelRef } : {}),
+    autoTitle: o.interactive,
   });
   const model = config.model as ModelRef | undefined;
   const client = new InProcessCoreClient({

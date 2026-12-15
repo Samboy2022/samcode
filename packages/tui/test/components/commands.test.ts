@@ -125,7 +125,7 @@ describe('slash commands', () => {
       '/logout [provider]',
       '/quit, /exit',
       'Coming later',
-      '(Task 5.7)',
+      '(Task 6.1)',
     ])
       expect(help).toContain(s);
   });
@@ -155,7 +155,7 @@ describe('/ menu suggestions', () => {
     expect(names('/m')).toEqual(['model', 'memory', 'mcp']);
     expect(names('/lo')).toEqual(['login', 'logout']);
     expect(names('/c')).toEqual(['cost', 'compact', 'new', 'commit']);
-    expect(names('/e')).toEqual(['quit', 'export']);
+    expect(names('/e')).toEqual(['export', 'quit']);
     expect(names('/zzz')).toEqual([]);
   });
   it('closes once there are arguments or the text is not a command', () => {
