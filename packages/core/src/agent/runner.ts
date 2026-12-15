@@ -10,6 +10,7 @@ import type { Message, ModelInfo, ModelRef, PermissionAnswer, Usage, UserInput }
 import type { EventBus } from '../bus/bus.js';
 import type { CheckpointStore } from '../checkpoint/store.js';
 import { ContextBuilder } from '../context/builder.js';
+import { MentionResolver } from '../context/mentions.js';
 import type { RulesLoader } from '../context/rules.js';
 import { type BudgetGuard, budgetNote } from '../cost/budget.js';
 import type { CostTracker } from '../cost/tracker.js';
@@ -68,6 +69,8 @@ export interface AgentRunnerOptions {
   rulesText?: string;
   /** Loads global/project/nested rules files ([S07] §4, Task 5.2). */
   rulesLoader?: RulesLoader;
+  /** Optional custom fetch for `@https://…` mentions (Task 5.3). */
+  fetch?: typeof globalThis.fetch;
 }
 
 export interface TurnResult {
@@ -86,6 +89,7 @@ export class AgentRunner {
   readonly #o: AgentRunnerOptions;
   readonly #tools: ToolRegistry;
   readonly #context: ContextBuilder;
+  readonly #mentions: MentionResolver;
   readonly #noticed = new Set<string>();
 
   constructor(options: AgentRunnerOptions) {
@@ -97,6 +101,12 @@ export class AgentRunner {
         cwd: options.cwd,
         ...(options.now ? { now: options.now } : {}),
       });
+    this.#mentions = new MentionResolver({
+      cwd: options.cwd,
+      permissions: options.permissions,
+      ...(options.askPermission ? { askPermission: options.askPermission } : {}),
+      ...(options.fetch ? { fetch: options.fetch } : {}),
+    });
   }
 
   async runTurn(
@@ -118,20 +128,29 @@ export class AgentRunner {
     let steps = 0;
 
     session.turn.transition('streaming');
-    const addUser = (parts: UserInput['parts']) =>
+    const addUser = async (parts: UserInput['parts']) => {
+      const vision = o.modelInfo?.(model)?.capabilities.vision ?? false;
+      const resolved = await this.#mentions.resolve(parts, {
+        sessionId: session.id,
+        mode: session.permissionMode,
+        vision,
+        signal,
+      });
+      for (const w of resolved.warnings) session.note(w, newId('msg'), agent);
       session.addMessage({
         id: newId('msg'),
         sessionId: session.id,
         role: 'user',
         createdAt: this.#now(),
         agent,
-        parts: structuredClone(parts),
+        parts: structuredClone(resolved.parts),
       });
-    addUser(input.parts);
+    };
+    await addUser(input.parts);
     /** Messages typed during the turn join the conversation between steps (FR-2.9, [S07] §1). */
-    const drainQueuedUserMessages = (): boolean => {
+    const drainQueuedUserMessages = async (): Promise<boolean> => {
       const queued = session.queuedInputs.splice(0);
-      for (const q of queued) addUser(q.parts);
+      for (const q of queued) await addUser(q.parts);
       return queued.length > 0;
     };
 
@@ -302,7 +321,7 @@ export class AgentRunner {
         session.sync();
         if (signal.aborted) throw signal.reason;
         // The model is done, but the user wrote meanwhile: answer that in the same turn.
-        if (result.calls.length === 0 && !drainQueuedUserMessages()) return finishTurn('done');
+        if (result.calls.length === 0 && !(await drainQueuedUserMessages())) return finishTurn('done');
         const stuck = repetition.observe(steps, this.#observed(session, messageId));
         if (stuck !== undefined) {
           session.note(stuckMessage(stuck), newId('msg'), agent);
@@ -312,7 +331,7 @@ export class AgentRunner {
           session.note(`Stopped after ${maxSteps} steps (maxSteps). Send a message to continue.`, newId('msg'), agent);
           return finishTurn('done', undefined, 'max_steps');
         }
-        drainQueuedUserMessages();
+        await drainQueuedUserMessages();
         // A step without tool calls (answered a queued message) never left `streaming`.
         if (session.turn.state !== 'streaming') session.turn.transition('streaming');
       }

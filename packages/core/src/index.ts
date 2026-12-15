@@ -115,6 +115,17 @@ export {
   initAgentsFile,
 } from './context/init.js';
 export {
+  MAX_MENTION_DIR_ENTRIES,
+  MAX_MENTION_LINES,
+  MAX_MENTION_URL_BYTES,
+  MentionResolver,
+  type MentionResolverOptions,
+  type ParsedMention,
+  parseMentions,
+  type ResolvedMentions,
+  type ResolveMentionsContext,
+} from './context/mentions.js';
+export {
   appendMemoryToRulesFile,
   expandImports,
   isAlwaysApplyMdc,

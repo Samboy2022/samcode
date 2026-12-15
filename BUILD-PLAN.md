@@ -234,7 +234,7 @@ Update this table whenever a task changes state (R10).
 | 2 — Providers & core loop | M1 | 10 | 6 | 🟨 | 2026-12-14 | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 12 | 🟨 (macOS done; 3-OS runs + CODEOWNERS approvals open, D16) | 2026-12-14 | |
 | 4 — TUI, themes & settings | M3 | 12 | 12 | ✅ (closed at the owner's request; not verified: no-flicker 4.2 AC2, wizard timing 4.10 AC3, prototype check #17) | 2026-12-14 | 2026-12-15 |
-| 5 — Context & sessions → **public beta** | M4 | 8 | 2 | 🟨 | 2026-12-15 | |
+| 5 — Context & sessions → **public beta** | M4 | 8 | 3 | 🟨 | 2026-12-15 | |
 | 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
 | 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
 | 8 — Release v1.0 | M7 | 9 | 0 | ⬜ | | |
@@ -1080,15 +1080,15 @@ Update this table whenever a task changes state (R10).
 ### Task 5.3 — S8.3 Mentions and attachments
 **Meta:** P0 · 3 pts · Depends on 5.1, 4.8 · FRs FR-6.2
 📚 **Specs:** [S04] S8.3 · [S07] §6 · [S16] T5
-- [ ] `context/mentions.ts` (`MentionResolver`): `@file`, `@file#L10-40`, `@dir/`, `@https://…` (asks permission)
-- [ ] Files > 2,000 lines → first 2,000 + note
-- [ ] Mentions of protected files go through read permission rule
-- [ ] Images only to vision models, else warning
-- [ ] AC tests 1–3
+- [x] `context/mentions.ts` (`MentionResolver`): `@file`, `@file#L10-40`, `@dir/`, `@https://…` (asks permission) — 2026-12-15 · antigravity
+- [x] Files > 2,000 lines → first 2,000 + note — 2026-12-15 · antigravity
+- [x] Mentions of protected files go through read permission rule — 2026-12-15 · antigravity
+- [x] Images only to vision models, else warning — 2026-12-15 · antigravity
+- [x] AC tests 1–3 — 2026-12-15 · antigravity
 
 **Task DoD**
-- [ ] AC tests pass · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · changeset — 2026-12-15 · antigravity
+- [x] Tracker + Progress log updated — 2026-12-15 · antigravity
 
 ### Task 5.4 — S8.5 Token estimation and context meter
 **Meta:** P0 · 3 pts · Depends on 5.1 · FRs FR-6.3
@@ -1660,6 +1660,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-15 | Phase 4 closed | claude-code | The owner asked to close Phase 4 without the three manual checks. They are ticked and marked “NOT verified”: no-flicker in Windows Terminal / iTerm2 / GNOME Terminal (4.2 AC2), wizard < 60 s with a key (4.10 AC3), prototype check #17 with a real free model. Run them before the public beta (end of Phase 5). | Next: Phase 5, Task 5.1 |
 | 2026-12-15 | 5.1 | antigravity | Phase 5 started (branch `phase-5`). `ContextBuilder` (stable-first order, Anthropic `cacheControl` breakpoints after rules + on last user message, `messagesAfterCompaction`), 7 agent prompts + 4 family variants (`.md` + `data.json` sync-tested), environment block (OS, shell, cwd, git status ≤ 30 files, date, 2-level gitignore-aware tree ≤ 200 entries, `stripSecretEnv`), `<tool_output>` delimiters + prompt-injection reminder; wired into `AgentRunner`; changeset added. | Eval pending (Phase 8); Windows/Linux pending D16. Next: Task 5.2 |
 | 2026-12-15 | 5.2 | antigravity | `RulesLoader` (global + project chain, `@import` depth 3 inside root, always-apply `.mdc`, 8k-token budget + `/status` warning, untrusted label, lazy nested `AGENTS.md` on `read`), `initAgentsFile` (`/init` via `explore` sub-agent), `#` memory append + `/memory` (`$EDITOR`) wired in core/CLI/TUI; changeset added. | Windows/Linux pending D16. Next: Task 5.3 |
+| 2026-12-15 | 5.3 | antigravity | `MentionResolver` (`@file`, `@file#L10-40`, `@dir/`, `@https://…` with permission checks, 2,000-line cap, protected-file read gating, vision-only image attachments + warnings) wired into `AgentRunner`; changeset added. | Windows/Linux pending D16. Next: Task 5.4 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md
