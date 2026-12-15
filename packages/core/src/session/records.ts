@@ -46,7 +46,13 @@ export const CompactionRecordSchema = z.object({
   summaryMessageId: z.string(),
   replaced: z.array(z.string()),
 });
-export const RewindRecordSchema = z.object({ v: z.literal(1), kind: z.literal('rewind'), toMessageId: z.string() });
+/** Truncate the history at `toMessageId`: after it, or (`before`) just before it, to edit and resend it. */
+export const RewindRecordSchema = z.object({
+  v: z.literal(1),
+  kind: z.literal('rewind'),
+  toMessageId: z.string(),
+  before: z.boolean().optional(),
+});
 
 export const SessionRecordSchema = z.discriminatedUnion('kind', [
   HeaderRecordSchema,

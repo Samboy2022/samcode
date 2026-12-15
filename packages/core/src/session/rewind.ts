@@ -95,9 +95,9 @@ export async function rewindSession(
   }
 
   if (opts.conversation) {
-    // Keep messages strictly before `messageId` if rewinding to edit that user message, or up to `messageId`?
-    // [S13] §5: "truncate after that message (records kept in log, flagged) and prefill input with that message for editing"
-    session.recordRewind(messageId);
+    // [S13] §5: the input is prefilled with that message for editing, so the history ends just before
+    // it; keeping it would send it twice. Files were restored from the same point (above).
+    session.recordRewind(messageId, { before: true });
   } else if (opts.files) {
     session.note('User rewound files to an earlier checkpoint.', newId('msg'), session.agent);
   }

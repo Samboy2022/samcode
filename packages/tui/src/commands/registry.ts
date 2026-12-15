@@ -51,6 +51,8 @@ export interface CommandSnapshot {
   reasoning?: ReasoningEffort;
   cost?: CostTotals;
   context?: { used: number; window: number };
+  /** A turn is running: commands that rewrite history wait for it. */
+  busy?: boolean;
 }
 
 export interface CommandContext {

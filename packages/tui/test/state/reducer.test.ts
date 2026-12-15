@@ -99,4 +99,31 @@ describe('reducer', () => {
     s = reducer(s, { type: 'note', text: 'b' });
     expect(new Set(s.done.map((d) => d.id)).size).toBe(2);
   });
+
+  it('shows permission prompts from sub-sessions (/init, sub-agents) but not their other events', () => {
+    const s = start();
+    const other = reducer(s, {
+      type: 'event',
+      event: ev('message.created', { message: { ...message('x1', 'user', 'hidden'), sessionId: 'child' } }, 'child'),
+    });
+    expect(other.done).toEqual(s.done);
+    const asked = reducer(s, {
+      type: 'event',
+      event: ev(
+        'permission.asked',
+        { requestId: 'r9', callId: 'c9', tool: 'bash', input: { command: 'find .' } } as never,
+        'child',
+      ),
+    });
+    expect(asked.dialogs).toMatchObject([{ kind: 'permission', requestId: 'r9' }]);
+  });
+
+  it('hides @mention contents from the user bubble', () => {
+    const m = message('u1', 'user', 'why is build failing @package.json');
+    m.parts.push({ type: 'text', text: '<mention file="package.json">{ big }</mention>', mention: true });
+    const s = reducer(start(), { type: 'event', event: ev('message.created', { message: m }) });
+    const text = JSON.stringify(s.done.at(-1));
+    expect(text).toContain('why is build failing');
+    expect(text).not.toContain('{ big }');
+  });
 });

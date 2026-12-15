@@ -8,7 +8,9 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, isAbsolute, resolve } from 'node:path';
+import { escapeDelimiter } from '../agent/history.js';
 import type { Part, PermissionAnswer } from '../api/types.js';
+import type { EventBus } from '../bus/bus.js';
 import type { PermissionEngine } from '../permission/engine.js';
 import type { SessionPermissionMode } from '../session/session.js';
 import { newId } from '../util/id.js';
@@ -42,6 +44,10 @@ export interface MentionResolverOptions {
     input: unknown;
     suggestedPattern?: string;
   }) => Promise<PermissionAnswer>;
+  /** Drops a pending ask when the turn is interrupted. */
+  cancelAsk?: (requestId: string) => void;
+  /** `permission.asked` / `permission.answered` go here, so the TUI shows the prompt. */
+  bus?: EventBus;
   fetch?: typeof globalThis.fetch;
 }
 
@@ -105,19 +111,45 @@ async function authorize(
   if (result.decision === 'deny') {
     return { allowed: false, reason: result.reason ?? `Permission denied for ${tool}(${value}).` };
   }
-  // decision === 'ask'
+  // decision === 'ask': same flow as a tool call (dispatch.ts): event for the UI, Esc cancels.
   if (!o.askPermission) {
     return { allowed: false, reason: `Permission required for ${tool}(${value}) (denied in non-interactive mode).` };
   }
-  const answer = await o.askPermission({
-    requestId: newId('req'),
-    callId: newId('call'),
+  const requestId = newId('req');
+  const callId = newId('call');
+  const sid = { sessionId: ctx.sessionId };
+  const asked = {
+    requestId,
+    callId,
     tool,
     input,
+    subject: { tool, value },
+    ...(result.ruleKey ? { ruleKey: result.ruleKey } : {}),
     ...(result.suggestedPattern ? { suggestedPattern: result.suggestedPattern } : {}),
+    ...(result.risk ? { risk: result.risk } : {}),
+    ...(result.reason ? { reason: result.reason } : {}),
+    preview: value,
+  };
+  o.bus?.emit('permission.asked', asked, sid);
+  const signal = ctx.signal;
+  const aborted = new Promise<undefined>((done) => {
+    if (signal?.aborted) done(undefined);
+    signal?.addEventListener('abort', () => done(undefined), { once: true });
   });
+  const answer = await Promise.race([o.askPermission(asked), aborted]);
+  if (answer === undefined) {
+    o.cancelAsk?.(requestId);
+    return { allowed: false, reason: 'Cancelled by the user.' };
+  }
+  o.bus?.emit('permission.answered', { requestId, callId, answer }, sid);
   if (answer.answer === 'deny') {
     return { allowed: false, reason: answer.feedback ?? `User denied ${tool}(${value}).` };
+  }
+  if (answer.answer === 'session' || answer.answer === 'project') {
+    o.permissions.remember?.(ctx.sessionId, answer, {
+      ruleKey: result.ruleKey ?? tool,
+      pattern: answer.pattern ?? result.suggestedPattern ?? value,
+    });
   }
   return { allowed: true };
 }
@@ -187,7 +219,11 @@ export class MentionResolver {
       const raw = await res.text();
       const truncated = raw.length > MAX_MENTION_URL_BYTES;
       const body = truncated ? `${raw.slice(0, MAX_MENTION_URL_BYTES)}\n[truncated at 100 KB]` : raw;
-      out.push({ type: 'text', text: `<mention url="${url}">\n${body}\n</mention>` });
+      out.push({
+        type: 'text',
+        mention: true,
+        text: `<mention url="${url}">\n${escapeDelimiter(body, 'mention')}\n</mention>`,
+      });
     } catch (err) {
       warnings.push(`Failed to fetch @${url}: ${(err as Error).message ?? String(err)}`);
     }
@@ -221,7 +257,11 @@ export class MentionResolver {
       const shown = entries.slice(0, MAX_MENTION_DIR_ENTRIES).map((e) => (e.isDirectory() ? `${e.name}/` : e.name));
       const extra =
         entries.length > MAX_MENTION_DIR_ENTRIES ? `\n… (+${entries.length - MAX_MENTION_DIR_ENTRIES} more)` : '';
-      out.push({ type: 'text', text: `<mention dir="${rawPath}">\n${shown.join('\n')}${extra}\n</mention>` });
+      out.push({
+        type: 'text',
+        mention: true,
+        text: `<mention dir="${rawPath}">\n${shown.join('\n')}${extra}\n</mention>`,
+      });
       return;
     }
 
@@ -250,6 +290,10 @@ export class MentionResolver {
       slice = allLines;
     }
     const header = range ? `${rawPath}#L${range[0]}-${range[1]}` : rawPath;
-    out.push({ type: 'text', text: `<mention file="${header}">\n${slice.join('\n')}${note}\n</mention>` });
+    out.push({
+      type: 'text',
+      mention: true,
+      text: `<mention file="${header}">\n${escapeDelimiter(slice.join('\n'), 'mention')}${note}\n</mention>`,
+    });
   }
 }

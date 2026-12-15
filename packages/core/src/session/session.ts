@@ -206,8 +206,8 @@ export class Session {
   }
 
   /** Record a rewind event truncating `session.messages` after `toMessageId` (originals remain in JSONL, [S13] §5). */
-  recordRewind(toMessageId: string): void {
-    this.#record({ kind: 'rewind', toMessageId });
+  recordRewind(toMessageId: string, opts: { before?: boolean } = {}): void {
+    this.#record({ kind: 'rewind', toMessageId, ...(opts.before ? { before: true } : {}) });
     this.#deps.bus?.emit('session.updated', { session: this.info() }, { sessionId: this.id });
   }
 
@@ -306,7 +306,7 @@ export class Session {
         return; // applied by the Compactor (Task 5.5); kept in the file for history
       case 'rewind': {
         const i = this.messages.findIndex((m) => m.id === r.toMessageId);
-        if (i !== -1) this.messages = this.messages.slice(0, i + 1);
+        if (i !== -1) this.messages = this.messages.slice(0, r.before ? i : i + 1);
         return;
       }
     }

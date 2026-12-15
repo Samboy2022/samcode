@@ -2,11 +2,12 @@
  * `/init` ([S04] S8.2, FR-6.6): uses the `explore` sub-agent to analyse the repository
  * (stack, build/test/lint commands, directory layout, conventions) and write a starter `AGENTS.md`.
  */
-import { writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AgentRunner } from '../agent/runner.js';
 import type { ModelRef } from '../api/types.js';
 import type { SessionManager } from '../session/manager.js';
+import { SamCodeError } from '../util/errors.js';
 
 export const INIT_EXPLORE_PROMPT = [
   'Explore this repository and draft a concise, accurate starter `AGENTS.md` file for AI coding agents.',
@@ -30,6 +31,8 @@ export interface InitRulesOptions {
 
 export interface InitRulesResult {
   path: string;
+  /** True when `AGENTS.md` already existed and the draft went to `AGENTS.draft.md` instead. */
+  draft: boolean;
   content: string;
   sessionId: string;
 }
@@ -49,6 +52,16 @@ export async function initAgentsFile(options: InitRulesOptions): Promise<InitRul
     signal,
   );
   if (turn.state === 'error' && turn.error) throw turn.error;
+  // Only a finished run has a whole file to write; otherwise its last text is mid-task narration.
+  if (turn.state !== 'done' || turn.limit !== undefined) {
+    throw new SamCodeError(
+      'INIT_INCOMPLETE',
+      `/init stopped before the draft was finished (${turn.limit ?? turn.state}).`,
+      {
+        hint: 'Nothing was written. Run /init again, or raise maxSteps if it ran out of steps.',
+      },
+    );
+  }
 
   // Collect the final assistant text
   const lastAssistant = [...child.messages].reverse().find((m) => m.role === 'assistant');
@@ -57,10 +70,17 @@ export async function initAgentsFile(options: InitRulesOptions): Promise<InitRul
     .map((p) => p.text)
     .join('\n')
     .trim();
-  const content = stripMarkdownFence(raw) || '# AGENTS.md\n\nProject instructions.\n';
-  const outPath = join(options.cwd, 'AGENTS.md');
-  writeFileSync(outPath, `${content.trimEnd()}\n`, 'utf8');
-  return { path: outPath, content, sessionId: child.id };
+  const content = stripMarkdownFence(raw);
+  if (!content) {
+    throw new SamCodeError('INIT_INCOMPLETE', '/init finished without a draft.', {
+      hint: 'Nothing was written. Run /init again.',
+    });
+  }
+  // Never replace a hand-written AGENTS.md: the draft goes next to it for the user to merge.
+  const draft = existsSync(join(options.cwd, 'AGENTS.md'));
+  const outPath = join(options.cwd, draft ? 'AGENTS.draft.md' : 'AGENTS.md');
+  writeFileSync(outPath, `${content.trimEnd()}\n`, { encoding: 'utf8', flag: draft ? 'w' : 'wx' });
+  return { path: outPath, draft, content, sessionId: child.id };
 }
 
 function stripMarkdownFence(text: string): string {

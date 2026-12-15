@@ -123,6 +123,13 @@ export function App(props: AppProps) {
     : undefined;
   useTurnNotifications(state, props.notify ?? createNotifier(notifications), props.project);
   const { queued, setQueued, restore } = useQueuedMessages(state);
+  // Rewind and interrupted queued messages both refill the input: the newer one wins.
+  const latestPrefill =
+    rewindPrefill && restore
+      ? rewindPrefill.seq >= restore.seq
+        ? rewindPrefill
+        : restore
+      : (rewindPrefill ?? restore);
 
   const note = useCallback((text: string, tone: NoteTone = 'info', hint?: string) => {
     dispatch({ type: 'note', text, tone, ...(hint ? { hint } : {}) });
@@ -162,6 +169,7 @@ export function App(props: AppProps) {
       cwd: props.cwd,
       agent,
       mode: props.mode ?? 'default',
+      busy: state.busy,
       ...(sessionRef.current ? { sessionId: sessionRef.current } : {}),
       ...(state.model ? { model: state.model } : {}),
       ...(reasoning ? { reasoning } : {}),
@@ -247,7 +255,8 @@ export function App(props: AppProps) {
       const detail = await client.getSession(id);
       sessionRef.current = detail.id;
       modelRef.current = detail.model;
-      dispatch({ type: 'model', model: detail.model });
+      // Switch the view to the resumed session, or its events (text, permission asks) are dropped.
+      dispatch({ type: 'session', sessionId: detail.id, model: detail.model });
       const available = await client.listModels().catch(() => []);
       if (available.length > 0 && !available.some((m) => m.ref === detail.model)) {
         note(`Model ${detail.model} from resumed session is unavailable. Please select a model.`, 'warning');
@@ -263,9 +272,12 @@ export function App(props: AppProps) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once at mount
   useEffect(() => {
     for (const n of props.startupNotes ?? []) note(n.text, n.tone, n.hint);
-    if (props.resumeSessionId) void resumeSession(props.resumeSessionId);
-    else if (props.openResumePicker) dispatch({ type: 'openDialog', dialog: { kind: 'sessions' } });
-    if (props.firstPrompt) void submit(props.firstPrompt);
+    // `-c "prompt"` / `-r <id> "prompt"`: the prompt goes to the resumed session, so wait for it.
+    const resumed = props.resumeSessionId ? resumeSession(props.resumeSessionId) : Promise.resolve();
+    if (!props.resumeSessionId && props.openResumePicker)
+      dispatch({ type: 'openDialog', dialog: { kind: 'sessions' } });
+    const first = props.firstPrompt;
+    if (first) void resumed.then(() => submit(first));
   }, []);
 
   const dialog = state.dialogs[0];
@@ -428,7 +440,7 @@ export function App(props: AppProps) {
                   onMenuChange={setMenuOpen}
                   onSubmit={(text) => void submit(text)}
                   queued={queued}
-                  {...((rewindPrefill ?? restore) ? { restore: rewindPrefill ?? restore } : {})}
+                  {...(latestPrefill ? { restore: latestPrefill } : {})}
                   {...(props.input?.history ? { history: props.input.history } : {})}
                   {...(props.input?.listFiles ? { listFiles: props.input.listFiles } : {})}
                   onNote={(text, tone) => note(text, tone)}

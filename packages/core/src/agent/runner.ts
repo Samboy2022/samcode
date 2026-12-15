@@ -56,9 +56,11 @@ export interface AgentRunnerOptions {
   reasoning?: ReasoningEffort;
   instructions?: string;
   retry?: Pick<RetryOptions, 'retries' | 'baseDelayMs' | 'sleep' | 'random'>;
-  /** Compaction hook (Task 5.5): called once when the model reports the context is too long. */
-  /** Frees context after a context-length error; `false` means nothing was freed (no retry). */
-  onContextOverflow?: (session: Session) => Promise<boolean | undefined | void>;
+  /**
+   * Compaction hook (Task 5.5): called once when the model reports the context is too long. Resolve
+   * `false` when nothing was freed, so the request is not retried unchanged.
+   */
+  onContextOverflow?: (session: Session) => Promise<unknown>;
   askPermission?: (req: {
     requestId: string;
     callId: string;
@@ -167,6 +169,8 @@ export class AgentRunner {
       cwd: options.cwd,
       permissions: options.permissions,
       ...(options.askPermission ? { askPermission: options.askPermission } : {}),
+      ...(options.cancelAsk ? { cancelAsk: options.cancelAsk } : {}),
+      ...(options.bus ? { bus: options.bus } : {}),
       ...(options.fetch ? { fetch: options.fetch } : {}),
     });
     this.#tokens = options.tokens ?? new TokenEstimator();

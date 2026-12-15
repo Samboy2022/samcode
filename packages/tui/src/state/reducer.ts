@@ -100,8 +100,8 @@ const FINISHED: ReadonlySet<ToolCallPart['state']> = new Set(['completed', 'fail
 
 function textOf(m: Message): string {
   const text = m.parts
-    .filter((p) => p.type === 'text')
-    .map((p) => p.text)
+    .filter((p) => p.type === 'text' && !p.mention) // @mention contents are for the model, not the bubble
+    .map((p) => (p as { text: string }).text)
     .join('\n');
   // Attachments as chips after the text ([S03] §6 `MessageUser`).
   let n = 0;
@@ -166,9 +166,18 @@ function errorNote(s: UiState, e: ErrorData): UiState {
   return note(s, e.message, 'error', e.hint || undefined);
 }
 
+const ASKS: ReadonlySet<string> = new Set([
+  'permission.asked',
+  'permission.answered',
+  'question.asked',
+  'question.answered',
+]);
+
 function onEvent(s: UiState, e: SamCodeEvent): UiState {
-  // Other sessions (sub-agents, Task 6.x) are not shown in the main view yet.
-  if (e.sessionId !== undefined && s.sessionId !== undefined && e.sessionId !== s.sessionId) return s;
+  // Other sessions (sub-agents, /init's explore run) are not shown in the main view, except their
+  // permission and question prompts: those wait for an answer, which is routed by request id.
+  if (e.sessionId !== undefined && s.sessionId !== undefined && e.sessionId !== s.sessionId && !ASKS.has(e.type))
+    return s;
   switch (e.type) {
     case 'message.created': {
       const m = (e.data as SamCodeEventDataMap['message.created']).message;

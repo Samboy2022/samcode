@@ -52,7 +52,11 @@ export const TurnStateSchema = z.enum([
 
 export const McpServerStateSchema = z.enum(['disabled', 'connecting', 'connected', 'needs_auth', 'failed']);
 
-export const TextPartSchema = z.object({ type: z.literal('text'), text: z.string() });
+export const TextPartSchema = z.object({
+  type: z.literal('text'),
+  text: z.string(),
+  mention: z.literal(true).optional(),
+});
 export const ReasoningPartSchema = z.object({
   type: z.literal('reasoning'),
   text: z.string(),

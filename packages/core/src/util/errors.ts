@@ -56,6 +56,10 @@ export const ERROR_CODES = {
     summary: "The conversation no longer fits in the model's context window.",
     hint: 'Run `/compact`, start a new session with `/new`, or switch to a model with a larger context.',
   },
+  INIT_INCOMPLETE: {
+    summary: '`/init` stopped before its draft of AGENTS.md was finished, so nothing was written.',
+    hint: 'Run `/init` again; if it ran out of steps, raise `maxSteps` in your config.',
+  },
   TURN_IN_PROGRESS: {
     summary: 'A prompt was sent while the session was still running a turn.',
     hint: 'Wait for the turn to finish, or interrupt it (Esc) first.',

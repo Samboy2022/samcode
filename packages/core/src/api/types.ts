@@ -53,6 +53,8 @@ export type ToolCallState =
 export interface TextPart {
   type: 'text';
   text: string;
+  /** Added by `@mention` expansion (file, folder or URL contents): sent to the model, not shown as the user's words. */
+  mention?: true;
 }
 export interface ReasoningPart {
   type: 'reasoning';

@@ -34,7 +34,7 @@ const MODES: readonly { label: string; files: boolean; conversation: boolean; hi
 
 function userMessagePreview(m: Message): string {
   const txt = m.parts
-    .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
+    .filter((p): p is { type: 'text'; text: string } => p.type === 'text' && !p.mention)
     .map((p) => p.text)
     .join(' ')
     .replace(/\s+/g, ' ')

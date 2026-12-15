@@ -23,6 +23,7 @@ The message and hint are optional; if you leave them out, the catalogue's summar
 | `PROVIDER_ERROR` | The model provider failed and retries (and fallback models, if configured) did not help. | Try again in a moment, switch model with `/model`, or set `fallbackModels` in your config. |
 | `PROVIDER_RETRY` | A temporary provider error (rate limit, overload, network); SamCode is retrying. | No action needed. SamCode retries up to 4 times before giving up. |
 | `CONTEXT_TOO_LONG` | The conversation no longer fits in the model's context window. | Run `/compact`, start a new session with `/new`, or switch to a model with a larger context. |
+| `INIT_INCOMPLETE` | `/init` stopped before its draft of AGENTS.md was finished, so nothing was written. | Run `/init` again; if it ran out of steps, raise `maxSteps` in your config. |
 | `TURN_IN_PROGRESS` | A prompt was sent while the session was still running a turn. | Wait for the turn to finish, or interrupt it (Esc) first. |
 | `SESSION_NOT_FOUND` | No session with that id exists in this project. | Run `samcode sessions` to list this project's sessions. |
 | `REQUEST_NOT_FOUND` | The permission or question request was already answered, cancelled or never existed. | Answer the request shown now; a cancelled turn drops its pending requests. |

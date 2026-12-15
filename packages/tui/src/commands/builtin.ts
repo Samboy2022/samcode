@@ -66,7 +66,12 @@ export const BUILTIN_COMMANDS: readonly SlashCommand[] = [
       ctx.note('Exploring repository to generate AGENTS.md…', 'info');
       try {
         const path = await ctx.host.runInit(ctx.snapshot().sessionId);
-        ctx.note(`Created ${path}`, 'success');
+        ctx.note(
+          path.endsWith('AGENTS.draft.md')
+            ? `AGENTS.md already exists, so the draft was saved to ${path}. Merge what you want from it.`
+            : `Created ${path}`,
+          'success',
+        );
       } catch (err) {
         ctx.note((err as Error).message ?? String(err), 'error');
       }
@@ -154,6 +159,8 @@ export const BUILTIN_COMMANDS: readonly SlashCommand[] = [
     description: 'command.rewind.desc',
     run: (_a, ctx) => {
       if (!ctx.snapshot().sessionId) return ctx.note('No active session to rewind.', 'warning');
+      if (ctx.snapshot().busy)
+        return ctx.note('Wait for the turn to finish, or press Esc to stop it, before /rewind.', 'warning');
       ctx.openRewind();
     },
   },

@@ -217,17 +217,27 @@ export class InProcessCoreClient implements CoreAPI {
     const broker = this.#o.questionBroker ?? notImplemented('answerQuestion', '3.10');
     broker.answer(requestId, answer);
   }
+  /** Loads a session that is not running a turn: undo, rewind and compact rewrite its history. */
+  #idle(op: 'undo' | 'rewind' | 'compact', sessionId: string) {
+    const session = this.#sessions(op).load(sessionId);
+    if (this.#turns.has(sessionId) || session.turn.active) {
+      throw new SamCodeError('TURN_IN_PROGRESS', `/${op} cannot run while a turn is in progress.`, {
+        hint: 'Wait for the turn to finish, or interrupt it (Esc) first.',
+      });
+    }
+    return session;
+  }
   async undo(sessionId: string): Promise<void> {
-    const session = this.#sessions('undo').load(sessionId);
+    const session = this.#idle('undo', sessionId);
     await undoLastTurn(session, this.#o.checkpoints);
   }
   async rewind(sessionId: string, messageId: string, opts: { files: boolean; conversation: boolean }): Promise<void> {
-    const session = this.#sessions('rewind').load(sessionId);
+    const session = this.#idle('rewind', sessionId);
     await rewindSession(session, messageId, opts, this.#o.checkpoints);
   }
   async compact(sessionId: string, focus?: string): Promise<void> {
     const compactor = this.#o.compactor ?? notImplemented('compact', '5.5');
-    const session = this.#sessions('compact').load(sessionId);
+    const session = this.#idle('compact', sessionId);
     await compactor.compact(session, { ...(focus ? { focus } : {}), forceSummary: true });
   }
   /**

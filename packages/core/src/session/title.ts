@@ -47,7 +47,7 @@ export async function generateSessionTitle(options: GenerateTitleOptions): Promi
   if (session.title) return session.title;
   const firstUser = session.messages.find((m) => m.role === 'user');
   const userText = (firstUser?.parts ?? [])
-    .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
+    .filter((p): p is { type: 'text'; text: string } => p.type === 'text' && !p.mention)
     .map((p) => p.text)
     .join(' ')
     .trim();

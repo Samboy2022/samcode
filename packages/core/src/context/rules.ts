@@ -4,7 +4,7 @@
  * (max depth 3, confined to project/config root), enforces the 8k-token budget, marks untrusted
  * folders, and lazily discovers nested `AGENTS.md` files when files inside subfolders are read.
  */
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 export const RULES_TOKEN_BUDGET = 8_000;
@@ -87,8 +87,20 @@ export function expandImports(
     if (seen.has(target) || !existsSync(target)) {
       continue;
     }
+    // The path check above is textual: a symlink inside the root can still point outside it (e.g. to
+    // ~/.aws/credentials). Compare real paths, so a cloned repo cannot pull outside files into the prompt.
+    let real: string;
     try {
-      const imported = readFileSync(target, 'utf8');
+      real = realpathSync(target);
+      if (!isInside(realpathSync(boundaryRoot), real)) {
+        out.push(`<!-- @import skipped (outside root): ${rawTarget} -->`);
+        continue;
+      }
+    } catch {
+      continue;
+    }
+    try {
+      const imported = readFileSync(real, 'utf8');
       const nextSeen = new Set(seen);
       nextSeen.add(target);
       out.push(expandImports(imported, target, boundaryRoot, depth + 1, nextSeen));

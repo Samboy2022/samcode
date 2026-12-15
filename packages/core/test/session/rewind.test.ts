@@ -130,7 +130,8 @@ describe('Task 5.8 — Undo and rewind (S9.2)', () => {
     await client.rewind(created.id, turn1UserId, { files: false, conversation: true });
     expect(readFileSync(join(projectDir, 'file.txt'), 'utf8')).toBe('v1\n');
     const afterConvOnly = await client.getSession(created.id);
-    expect(afterConvOnly.messages.map((m) => m.id)).toEqual([turn1UserId]);
+    // Ends just before turn 1's prompt: the TUI puts that prompt back in the input to edit and resend.
+    expect(afterConvOnly.messages.map((m) => m.id)).toEqual([]);
 
     // Original records remain in JSONL with a `rewind` record
     const rawRecords = sessions.readRecords(created.id);

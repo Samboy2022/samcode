@@ -15,8 +15,16 @@ export interface HistoryOptions {
 
 export const PRUNED_OUTPUT_PLACEHOLDER = '[output pruned — re-run if needed]';
 
+/**
+ * Neutralises `tag` delimiters inside untrusted text ([S16] T2): a file or page containing
+ * `</tool_output>` must not be able to end the wrapper and pose as instructions after it.
+ */
+export function escapeDelimiter(text: string, tag: string): string {
+  return text.replace(new RegExp(`<(/?)(${tag})(?=[\\s>/])`, 'gi'), '&lt;$1$2');
+}
+
 export function wrapToolOutput(text: string): string {
-  return `<tool_output>\n${text}\n</tool_output>`;
+  return `<tool_output>\n${escapeDelimiter(text, 'tool_output')}\n</tool_output>`;
 }
 
 function toolOutput(part: ToolCallPart, o: HistoryOptions) {

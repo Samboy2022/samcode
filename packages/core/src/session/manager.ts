@@ -115,6 +115,13 @@ export class SessionManager {
   }
 
   #file(id: string): string {
+    // Ids come from the command line (`sessions delete <id>`): no path separators or `..`, so a path
+    // never leaves the sessions folder.
+    if (!/^[A-Za-z0-9_-]+$/.test(id)) {
+      throw new SamCodeError('SESSION_NOT_FOUND', `"${id}" is not a session id.`, {
+        hint: 'Run `samcode sessions list` to see session ids.',
+      });
+    }
     return join(this.#o.dir, `${id}.jsonl`);
   }
 
