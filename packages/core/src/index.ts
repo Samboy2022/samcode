@@ -343,6 +343,12 @@ export {
   type TurnStateListener,
   TurnStateMachine,
 } from './session/turn-state.js';
+export {
+  type LoadSkillsOptions,
+  loadSkills,
+  type SkillDef,
+  SkillRegistry,
+} from './skills/index.js';
 export { JsonlWriter, readJsonl } from './storage/jsonl.js';
 export { askUserTool, NO_USER_ANSWER } from './tool/ask_user/index.js';
 export {
@@ -353,6 +359,7 @@ export {
 } from './tool/bash/user-shell.js';
 export { defaultTools, ToolRegistry } from './tool/registry.js';
 export { DEFAULT_IGNORE, type WalkEntry, type WalkOptions, walk } from './tool/shared/walk.js';
+export { createSkillTool } from './tool/skill/index.js';
 export { formatTodos, todoReadTool, todoWriteTool } from './tool/todo/index.js';
 export { truncateOutput } from './tool/truncate.js';
 export {

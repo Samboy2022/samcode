@@ -16,6 +16,7 @@ import {
   Compactor,
   type ConfigService,
   CostTracker,
+  createSkillTool,
   defaultTools,
   EventBus,
   type HookEntry,
@@ -24,6 +25,7 @@ import {
   InProcessCoreClient,
   loadCustomAgents,
   loadCustomCommands,
+  loadSkills,
   McpManager,
   type ModelCatalog,
   type ModelRef,
@@ -39,6 +41,7 @@ import {
   type SamCodeConfig,
   type SamCodePaths,
   SessionManager,
+  SkillRegistry,
   ToolRegistry,
   type TrustStore,
 } from '@samcode-code/core';
@@ -169,14 +172,22 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
     custom: customAgents.agents,
     ...(config.agents ? { overrides: config.agents } : {}),
   });
-  const tools = new ToolRegistry(
-    defaultTools({
+  const skills = new SkillRegistry(
+    loadSkills({
+      projectDir: o.projectDir,
+      configDir: paths.config,
+      ...(config.skills?.paths ? { paths: config.skills.paths } : {}),
+    }),
+  );
+  const tools = new ToolRegistry([
+    ...defaultTools({
       ...(config.ignore ? { ignore: config.ignore } : {}),
       ...(config.shell ? { shell: config.shell } : {}),
       ripgrepDir: join(paths.cache, 'ripgrep'),
       fetch: ctx.fetch,
     }),
-  );
+    createSkillTool(skills),
+  ]);
   const projectMcpKeys = new Set(
     configService
       .layers()
@@ -256,6 +267,7 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
     autoTitle: o.interactive,
     agents,
     hooks,
+    skills,
   });
   const model = config.model as ModelRef | undefined;
   const customCommands = loadCustomCommands({ projectDir: o.projectDir, configDir: paths.config });

@@ -47,8 +47,8 @@ describe('CoreAPI ([S05] §4)', () => {
     for (const name of fromSpec) expect(typeof (client as unknown as Record<string, unknown>)[name]).toBe('function');
   });
 
-  /** Methods that work without engine parts: `interrupt` with no running turn is a no-op. */
-  const worksUnwired = ['interrupt'];
+  /** Methods that work without engine parts (return defaults or no-op). */
+  const worksUnwired = ['interrupt', 'listAgents', 'listCommands', 'mcpStatus'];
 
   it('interrupt with no running turn resolves', async () => {
     await expect(new InProcessCoreClient().interrupt('ses_1')).resolves.toBeUndefined();

@@ -150,9 +150,9 @@ describe('Task 5.5 — Compactor and output pruning (S8.4)', () => {
     expect(session.message('msg_u1')).toBeDefined();
     expect(session.message('msg_a2')).toBeDefined();
 
-    // Active history after compaction has only the kept 2 turns + compaction summary
+    // Active history after compaction has the compaction summary followed by the kept 2 turns
     const active = messagesAfterCompaction(session.messages);
-    expect(active.map((m) => m.id)).toEqual(['msg_u3', 'msg_a3', 'msg_u4', 'msg_a4', result.summaryMessageId]);
+    expect(active.map((m) => m.id)).toEqual([result.summaryMessageId, 'msg_u3', 'msg_a3', 'msg_u4', 'msg_a4']);
   });
 
   it('hooks context-length-exceeded in AgentRunner to force compaction and retry once', async () => {

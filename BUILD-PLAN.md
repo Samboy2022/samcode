@@ -235,7 +235,7 @@ Update this table whenever a task changes state (R10).
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 12 | 🟨 (macOS done; 3-OS runs + CODEOWNERS approvals open, D16) | 2026-12-14 | |
 | 4 — TUI, themes & settings | M3 | 12 | 12 | ✅ (closed at the owner's request; not verified: no-flicker 4.2 AC2, wizard timing 4.10 AC3, prototype check #17) | 2026-12-14 | 2026-12-15 |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 8 | 🟨 (all 8 tasks done on macOS; owner beta gate items open) | 2026-12-15 | |
-| 6 — Extensibility | M5 | 6 | 5 | 🟨 | 2026-12-15 | |
+| 6 — Extensibility | M5 | 6 | 6 | 🟨 (all 6 tasks + untrusted E2E done on macOS; owner real-world Postgres+Pint scenario open) | 2026-12-15 | |
 | 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
 | 8 — Release v1.0 | M7 | 9 | 0 | ⬜ | | |
 | 9 — Post-1.0 backlog | — | 13 | 0 | ⬜ | | |
@@ -1251,20 +1251,20 @@ Update this table whenever a task changes state (R10).
 ### Task 6.6 — S11.4 Skills
 **Meta:** P1 · 3 pts · Depends on 5.1 · FRs FR-10.4
 📚 **Specs:** [S04] S11.4 · [S12] §5 · [S08] §2 (`skill` tool) · [S07] §3 item 6
-- [ ] `core/src/skills/`: discover `SKILL.md` folders from `skills.paths`
-- [ ] Only name + description in prompt; `skill` tool loads full content
-- [ ] Compatible with existing `SKILL.md` folders from other agents
-- [ ] AC tests 1–2
+- [x] `core/src/skills/`: discover `SKILL.md` folders from `skills.paths` — 2026-12-15 · antigravity
+- [x] Only name + description in prompt; `skill` tool loads full content — 2026-12-15 · antigravity
+- [x] Compatible with existing `SKILL.md` folders from other agents — 2026-12-15 · antigravity
+- [x] AC tests 1–2 — 2026-12-15 · antigravity
 
 **Task DoD**
-- [ ] AC tests pass · eval pending · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · eval pending · changeset — 2026-12-15 · antigravity
+- [x] Tracker + Progress log updated — 2026-12-15 · antigravity
 
 🚦 **Phase 6 exit gate (M5)**
-- [ ] All Phase 6 tasks ticked
-- [ ] Untrusted-folder E2E: hooks, project MCP, relaxing agents and `!cmd` all blocked ([S16] §7)
-- [ ] Real-world scenario from [S04] E11 reproduced (Postgres MCP + Pint hook) and logged
-- [ ] Tracker updated
+- [x] All Phase 6 tasks ticked — 2026-12-15 · antigravity
+- [x] Untrusted-folder E2E: hooks, project MCP, relaxing agents and `!cmd` all blocked ([S16] §7) — 2026-12-15 · antigravity (`core/test/security/untrusted-extensibility.test.ts`)
+- [ ] Real-world scenario from [S04] E11 reproduced (Postgres MCP + Pint hook) and logged ⛔ owner — requires local Postgres + PHP/Pint
+- [x] Tracker updated — 2026-12-15 · antigravity
 
 ---
 
@@ -1671,6 +1671,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-15 | 6.3 | antigravity | Custom slash commands (`core/src/command/index.ts`): user/project discovery with `ns:name` subfolders, front-matter (`description`, `agent`, `model`, `argument-hint`), `$ARGUMENTS`/`$1..$9`/permission-gated `` !`cmd` `` (blocked in untrusted folders without confirmation)/`@file`, `CoreAPI.listCommands`, `docs/user/write-a-command.md`; changeset added. | Windows/Linux pending D16. Next: Task 6.4 |
 | 2026-12-15 | 6.4 | antigravity | `McpManager` (`mcp/manager.ts`, `mcp/transport.ts`): stdio + Streamable HTTP (+ SSE deprecation warning), 2026-07-28 with 2025-11-25 fallback, lazy connect, 3× retry, `mcp.status` events, `mcp__<server>__<tool>` + 1,024-char cap + allow-list + >40 warning + untrusted project blocking, `CoreAPI.mcpStatus`, `samcode mcp add|list|remove`, `/mcp`, `docs/user/mcp-servers.md`, schema updated; changeset added. | Windows/Linux pending D16. Next: Task 6.5 |
 | 2026-12-15 | 6.5 | antigravity | `HookRunner` (`hooks/runner.ts`): all 7 lifecycle events, JSON stdin + `SAMCODE_*` env vars, `match` regex, 60 s timeout, exit 0 `{context}` / exit 2 block / non-zero warn, untrusted-folder project hook blocking, wired into `AgentRunner` & `dispatchTools`, `docs/user/hooks-cookbook.md`; changeset added. | Windows/Linux pending D16. Next: Task 6.6 |
+| 2026-12-15 | 6.6 + Phase 6 | antigravity | `SkillRegistry` + `loadSkills` (`skills/index.ts`) & `skill` tool (`tool/skill/index.ts`) wired into `ContextBuilder`/`AgentRunner`/`session-core.ts`; untrusted-folder E2E security test (`core/test/security/untrusted-extensibility.test.ts`). All 6 Phase 6 tasks complete on macOS (101 test files, 1204 tests green, typecheck/lint/depcruise clean). | Open Phase 6 exit gate item for owner: real-world Postgres MCP + Pint hook scenario; eval pending (Phase 8); Windows/Linux pending D16. |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

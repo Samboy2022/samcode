@@ -31,6 +31,7 @@ import { type ReasoningEffort, reasoningOptions } from '../provider/reasoning.js
 import { classifyError, type RetryOptions, withRetry } from '../provider/retry.js';
 import type { Session } from '../session/session.js';
 import { generateSessionTitle } from '../session/title.js';
+import type { SkillRegistry } from '../skills/index.js';
 import type { ShellConfig } from '../tool/bash/shell.js';
 import { defaultTools, ToolRegistry } from '../tool/registry.js';
 import { isSamCodeError, SamCodeError } from '../util/errors.js';
@@ -100,6 +101,8 @@ export interface AgentRunnerOptions {
   agents?: AgentRegistry;
   /** Lifecycle shell hooks ([S12] §4, Task 6.5). */
   hooks?: HookRunner;
+  /** Discovered SKILL.md skills ([S12] §5, Task 6.6). */
+  skills?: SkillRegistry;
 }
 
 export interface TurnResult {
@@ -544,6 +547,7 @@ export class AgentRunner {
         ...(info ? { modelInfo: info } : {}),
         messages: history,
         ...(combinedRules ? { rulesText: combinedRules } : {}),
+        ...(o.skills ? { skills: o.skills.index() } : {}),
         ...(agentDef && !agentDef.builtIn ? { customIdentity: agentDef.prompt } : {}),
         prunedCallIds: session.prunedCallIds,
         turnId,
