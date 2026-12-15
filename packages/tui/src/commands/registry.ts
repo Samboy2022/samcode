@@ -70,7 +70,7 @@ export interface CommandContext {
   /** A read-only text dialog (help, keys, cost, status, permissions). */
   showInfo: (title: string, body: string) => void;
   snapshot: () => CommandSnapshot;
-  client: Pick<CoreAPI, 'getConfig' | 'listProviders' | 'mcpStatus'>;
+  client: Pick<CoreAPI, 'getConfig' | 'listProviders' | 'mcpStatus' | 'compact'>;
   host?: HostInfo;
   newSession: () => Promise<void>;
   exit: () => void;

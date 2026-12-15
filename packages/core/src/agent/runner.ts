@@ -9,7 +9,9 @@ import type { LanguageModel } from 'ai';
 import type { Message, ModelInfo, ModelRef, PermissionAnswer, Usage, UserInput } from '../api/types.js';
 import type { EventBus } from '../bus/bus.js';
 import type { CheckpointStore } from '../checkpoint/store.js';
-import { ContextBuilder } from '../context/builder.js';
+import { ContextBuilder, messagesAfterCompaction } from '../context/builder.js';
+import type { Compactor } from '../context/compactor.js';
+import { estimateActiveTokens } from '../context/compactor.js';
 import { MentionResolver } from '../context/mentions.js';
 import type { RulesLoader } from '../context/rules.js';
 import { TokenEstimator } from '../context/tokens.js';
@@ -74,6 +76,8 @@ export interface AgentRunnerOptions {
   fetch?: typeof globalThis.fetch;
   /** Per-model calibrated token estimator ([S07] §9, Task 5.4). */
   tokens?: TokenEstimator;
+  /** Auto-compaction and overflow recovery ([S07] §5, Task 5.5). */
+  compactor?: Compactor;
 }
 
 export interface TurnResult {
@@ -186,6 +190,17 @@ export class AgentRunner {
       };
       for (;;) {
         if (overBudget()) return finishTurn('budget_exceeded', undefined, 'budget');
+        // Auto-compaction before the step when context usage reaches threshold ([S07] §1, §5).
+        if (o.compactor) {
+          const active = messagesAfterCompaction(session.messages);
+          const info = o.modelInfo?.(model);
+          const est = Math.ceil(
+            estimateActiveTokens(active, session.prunedCallIds, info?.family) * this.#tokens.factor(model),
+          );
+          if (o.compactor.shouldCompact(est, model)) {
+            await o.compactor.compact(session, { signal });
+          }
+        }
         steps++;
         // The assistant message is added on its first content, so a fallback switch (and its note)
         // comes before it and the message records the model that actually answered.
@@ -230,9 +245,15 @@ export class AgentRunner {
             if (isSamCodeError(err)) throw err;
             const cls = classifyError(err);
             const provider = parseModelRef(ref)?.provider ?? ref;
-            if (cls.kind === 'context-length' && !contextRetried && o.onContextOverflow) {
+            const compactor = o.compactor;
+            const overflowHandler =
+              o.onContextOverflow ??
+              (compactor
+                ? (s: Session) => compactor.compact(s, { forceSummary: true, signal }).then(() => {})
+                : undefined);
+            if (cls.kind === 'context-length' && !contextRetried && overflowHandler) {
               contextRetried = true;
-              await o.onContextOverflow(session);
+              await overflowHandler(session);
               continue;
             }
             if (cls.kind === 'auth') {
@@ -423,6 +444,7 @@ export class AgentRunner {
         ...(info ? { modelInfo: info } : {}),
         messages: history,
         ...(combinedRules ? { rulesText: combinedRules } : {}),
+        prunedCallIds: session.prunedCallIds,
         signal,
       });
       instructions = built.instructions;

@@ -234,7 +234,7 @@ Update this table whenever a task changes state (R10).
 | 2 — Providers & core loop | M1 | 10 | 6 | 🟨 | 2026-12-14 | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 12 | 🟨 (macOS done; 3-OS runs + CODEOWNERS approvals open, D16) | 2026-12-14 | |
 | 4 — TUI, themes & settings | M3 | 12 | 12 | ✅ (closed at the owner's request; not verified: no-flicker 4.2 AC2, wizard timing 4.10 AC3, prototype check #17) | 2026-12-14 | 2026-12-15 |
-| 5 — Context & sessions → **public beta** | M4 | 8 | 4 | 🟨 | 2026-12-15 | |
+| 5 — Context & sessions → **public beta** | M4 | 8 | 5 | 🟨 | 2026-12-15 | |
 | 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
 | 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
 | 8 — Release v1.0 | M7 | 9 | 0 | ⬜ | | |
@@ -1104,17 +1104,17 @@ Update this table whenever a task changes state (R10).
 ### Task 5.5 — S8.4 Compaction and output pruning
 **Meta:** P0 · 8 pts · Depends on 5.1, 5.4 · FRs FR-6.4, FR-6.5
 📚 **Specs:** [S04] S8.4 · [S07] §5 · [S10] §2 (`compaction`, `smallModel`) · [S13] §1 (`compaction` record)
-- [ ] `context/compactor.ts`: trigger at threshold (0.85 default) or `/compact [focus]`
-- [ ] Step 1 pruning: outputs of `read`/`grep`/`bash` older than last 3 turns → `[output pruned — re-run if needed]`; skip summary if ≥ 20 % freed
-- [ ] Step 2 summary with `smallModel`: goal, decisions, files changed, state, todos, errors, preferences
-- [ ] Keep last `keepRecentTurns` (2) intact; write `compaction` part + record; originals stay in log for `/rewind`
-- [ ] `compaction.started|completed` events with tokens before/after
-- [ ] Hook the "context length exceeded → force compaction, retry once" path from Task 2.8
-- [ ] AC tests 1–4
+- [x] `context/compactor.ts`: trigger at threshold (0.85 default) or `/compact [focus]` — 2026-12-15 · antigravity
+- [x] Step 1 pruning: outputs of `read`/`grep`/`bash` older than last 3 turns → `[output pruned — re-run if needed]`; skip summary if ≥ 20 % freed — 2026-12-15 · antigravity
+- [x] Step 2 summary with `smallModel`: goal, decisions, files changed, state, todos, errors, preferences — 2026-12-15 · antigravity
+- [x] Keep last `keepRecentTurns` (2) intact; write `compaction` part + record; originals stay in log for `/rewind` — 2026-12-15 · antigravity
+- [x] `compaction.started|completed` events with tokens before/after — 2026-12-15 · antigravity
+- [x] Hook the "context length exceeded → force compaction, retry once" path from Task 2.8 — 2026-12-15 · antigravity
+- [x] AC tests 1–4 — 2026-12-15 · antigravity
 
 **Task DoD**
-- [ ] AC tests pass · eval pending (compaction prompt) · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · eval pending (compaction prompt) · changeset — 2026-12-15 · antigravity
+- [x] Tracker + Progress log updated — 2026-12-15 · antigravity
 
 ### Task 5.6 — S2.5 Model switching and message conversion
 **Meta:** P0 · 5 pts · Depends on 2.5, 2.7 · FRs FR-5.6
@@ -1662,6 +1662,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-15 | 5.2 | antigravity | `RulesLoader` (global + project chain, `@import` depth 3 inside root, always-apply `.mdc`, 8k-token budget + `/status` warning, untrusted label, lazy nested `AGENTS.md` on `read`), `initAgentsFile` (`/init` via `explore` sub-agent), `#` memory append + `/memory` (`$EDITOR`) wired in core/CLI/TUI; changeset added. | Windows/Linux pending D16. Next: Task 5.3 |
 | 2026-12-15 | 5.3 | antigravity | `MentionResolver` (`@file`, `@file#L10-40`, `@dir/`, `@https://…` with permission checks, 2,000-line cap, protected-file read gating, vision-only image attachments + warnings) wired into `AgentRunner`; changeset added. | Windows/Linux pending D16. Next: Task 5.4 |
 | 2026-12-15 | 5.4 | antigravity | `TokenEstimator` (`estimateOpenAiTokens` for gpt, `chars/3.6` otherwise, per-model EMA correction factor calibrated after each step), `effectiveContextWindow` (`context - maxOutput`) wired into TUI status bar + `compaction.completed` tokensBefore/tokensAfter; changeset added. | Windows/Linux pending D16. Next: Task 5.5 |
+| 2026-12-15 | 5.5 | antigravity | `Compactor` (two-stage: prune old `read`/`grep`/`bash` outputs > 3 turns old, skip summary if ≥ 20 % freed; else summarise older turns with `smallModel` keeping last 2 turns + preserving originals for `/rewind`), `compaction.started|completed` with tokensBefore/tokensAfter, `CoreAPI.compact` + `/compact`, `AgentRunner` auto-threshold + context-length-exceeded retry hook; changeset added. | Eval pending (Phase 8); Windows/Linux pending D16. Next: Task 5.6 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

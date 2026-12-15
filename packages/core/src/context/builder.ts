@@ -46,6 +46,8 @@ export interface BuildContextInput {
   skills?: readonly SkillIndexEntry[];
   /** Optional custom message converter (Task 5.6 `provider/convert.ts`). */
   convertMessages?: (messages: readonly Message[], modelInfo?: ModelInfo, modelRef?: ModelRef) => ModelMessage[];
+  /** Tool call IDs whose outputs were pruned by `Compactor`. */
+  prunedCallIds?: ReadonlySet<string>;
   signal?: AbortSignal;
 }
 
@@ -153,7 +155,10 @@ export class ContextBuilder {
     const activeHistory = messagesAfterCompaction(input.messages);
     const rawMessages = input.convertMessages
       ? input.convertMessages(activeHistory, input.modelInfo, input.modelRef)
-      : toModelMessages(activeHistory, { vision: input.modelInfo?.capabilities.vision ?? false });
+      : toModelMessages(activeHistory, {
+          vision: input.modelInfo?.capabilities.vision ?? false,
+          ...(input.prunedCallIds ? { prunedCallIds: input.prunedCallIds } : {}),
+        });
 
     const messages = anthropicCaching ? applyLastUserCacheBreakpoint(rawMessages) : rawMessages;
     return { instructions, messages, sections, anthropicCaching };

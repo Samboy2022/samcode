@@ -74,6 +74,8 @@ export class Session {
   readonly loadedRuleDirs = new Set<string>();
   /** Formatted nested `AGENTS.md` blocks discovered lazily on `read` calls. Runtime only. */
   readonly nestedRules: string[] = [];
+  /** Tool call IDs whose outputs were pruned by `Compactor` ([S07] §5). Originals stay in log for `/rewind`. */
+  readonly prunedCallIds = new Set<string>();
   readonly turn: TurnStateMachine;
   readonly #deps: SessionDeps;
   /** What each file looked like when it was last read ([S08] §2.1 stale-read check). Not persisted (D23). */
@@ -175,6 +177,31 @@ export class Session {
       createdAt: this.#now(),
       agent,
       parts: [{ type: 'text', text }],
+    });
+  }
+
+  /** Record a compaction summary message and its `compaction` JSONL record ([S13] §1, [S07] §5). */
+  recordCompaction(opts: {
+    summaryMessageId: string;
+    summary: string;
+    replacedMessageIds: string[];
+    createdAt: string;
+    agent: string;
+    model?: ModelRef;
+  }): void {
+    this.addMessage({
+      id: opts.summaryMessageId,
+      sessionId: this.id,
+      role: 'assistant',
+      createdAt: opts.createdAt,
+      agent: opts.agent,
+      ...(opts.model ? { model: opts.model } : {}),
+      parts: [{ type: 'compaction', summary: opts.summary, replacedMessageIds: [...opts.replacedMessageIds] }],
+    });
+    this.#record({
+      kind: 'compaction',
+      summaryMessageId: opts.summaryMessageId,
+      replaced: [...opts.replacedMessageIds],
     });
   }
 

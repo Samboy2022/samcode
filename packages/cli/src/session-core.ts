@@ -12,6 +12,7 @@ import {
   BudgetGuard,
   builtinRules,
   CheckpointStore,
+  Compactor,
   type ConfigService,
   CostTracker,
   defaultTools,
@@ -135,6 +136,19 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
     ...(config.instructions ? { extraPaths: config.instructions } : {}),
     trusted,
   });
+  const compactor = new Compactor({
+    models: registry,
+    modelInfo: (ref) => catalog.get(ref),
+    bus,
+    config: {
+      ...(config.compaction?.auto !== undefined ? { enabled: config.compaction.auto } : {}),
+      ...(config.compaction?.threshold !== undefined ? { threshold: config.compaction.threshold } : {}),
+      ...(config.compaction?.keepRecentTurns !== undefined
+        ? { keepRecentTurns: config.compaction.keepRecentTurns }
+        : {}),
+      ...(config.smallModel ? { smallModel: config.smallModel as ModelRef } : {}),
+    },
+  });
   const runner = new AgentRunner({
     models: registry,
     // Rules: built-in defaults + config layers (untrusted project layers stricter-only) + flags.
@@ -169,6 +183,7 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
     ...(config.budget ? { budget: new BudgetGuard(config.budget, { tracker }) } : {}),
     ...(checkpoints ? { checkpoints } : {}),
     rulesLoader,
+    compactor,
   });
   const model = config.model as ModelRef | undefined;
   const client = new InProcessCoreClient({
@@ -182,6 +197,7 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
     ...(model ? { defaultModel: model } : {}),
     ...(permissionBroker ? { permissionBroker } : {}),
     ...(questionBroker ? { questionBroker } : {}),
+    compactor,
   });
   return {
     client,

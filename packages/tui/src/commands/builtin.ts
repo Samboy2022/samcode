@@ -85,7 +85,21 @@ export const BUILTIN_COMMANDS: readonly SlashCommand[] = [
       }
     },
   },
-  { name: 'compact', description: 'command.compact.desc', args: '[focus]', later: '5.5' },
+  {
+    name: 'compact',
+    description: 'command.compact.desc',
+    args: '[focus]',
+    run: async (args, ctx) => {
+      const sid = ctx.snapshot().sessionId;
+      if (!sid) return ctx.note('No active session to compact.', 'warning');
+      ctx.note('Compacting conversation…', 'info');
+      try {
+        await ctx.client.compact(sid, args || undefined);
+      } catch (err) {
+        ctx.note((err as Error).message ?? String(err), 'error');
+      }
+    },
+  },
   { name: 'resume', description: 'command.resume.desc', run: (_a, ctx) => ctx.openPicker('sessions') },
   { name: 'rename', description: 'command.rename.desc', args: '<title>', later: '5.7' },
   { name: 'export', description: 'command.export.desc', args: '[md|json] [path]', later: '5.7' },

@@ -9,6 +9,8 @@ function toolInput(part: ToolCallPart): unknown {
 export interface HistoryOptions {
   /** The model can read images; otherwise image attachments are replaced by a note. */
   vision?: boolean;
+  /** Tool call IDs whose outputs were pruned by `Compactor` ([S07] §5). */
+  prunedCallIds?: ReadonlySet<string>;
 }
 
 export function wrapToolOutput(text: string): string {
@@ -16,6 +18,9 @@ export function wrapToolOutput(text: string): string {
 }
 
 function toolOutput(part: ToolCallPart, o: HistoryOptions) {
+  if (o.prunedCallIds?.has(part.callId)) {
+    return { type: 'text' as const, value: wrapToolOutput('[output pruned — re-run if needed]') };
+  }
   if (part.state === 'completed' && part.attachments?.length) {
     if (!o.vision) {
       return {

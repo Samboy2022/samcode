@@ -96,6 +96,22 @@ export {
   usesAnthropicCaching,
 } from './context/builder.js';
 export {
+  buildCompactionPrompt,
+  type CompactOptions,
+  Compactor,
+  type CompactorConfig,
+  type CompactorOptions,
+  type CompactResult,
+  DEFAULT_COMPACTION_THRESHOLD,
+  DEFAULT_KEEP_RECENT_TURNS,
+  estimateActiveTokens,
+  PRUNE_KEEP_RECENT_TURNS,
+  PRUNE_SUFFICIENT_SHARE,
+  PRUNED_OUTPUT_PLACEHOLDER,
+  pruneOldToolOutputs,
+  turnStartIndices,
+} from './context/compactor.js';
+export {
   buildEnvironmentBlock,
   buildFileTree,
   type EnvironmentOptions,

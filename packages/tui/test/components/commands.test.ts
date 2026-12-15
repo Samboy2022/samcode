@@ -31,6 +31,7 @@ function ctx() {
       getConfig: async () => ({}),
       listProviders: async () => [],
       mcpStatus: async () => [],
+      compact: async () => {},
     },
     exit: vi.fn(),
   };
@@ -153,7 +154,7 @@ describe('/ menu suggestions', () => {
     expect(names('/')).toHaveLength(28);
     expect(names('/m')).toEqual(['model', 'memory', 'mcp']);
     expect(names('/lo')).toEqual(['login', 'logout']);
-    expect(names('/c')).toEqual(['cost', 'new', 'compact', 'commit']);
+    expect(names('/c')).toEqual(['cost', 'compact', 'new', 'commit']);
     expect(names('/e')).toEqual(['quit', 'export']);
     expect(names('/zzz')).toEqual([]);
   });

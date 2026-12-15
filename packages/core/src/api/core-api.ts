@@ -11,6 +11,7 @@ import type { AgentRunner, TurnResult } from '../agent/runner.js';
 import { EventBus } from '../bus/bus.js';
 import type { EventFilter, SamCodeEvent, Unsubscribe } from '../bus/events.js';
 import type { ConfigService } from '../config/service.js';
+import type { Compactor } from '../context/compactor.js';
 import type { PermissionBroker } from '../permission/broker.js';
 import type { TrustState, TrustStore } from '../permission/trust.js';
 import type { ModelCatalog } from '../provider/catalog.js';
@@ -86,6 +87,8 @@ export interface InProcessCoreClientOptions {
   config?: ConfigService;
   /** Pending `ask_user` questions (Task 3.10); pass its `ask`/`cancel` to the runner too. */
   questionBroker?: QuestionBroker;
+  /** Conversation compactor (Task 5.5). */
+  compactor?: Compactor;
 }
 
 function notImplemented(method: string, task: string): never {
@@ -209,8 +212,10 @@ export class InProcessCoreClient implements CoreAPI {
   ): Promise<void> {
     return notImplemented('rewind', '5.8');
   }
-  async compact(_sessionId: string, _focus?: string): Promise<void> {
-    return notImplemented('compact', '5.5');
+  async compact(sessionId: string, focus?: string): Promise<void> {
+    const compactor = this.#o.compactor ?? notImplemented('compact', '5.5');
+    const session = this.#sessions('compact').load(sessionId);
+    await compactor.compact(session, { ...(focus ? { focus } : {}), forceSummary: true });
   }
   /**
    * Switch the session's model for its next turns (`/model`). The basic switch (Task 4.2); history
