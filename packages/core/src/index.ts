@@ -229,6 +229,12 @@ export {
   type RefreshResult,
 } from './provider/catalog.js';
 export {
+  type ConvertOptions,
+  convertToModelMessages,
+  IMAGE_OMITTED_NOTE,
+  normalizeToolCallId,
+} from './provider/convert.js';
+export {
   configModelInfo,
   guessFamily,
   isPriceUnknown,

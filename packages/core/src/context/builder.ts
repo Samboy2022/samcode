@@ -12,9 +12,9 @@
  *   7. History (messages after the last compaction) <-- Anthropic cacheControl breakpoint on last user message
  */
 import type { ModelMessage, SystemModelMessage } from 'ai';
-import { toModelMessages } from '../agent/history.js';
 import { promptForAgent, promptForFamily, TOOL_USAGE_GUIDE } from '../agent/prompts/index.js';
 import type { Message, ModelInfo, ModelRef } from '../api/types.js';
+import { convertToModelMessages } from '../provider/convert.js';
 import { parseModelRef } from '../provider/model-ref.js';
 import type { ShellConfig } from '../tool/bash/shell.js';
 import { buildEnvironmentBlock } from './environment.js';
@@ -155,8 +155,9 @@ export class ContextBuilder {
     const activeHistory = messagesAfterCompaction(input.messages);
     const rawMessages = input.convertMessages
       ? input.convertMessages(activeHistory, input.modelInfo, input.modelRef)
-      : toModelMessages(activeHistory, {
-          vision: input.modelInfo?.capabilities.vision ?? false,
+      : convertToModelMessages(activeHistory, {
+          targetRef: input.modelRef,
+          ...(input.modelInfo ? { targetInfo: input.modelInfo } : {}),
           ...(input.prunedCallIds ? { prunedCallIds: input.prunedCallIds } : {}),
         });
 

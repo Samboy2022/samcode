@@ -11,7 +11,8 @@ import type { AgentRunner, TurnResult } from '../agent/runner.js';
 import { EventBus } from '../bus/bus.js';
 import type { EventFilter, SamCodeEvent, Unsubscribe } from '../bus/events.js';
 import type { ConfigService } from '../config/service.js';
-import type { Compactor } from '../context/compactor.js';
+import { messagesAfterCompaction } from '../context/builder.js';
+import { type Compactor, estimateActiveTokens, pruneOldToolOutputs } from '../context/compactor.js';
 import type { PermissionBroker } from '../permission/broker.js';
 import type { TrustState, TrustStore } from '../permission/trust.js';
 import type { ModelCatalog } from '../provider/catalog.js';
@@ -218,8 +219,9 @@ export class InProcessCoreClient implements CoreAPI {
     await compactor.compact(session, { ...(focus ? { focus } : {}), forceSummary: true });
   }
   /**
-   * Switch the session's model for its next turns (`/model`). The basic switch (Task 4.2); history
-   * conversion between providers and smaller windows arrive with Task 5.6.
+   * Switch the session's model mid-session ([S09] §5, Task 5.6).
+   * If the new model has a smaller context window than the active history, prune old tool outputs
+   * first and run compaction if still over threshold.
    */
   async setModel(sessionId: string, model: ModelRef): Promise<void> {
     if (!/^[^/\s]+\/\S+$/.test(model)) {
@@ -227,7 +229,20 @@ export class InProcessCoreClient implements CoreAPI {
         hint: 'Use provider/model-id, e.g. openrouter/deepseek/deepseek-v4-flash.',
       });
     }
-    this.#sessions('setModel').load(sessionId).setMeta({ model });
+    const session = this.#sessions('setModel').load(sessionId);
+    session.setMeta({ model });
+    const info = this.#catalog?.get(model);
+    if (info && this.#o.compactor) {
+      const active = messagesAfterCompaction(session.messages);
+      const before = estimateActiveTokens(active, session.prunedCallIds, info.family);
+      if (this.#o.compactor.shouldCompact(before, model)) {
+        pruneOldToolOutputs(session, active);
+        const afterPrune = estimateActiveTokens(active, session.prunedCallIds, info.family);
+        if (this.#o.compactor.shouldCompact(afterPrune, model)) {
+          await this.#o.compactor.compact(session, { forceSummary: true });
+        }
+      }
+    }
   }
   async setAgent(_sessionId: string, _agent: string): Promise<void> {
     return notImplemented('setAgent', '6.1');

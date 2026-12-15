@@ -234,7 +234,7 @@ Update this table whenever a task changes state (R10).
 | 2 — Providers & core loop | M1 | 10 | 6 | 🟨 | 2026-12-14 | |
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 12 | 🟨 (macOS done; 3-OS runs + CODEOWNERS approvals open, D16) | 2026-12-14 | |
 | 4 — TUI, themes & settings | M3 | 12 | 12 | ✅ (closed at the owner's request; not verified: no-flicker 4.2 AC2, wizard timing 4.10 AC3, prototype check #17) | 2026-12-14 | 2026-12-15 |
-| 5 — Context & sessions → **public beta** | M4 | 8 | 5 | 🟨 | 2026-12-15 | |
+| 5 — Context & sessions → **public beta** | M4 | 8 | 6 | 🟨 | 2026-12-15 | |
 | 6 — Extensibility | M5 | 6 | 0 | ⬜ | | |
 | 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
 | 8 — Release v1.0 | M7 | 9 | 0 | ⬜ | | |
@@ -1119,17 +1119,17 @@ Update this table whenever a task changes state (R10).
 ### Task 5.6 — S2.5 Model switching and message conversion
 **Meta:** P0 · 5 pts · Depends on 2.5, 2.7 · FRs FR-5.6
 📚 **Specs:** [S04] S2.5 · [S09] §5
-- [ ] `provider/convert.ts`: `toModelMessages(session, model)`
-- [ ] Drop reasoning parts across providers; keep for same provider (signatures)
-- [ ] Images → `[image omitted: model has no vision]` for non-vision models
-- [ ] Normalise tool-call ids to provider constraints
-- [ ] Smaller window → prune old outputs, then compaction
-- [ ] `CoreAPI.setModel` mid-session
-- [ ] AC tests 1–3
+- [x] `provider/convert.ts`: `toModelMessages(session, model)` — 2026-12-15 · antigravity
+- [x] Drop reasoning parts across providers; keep for same provider (signatures) — 2026-12-15 · antigravity
+- [x] Images → `[image omitted: model has no vision]` for non-vision models — 2026-12-15 · antigravity
+- [x] Normalise tool-call ids to provider constraints — 2026-12-15 · antigravity
+- [x] Smaller window → prune old outputs, then compaction — 2026-12-15 · antigravity
+- [x] `CoreAPI.setModel` mid-session — 2026-12-15 · antigravity
+- [x] AC tests 1–3 — 2026-12-15 · antigravity
 
 **Task DoD**
-- [ ] AC tests pass · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · changeset — 2026-12-15 · antigravity
+- [x] Tracker + Progress log updated — 2026-12-15 · antigravity
 
 ### Task 5.7 — S9.1 Resume, continue, rename, export
 **Meta:** P0 · 5 pts · Depends on 2.7, 4.7 · FRs FR-1.2, FR-9.2, FR-15.3
@@ -1663,6 +1663,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-15 | 5.3 | antigravity | `MentionResolver` (`@file`, `@file#L10-40`, `@dir/`, `@https://…` with permission checks, 2,000-line cap, protected-file read gating, vision-only image attachments + warnings) wired into `AgentRunner`; changeset added. | Windows/Linux pending D16. Next: Task 5.4 |
 | 2026-12-15 | 5.4 | antigravity | `TokenEstimator` (`estimateOpenAiTokens` for gpt, `chars/3.6` otherwise, per-model EMA correction factor calibrated after each step), `effectiveContextWindow` (`context - maxOutput`) wired into TUI status bar + `compaction.completed` tokensBefore/tokensAfter; changeset added. | Windows/Linux pending D16. Next: Task 5.5 |
 | 2026-12-15 | 5.5 | antigravity | `Compactor` (two-stage: prune old `read`/`grep`/`bash` outputs > 3 turns old, skip summary if ≥ 20 % freed; else summarise older turns with `smallModel` keeping last 2 turns + preserving originals for `/rewind`), `compaction.started|completed` with tokensBefore/tokensAfter, `CoreAPI.compact` + `/compact`, `AgentRunner` auto-threshold + context-length-exceeded retry hook; changeset added. | Eval pending (Phase 8); Windows/Linux pending D16. Next: Task 5.6 |
+| 2026-12-15 | 5.6 | antigravity | `provider/convert.ts` (`convertToModelMessages`, `normalizeToolCallId`): drops reasoning across providers (keeps same-provider + signatures), replaces images with `[image omitted: model has no vision]` for non-vision models, normalises tool-call IDs per provider, wired into `ContextBuilder`; `CoreAPI.setModel` prunes old outputs + compacts on smaller context windows; changeset added. | Windows/Linux pending D16. Next: Task 5.7 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

@@ -9,6 +9,7 @@
  *    while preserving original messages in the log for `/rewind`.
  */
 import type { LanguageModel } from 'ai';
+import { PRUNED_OUTPUT_PLACEHOLDER } from '../agent/history.js';
 import type { Message, ModelInfo, ModelRef, TodoItem, ToolCallPart } from '../api/types.js';
 import type { EventBus } from '../bus/bus.js';
 import type { Session } from '../session/session.js';
@@ -16,7 +17,7 @@ import { newId } from '../util/id.js';
 import { messagesAfterCompaction } from './builder.js';
 import { contextUsageRatio, estimateMessagesTokens, estimateTextTokens } from './tokens.js';
 
-export const PRUNED_OUTPUT_PLACEHOLDER = '[output pruned — re-run if needed]';
+export { PRUNED_OUTPUT_PLACEHOLDER };
 export const DEFAULT_COMPACTION_THRESHOLD = 0.85;
 export const DEFAULT_KEEP_RECENT_TURNS = 2;
 export const PRUNE_KEEP_RECENT_TURNS = 3;

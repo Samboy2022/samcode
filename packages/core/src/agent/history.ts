@@ -13,13 +13,15 @@ export interface HistoryOptions {
   prunedCallIds?: ReadonlySet<string>;
 }
 
+export const PRUNED_OUTPUT_PLACEHOLDER = '[output pruned — re-run if needed]';
+
 export function wrapToolOutput(text: string): string {
   return `<tool_output>\n${text}\n</tool_output>`;
 }
 
 function toolOutput(part: ToolCallPart, o: HistoryOptions) {
   if (o.prunedCallIds?.has(part.callId)) {
-    return { type: 'text' as const, value: wrapToolOutput('[output pruned — re-run if needed]') };
+    return { type: 'text' as const, value: wrapToolOutput(PRUNED_OUTPUT_PLACEHOLDER) };
   }
   if (part.state === 'completed' && part.attachments?.length) {
     if (!o.vision) {
