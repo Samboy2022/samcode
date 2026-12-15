@@ -18,6 +18,9 @@ import {
   CostTracker,
   defaultTools,
   EventBus,
+  type HookEntry,
+  type HookEventName,
+  HookRunner,
   InProcessCoreClient,
   loadCustomAgents,
   loadCustomCommands,
@@ -192,6 +195,32 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
     ...(ctx.fetch ? { fetch: ctx.fetch } : {}),
     onWarning: (m) => ctx.warn?.(`warning: ${m}\n`),
   });
+  const projectHookCommands = new Set(
+    configService
+      .layers()
+      .filter((l) => l.name === 'project' || l.name === 'projectLocal')
+      .flatMap((l) =>
+        Object.values((l.config.hooks as Record<string, { command: string }[]> | undefined) ?? {})
+          .flat()
+          .map((h) => h.command),
+      ),
+  );
+  const hookMap: Partial<Record<HookEventName, HookEntry[]>> = {};
+  for (const [ev, list] of Object.entries(config.hooks ?? {})) {
+    if (!list) continue;
+    hookMap[ev as HookEventName] = list.map((h) => ({
+      command: h.command,
+      ...(h.match ? { match: h.match } : {}),
+      ...(h.timeoutMs ? { timeoutMs: h.timeoutMs } : {}),
+      ...(h.blocking !== undefined ? { blocking: h.blocking } : {}),
+      fromProject: projectHookCommands.has(h.command),
+    }));
+  }
+  const hooks = new HookRunner({
+    hooks: hookMap,
+    trusted,
+    onWarning: (m) => ctx.warn?.(`warning: ${m}\n`),
+  });
   const runner = new AgentRunner({
     models: registry,
     // Rules: built-in defaults + config layers (untrusted project layers stricter-only) + flags.
@@ -226,6 +255,7 @@ export function buildSessionCore(ctx: CliContext, o: SessionCoreOptions): Sessio
     ...(config.smallModel ? { smallModel: config.smallModel as ModelRef } : {}),
     autoTitle: o.interactive,
     agents,
+    hooks,
   });
   const model = config.model as ModelRef | undefined;
   const customCommands = loadCustomCommands({ projectDir: o.projectDir, configDir: paths.config });

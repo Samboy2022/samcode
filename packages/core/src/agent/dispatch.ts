@@ -7,6 +7,7 @@
 import type { PermissionAnswer, ToolCallPart } from '../api/types.js';
 import type { EventBus } from '../bus/bus.js';
 import type { CheckpointStore } from '../checkpoint/store.js';
+import type { HookRunner } from '../hooks/runner.js';
 import type { PermissionEngine } from '../permission/engine.js';
 import type { Session } from '../session/session.js';
 import { NO_USER_ANSWER } from '../tool/ask_user/index.js';
@@ -38,6 +39,8 @@ export interface DispatchContext {
   /** The turn's agent; whole-tree snapshots before bash only in `build` ([S08] §4). */
   agent?: string;
   checkpoints?: CheckpointStore;
+  /** Shell hooks (`pre_tool` / `post_tool`, [S12] §4, Task 6.5). */
+  hooks?: HookRunner;
   cwd: string;
   tools: ToolRegistry;
   permissions: PermissionEngine;
@@ -288,6 +291,20 @@ async function execute(ctx: DispatchContext, p: Prepared): Promise<void> {
   ctx.bus?.emit('tool.started', { messageId: ctx.messageId, callId: p.call.callId }, { sessionId: ctx.session.id });
   try {
     await checkpoint(ctx, p, tool);
+    const filePaths = (tool.affectedPaths?.(p.input) ?? []).map((f) => resolvePath(ctx.cwd, f));
+    if (ctx.hooks) {
+      const pre = await ctx.hooks.run(
+        'pre_tool',
+        { sessionId: ctx.session.id, cwd: ctx.cwd, tool: tool.name, input: p.input, filePaths },
+        ctx.signal,
+      );
+      if (pre.blocked) {
+        return finish(ctx, p, {
+          state: 'denied',
+          output: `Blocked by hook: ${pre.reason ?? 'pre_tool hook blocked'}`,
+        });
+      }
+    }
     const result = await tool.execute(p.input, {
       session: ctx.session,
       cwd: ctx.cwd,
@@ -308,6 +325,15 @@ async function execute(ctx: DispatchContext, p: Prepared): Promise<void> {
       ...(Object.keys(meta).length ? { meta } : {}),
       ...(result.attachments?.length ? { attachments: result.attachments } : {}),
     });
+    if (ctx.hooks) {
+      await ctx.hooks
+        .run(
+          'post_tool',
+          { sessionId: ctx.session.id, cwd: ctx.cwd, tool: tool.name, input: p.input, output, filePaths },
+          ctx.signal,
+        )
+        .catch(() => undefined);
+    }
   } catch (err) {
     if (ctx.signal.aborted) return finish(ctx, p, { state: 'cancelled', output: 'Cancelled by the user.' });
     finish(ctx, p, { state: 'failed', output: `Error: ${(err as Error).message}`, error: (err as Error).message });

@@ -17,6 +17,7 @@ import type { RulesLoader } from '../context/rules.js';
 import { TokenEstimator } from '../context/tokens.js';
 import { type BudgetGuard, budgetNote } from '../cost/budget.js';
 import type { CostTracker } from '../cost/tracker.js';
+import type { HookRunner } from '../hooks/runner.js';
 import {
   type PermissionCheck,
   type PermissionDecision,
@@ -97,6 +98,8 @@ export interface AgentRunnerOptions {
   autoTitle?: boolean;
   /** Built-in + custom agents ([S07] §2, Task 6.1). */
   agents?: AgentRegistry;
+  /** Lifecycle shell hooks ([S12] §4, Task 6.5). */
+  hooks?: HookRunner;
 }
 
 export interface TurnResult {
@@ -208,6 +211,31 @@ export class AgentRunner {
       });
     };
     await addUser(input.parts);
+    if (o.hooks) {
+      const promptText = input.parts
+        .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
+        .map((p) => p.text)
+        .join('\n');
+      const hookRes = await o.hooks.run(
+        'user_prompt',
+        { sessionId: session.id, cwd: o.cwd, prompt: promptText },
+        signal,
+      );
+      if (hookRes.blocked) {
+        session.note(`Blocked by user_prompt hook: ${hookRes.reason ?? 'blocked'}`, newId('msg'), agent);
+        session.turn.transition('done');
+        emit('turn.completed', { turnId, state: 'done', usage: { ...usage } }, sid);
+        session.turn.transition('idle');
+        session.sync();
+        return { turnId, state: 'done', usage, steps: 0 };
+      }
+      if (hookRes.addedContext.length > 0) {
+        const last = session.messages.at(-1);
+        if (last && last.role === 'user') {
+          last.parts.push({ type: 'text', text: `\n[Hook context]\n${hookRes.addedContext.join('\n')}` });
+        }
+      }
+    }
     /** Messages typed during the turn join the conversation between steps (FR-2.9, [S07] §1). */
     const drainQueuedUserMessages = async (): Promise<boolean> => {
       const queued = session.queuedInputs.splice(0);
@@ -226,6 +254,9 @@ export class AgentRunner {
       }
       session.turn.transition('idle');
       session.sync();
+      if (o.hooks) {
+        void o.hooks.run('stop', { sessionId: session.id, cwd: o.cwd }).catch(() => undefined);
+      }
       return { turnId, state, usage, steps, ...(limit ? { limit } : {}), ...(error ? { error } : {}) };
     };
 
@@ -373,6 +404,7 @@ export class AgentRunner {
               ...(o.truncateDir ? { truncateDir: o.truncateDir } : {}),
               ...(o.now ? { now: o.now } : {}),
               ...(o.checkpoints ? { checkpoints: o.checkpoints } : {}),
+              ...(o.hooks ? { hooks: o.hooks } : {}),
               onAsk: () => {
                 if (!asked) session.turn.transition('tool_pending_permission');
                 asked = true;

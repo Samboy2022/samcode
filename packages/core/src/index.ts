@@ -204,6 +204,15 @@ export {
   type UsageLine,
 } from './cost/tracker.js';
 export {
+  DEFAULT_HOOK_TIMEOUT_MS,
+  type HookEntry,
+  type HookEventName,
+  type HookPayload,
+  HookRunner,
+  type HookRunnerOptions,
+  type HookRunResult,
+} from './hooks/runner.js';
+export {
   MAX_MCP_DESCRIPTION_CHARS,
   MAX_MCP_RETRIES,
   MAX_MCP_TOOLS_WARNING,

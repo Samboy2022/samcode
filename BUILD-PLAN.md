@@ -235,7 +235,7 @@ Update this table whenever a task changes state (R10).
 | 3 — Tools, permissions & checkpoints | M2 | 12 | 12 | 🟨 (macOS done; 3-OS runs + CODEOWNERS approvals open, D16) | 2026-12-14 | |
 | 4 — TUI, themes & settings | M3 | 12 | 12 | ✅ (closed at the owner's request; not verified: no-flicker 4.2 AC2, wizard timing 4.10 AC3, prototype check #17) | 2026-12-14 | 2026-12-15 |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 8 | 🟨 (all 8 tasks done on macOS; owner beta gate items open) | 2026-12-15 | |
-| 6 — Extensibility | M5 | 6 | 4 | 🟨 | 2026-12-15 | |
+| 6 — Extensibility | M5 | 6 | 5 | 🟨 | 2026-12-15 | |
 | 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
 | 8 — Release v1.0 | M7 | 9 | 0 | ⬜ | | |
 | 9 — Post-1.0 backlog | — | 13 | 0 | ⬜ | | |
@@ -1238,15 +1238,15 @@ Update this table whenever a task changes state (R10).
 ### Task 6.5 — S11.3 Hooks
 **Meta:** P1 · 5 pts · Depends on 3.8 · FRs FR-10.3
 📚 **Specs:** [S04] S11.3 · [S12] §4 · [S07] §1, §1.1 (hook points in loop) · [S16] T3
-- [ ] `hooks/runner.ts` (`HookRunner`): events `session_start`, `user_prompt`, `pre_tool`, `post_tool`, `stop`, `notification`, `pre_compact`
-- [ ] JSON on stdin + env (`SAMCODE_EVENT`, `SAMCODE_TOOL`, `SAMCODE_FILE_PATHS`, `SAMCODE_SESSION_ID`); `match` regex; timeout 60 s
-- [ ] Exit 0 continue (+ optional `{ context }`), exit 2 block (stderr to model/user), other → warning
-- [ ] Never run project hooks in untrusted folders
-- [ ] AC tests 1–3
+- [x] `hooks/runner.ts` (`HookRunner`): events `session_start`, `user_prompt`, `pre_tool`, `post_tool`, `stop`, `notification`, `pre_compact` — 2026-12-15 · antigravity
+- [x] JSON on stdin + env (`SAMCODE_EVENT`, `SAMCODE_TOOL`, `SAMCODE_FILE_PATHS`, `SAMCODE_SESSION_ID`); `match` regex; timeout 60 s — 2026-12-15 · antigravity
+- [x] Exit 0 continue (+ optional `{ context }`), exit 2 block (stderr to model/user), other → warning — 2026-12-15 · antigravity
+- [x] Never run project hooks in untrusted folders — 2026-12-15 · antigravity
+- [x] AC tests 1–3 — 2026-12-15 · antigravity
 
 **Task DoD**
-- [ ] AC tests pass · docs "Hooks cookbook" · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · docs "Hooks cookbook" · changeset — 2026-12-15 · antigravity
+- [x] Tracker + Progress log updated — 2026-12-15 · antigravity
 
 ### Task 6.6 — S11.4 Skills
 **Meta:** P1 · 3 pts · Depends on 5.1 · FRs FR-10.4
@@ -1670,6 +1670,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-15 | 6.2 | antigravity | Custom Markdown agents (`util/frontmatter.ts`, `agent/schema.ts`): Zod validation, discovery from `~/.config/samcode/agents/` & `.samcode/agents/`, unknown key/tool warnings, untrusted project agent permission stripping, `samcode agent create` CLI command, `docs/user/write-an-agent.md`; changeset added. | Windows/Linux pending D16. Next: Task 6.3 |
 | 2026-12-15 | 6.3 | antigravity | Custom slash commands (`core/src/command/index.ts`): user/project discovery with `ns:name` subfolders, front-matter (`description`, `agent`, `model`, `argument-hint`), `$ARGUMENTS`/`$1..$9`/permission-gated `` !`cmd` `` (blocked in untrusted folders without confirmation)/`@file`, `CoreAPI.listCommands`, `docs/user/write-a-command.md`; changeset added. | Windows/Linux pending D16. Next: Task 6.4 |
 | 2026-12-15 | 6.4 | antigravity | `McpManager` (`mcp/manager.ts`, `mcp/transport.ts`): stdio + Streamable HTTP (+ SSE deprecation warning), 2026-07-28 with 2025-11-25 fallback, lazy connect, 3× retry, `mcp.status` events, `mcp__<server>__<tool>` + 1,024-char cap + allow-list + >40 warning + untrusted project blocking, `CoreAPI.mcpStatus`, `samcode mcp add|list|remove`, `/mcp`, `docs/user/mcp-servers.md`, schema updated; changeset added. | Windows/Linux pending D16. Next: Task 6.5 |
+| 2026-12-15 | 6.5 | antigravity | `HookRunner` (`hooks/runner.ts`): all 7 lifecycle events, JSON stdin + `SAMCODE_*` env vars, `match` regex, 60 s timeout, exit 0 `{context}` / exit 2 block / non-zero warn, untrusted-folder project hook blocking, wired into `AgentRunner` & `dispatchTools`, `docs/user/hooks-cookbook.md`; changeset added. | Windows/Linux pending D16. Next: Task 6.6 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md
