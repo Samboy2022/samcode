@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!specs", "!**/*.md", "!coverage", "!dist", "!schema"]
+    "includes": ["**", "!specs", "!**/*.md", "!coverage", "!dist", "!schema", "!**/.astro"]
   },
   "formatter": {
     "enabled": true,
@@ -32,7 +32,7 @@
   },
   "overrides": [
     {
-      "includes": ["**/*.config.ts", "**/*.config.cjs", "scripts/**"],
+      "includes": ["**/*.config.ts", "**/*.config.cjs", "**/*.config.mjs", "scripts/**"],
       "linter": {
         "rules": {
           "style": {

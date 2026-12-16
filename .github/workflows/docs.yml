@@ -1,0 +1,31 @@
+# Docs & Website build + deploy ([S06] §8–§9, Task 8.6 / S13.3)
+name: docs
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps/docs/**", "apps/web/**", "docs/**", "schema/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: Sync JSON Schemas into web public dir
+        run: |
+          mkdir -p apps/web/public/schema
+          cp schema/config.json schema/theme.json apps/web/public/schema/
+      - name: Build website & docs
+        run: |
+          bun --cwd apps/web run build
+          bun --cwd apps/docs run build

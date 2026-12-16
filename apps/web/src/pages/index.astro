@@ -1,0 +1,62 @@
+---
+const title = 'SamCode — The open-source coding agent that works with any model';
+const description =
+  'The open-source coding agent that works with any model — from Claude and GPT to free and local models — with a terminal UI you will love.';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <style>
+      body { font-family: system-ui, -apple-system, sans-serif; background: #0d1117; color: #e6edf3; margin: 0; line-height: 1.6; }
+      main { max-width: 900px; margin: 0 auto; padding: 4rem 1.5rem; }
+      h1 { font-size: 2.5rem; margin-bottom: 0.5rem; }
+      .brand { color: #7c3aed; }
+      pre { background: #161b22; border: 1px solid #30363d; padding: 1rem; border-radius: 8px; overflow-x: auto; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin: 2rem 0; }
+      .card { background: #161b22; border: 1px solid #30363d; padding: 1.25rem; border-radius: 8px; }
+      a { color: #58a6ff; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1><span class="brand">✦</span> SamCode</h1>
+      <p>{description}</p>
+
+      <h2>Install in one command</h2>
+      <pre><code>curl -fsSL https://samcode.dev/install | bash</code></pre>
+      <pre><code># Windows (PowerShell)
+irm https://samcode.dev/install.ps1 | iex
+
+# npm / pnpm / bun
+npm install -g @samcode-code/cli</code></pre>
+
+      <div class="grid">
+        <div class="card">
+          <h3>Any Model Provider</h3>
+          <p>Anthropic, OpenAI, Google Gemini, DeepSeek, OpenRouter (including free models), Groq, Mistral, xAI, Ollama, and any OpenAI-compatible endpoint.</p>
+        </div>
+        <div class="card">
+          <h3>Safe by Default</h3>
+          <p>Every tool call passes through a layered permission engine, compound-bash splitter, hard-deny list, folder trust, and shadow-git checkpoints with instant <code>/undo</code>.</p>
+        </div>
+        <div class="card">
+          <h3>Privacy First</h3>
+          <p>Telemetry is off by default. Keys live in your OS keychain and are redacted from logs and exports. Zero network calls on startup.</p>
+        </div>
+      </div>
+
+      <h2>Documentation &amp; Schemas</h2>
+      <ul>
+        <li><a href="/docs">Read the Documentation</a></li>
+        <li><a href="/schema/config.json">Configuration JSON Schema</a></li>
+        <li><a href="/schema/theme.json">Theme JSON Schema</a></li>
+        <li><a href="https://github.com/samcode-org/samcode">GitHub Repository (MIT)</a></li>
+      </ul>
+    </main>
+  </body>
+</html>
