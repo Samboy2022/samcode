@@ -43,9 +43,7 @@ Agent loop `core/src/agent/runner.ts` · prompts `core/src/agent/prompts/` · to
 
 ## Repository & branches
 - Remote: `origin` = https://github.com/samcode-org/samcode.git. Default branch `main`.
-- Branches are named after what they implement; each one builds on the previous (renamed from `phase-1` … `phase-7` on 2026-12-16):
-  `feat/monorepo-foundation` → `feat/providers-agent-loop` → `feat/tools-permissions-checkpoints` → `feat/tui-themes-settings` → `feat/context-sessions-memory` → `feat/agents-skills-mcp-plugins` → `feat/server-sdk-github-action` (the latest; holds all work so far).
-  GitHub still has the old `phase-1` and `phase-7` branches (PRs #2 and #3) until the owner approves renaming them there.
+- `main` holds all finished work (Phases 1–7 were fast-forwarded into it and their branches deleted on 2026-12-16). Start each new piece of work on a branch from `main`, named after the change (e.g. `feat/release-v1-readiness`), and delete it once merged.
 - **Never push, open PRs or merge unless the owner asks in that conversation.** Never force-push.
 - Several agents (Claude Code, antigravity…) may share this working tree. Run `git status` before committing, and commit only your own files.
 - Commits: `git commit -s`, Conventional Commit messages, and a changeset for user-facing changes. Maintainers also add a "Spec read receipt" and log each finished task in the BUILD-PLAN progress table.
