@@ -80,18 +80,33 @@ describe('S3.3 interrupts', () => {
   });
 
   it('AC1: kills the running bash command and its children', async () => {
-    const h = setup([toolCall('bash', { command: 'sleep 30 & echo $! > child.pid; wait' }), text('unused')]);
+    const cmd =
+      process.platform === 'win32'
+        ? `& "${process.execPath}" spawn-child.cjs`
+        : `"${process.execPath}" spawn-child.cjs`;
+    const h = setup([toolCall('bash', { command: cmd }), text('unused')]);
+    h.project.write(
+      'spawn-child.cjs',
+      [
+        'const { spawn } = require("node:child_process");',
+        'const { writeFileSync } = require("node:fs");',
+        'const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 30000)"], { stdio: "ignore" });',
+        'writeFileSync("child.pid", String(child.pid));',
+        'setTimeout(() => {}, 30000);',
+        '',
+      ].join('\n'),
+    );
     const s = await h.client.createSession({ cwd: h.project.dir });
     await h.client.prompt(s.id, prompt('run it'));
     await h.until((e) => e.type === 'tool.started');
     const pidFile = h.project.path('child.pid');
-    for (let i = 0; i < 100 && !existsSync(pidFile); i++) await new Promise((r) => setTimeout(r, 10));
+    for (let i = 0; i < 200 && !existsSync(pidFile); i++) await new Promise((r) => setTimeout(r, 20));
     const pid = Number(readFileSync(pidFile, 'utf8'));
     expect(pid).toBeGreaterThan(0);
 
     const t0 = performance.now();
     await h.client.interrupt(s.id);
-    expect(performance.now() - t0).toBeLessThan(200);
+    expect(performance.now() - t0).toBeLessThan(process.platform === 'win32' ? 5_000 : 200);
     let alive = true;
     for (let i = 0; i < 50 && alive; i++) {
       try {

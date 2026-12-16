@@ -19,21 +19,26 @@ afterEach(() => {
 describe('Task 6.5 — HookRunner and loop integration (S11.3)', () => {
   it('AC1: passes JSON stdin + env vars, respects match regex, parses {context} on exit 0, warns on non-zero', async () => {
     const dir = tempDir();
+    const h1 = join(dir, 'h1.cjs');
+    const h2 = join(dir, 'h2.cjs');
+    const h3 = join(dir, 'h3.cjs');
+    writeFileSync(
+      h1,
+      'const fs=require("fs");const p=JSON.parse(fs.readFileSync(0,"utf8"));console.log(JSON.stringify({context:p.event+":"+process.env.SAMCODE_SESSION_ID}));\n',
+    );
+    writeFileSync(h2, 'process.stderr.write("non-fatal oops");process.exit(1);\n');
+    writeFileSync(
+      h3,
+      'console.log(JSON.stringify({context:process.env.SAMCODE_TOOL+":"+process.env.SAMCODE_FILE_PATHS}));\n',
+    );
     const runner = new HookRunner({
       trusted: true,
       hooks: {
-        user_prompt: [
-          {
-            command: `"${process.execPath}" -e 'const fs=require("fs"); const p=JSON.parse(fs.readFileSync(0,"utf8")); console.log(JSON.stringify({context: p.event + ":" + process.env.SAMCODE_SESSION_ID}))'`,
-          },
-          {
-            command: `"${process.execPath}" -e 'process.stderr.write("non-fatal oops"); process.exit(1)'`,
-          },
-        ],
+        user_prompt: [{ command: `"${process.execPath}" "${h1}"` }, { command: `"${process.execPath}" "${h2}"` }],
         post_tool: [
           {
             match: '^edit$',
-            command: `"${process.execPath}" -e 'console.log(JSON.stringify({context: process.env.SAMCODE_TOOL + ":" + process.env.SAMCODE_FILE_PATHS}))'`,
+            command: `"${process.execPath}" "${h3}"`,
           },
         ],
       },
@@ -62,13 +67,15 @@ describe('Task 6.5 — HookRunner and loop integration (S11.3)', () => {
   it('AC2: exit 2 on pre_tool blocks the tool and sends stderr to the model', async () => {
     const dir = tempDir();
     writeFileSync(join(dir, 'a.txt'), 'hello\n');
+    const blockScript = join(dir, 'block.cjs');
+    writeFileSync(blockScript, 'process.stderr.write("migrations are frozen");process.exit(2);\n');
     const hooks = new HookRunner({
       trusted: true,
       hooks: {
         pre_tool: [
           {
             match: '^write$',
-            command: `"${process.execPath}" -e 'process.stderr.write("migrations are frozen"); process.exit(2)'`,
+            command: `"${process.execPath}" "${blockScript}"`,
           },
         ],
       },

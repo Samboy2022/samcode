@@ -71,8 +71,9 @@ describe.each(engines)('grep (%s) — S4.1 AC2', (_name, engine) => {
 describe('ripgrep locator', () => {
   it('prefers SAMCODE_RIPGREP_PATH, then PATH, then the cache', async () => {
     const p = tempProject();
-    const fake = p.path('bin/rg');
-    p.write('bin/rg', '#!/bin/sh\n');
+    const rgName = process.platform === 'win32' ? 'rg.exe' : 'rg';
+    const fake = p.path(`bin/${rgName}`);
+    p.write(`bin/${rgName}`, '#!/bin/sh\n');
     chmodSync(fake, 0o755);
     expect(await locateRipgrep({ env: { SAMCODE_RIPGREP_PATH: fake, PATH: '' } })).toBe(fake);
     resetRipgrepCache();

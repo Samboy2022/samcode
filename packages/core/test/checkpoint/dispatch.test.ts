@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CheckpointStore } from '../../src/checkpoint/store.js';
 import { harness } from '../agent/harness.js';
@@ -69,8 +71,9 @@ describe('S5.5 AC1 — every file-changing call stores a checkpoint id', () => {
 
   it('a failing store never blocks the tool; an error event says it cannot be undone', async () => {
     const broken = (dir: string) => {
-      const s = new CheckpointStore({ projectDir: dir, dir: '/dev/null/nope', git: false });
-      return s;
+      const blocker = join(dir, '.not-a-dir');
+      writeFileSync(blocker, 'x');
+      return new CheckpointStore({ projectDir: dir, dir: join(blocker, 'nope'), git: false });
     };
     const { h } = setup([toolCall('write', { path: 'x.txt', content: 'x' }), text('done')], broken);
     await h.run('go');

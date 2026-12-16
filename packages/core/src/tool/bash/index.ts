@@ -50,7 +50,10 @@ class Capture {
 
 const sameDir = (a: string, b: string) => {
   try {
-    return a === b || realpathSync(a) === realpathSync(b);
+    if (a === b) return true;
+    const ra = realpathSync.native(a);
+    const rb = realpathSync.native(b);
+    return WINDOWS ? ra.toLowerCase() === rb.toLowerCase() : ra === rb;
   } catch {
     return false;
   }

@@ -81,7 +81,9 @@ describe('S4.2 AC4 — atomic writes', () => {
     chmodSync(env.project.path('run.sh'), 0o755);
     await readTool.execute({ path: 'run.sh' }, env.ctx);
     await editTool.execute({ path: 'run.sh', old_string: 'hi', new_string: 'bye' }, env.ctx);
-    expect(statSync(env.project.path('run.sh')).mode & 0o777).toBe(0o755);
+    if (process.platform !== 'win32') {
+      expect(statSync(env.project.path('run.sh')).mode & 0o777).toBe(0o755);
+    }
     expect(readdirSync(env.project.dir).filter((f) => f.includes('.samcode.tmp'))).toEqual([]);
 
     if (process.platform !== 'win32') {
