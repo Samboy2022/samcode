@@ -105,7 +105,7 @@ jobs:
           grep -q "unknown option" err.txt
           # the compiled binary runs a headless turn with the mock model
           mkdir -p /tmp/smoke/p && cd /tmp/smoke/p
-          echo '[{"tool":"edit","input":{"path":"hello.ts","old_string":"","new_string":"console.log(1)"}},"done"]' > ../script.json
+          echo '[{"tool":"write","input":{"path":"hello.ts","content":"console.log(1)\n"}},"done"]' > ../script.json
           SAMCODE_TEST_MODEL=mock:/tmp/smoke/script.json SAMCODE_DATA_DIR=/tmp/smoke/d SAMCODE_CONFIG_DIR=/tmp/smoke/c \
             "$GITHUB_WORKSPACE/$bin" run "make hello.ts" -m anthropic/claude-sonnet-5-5 --permission-default allow < /dev/null | tee out.txt
           grep -qx done out.txt && grep -q 'console.log(1)' hello.ts

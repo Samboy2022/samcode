@@ -21,8 +21,9 @@ export default defineConfig({
           root: `packages/${name}`,
           include: ['test/**/*.test.{ts,tsx}'],
           environment: 'node',
-          // Theme snapshots must keep colour codes ([S04] S7.1 AC1).
-          env: name === 'tui' ? { ...env, FORCE_COLOR: '3' } : env,
+          // Theme snapshots must keep colour codes ([S04] S7.1 AC1), and Ink must not enter CI mode
+          // (where live frames are suppressed until unmount) when GitHub Actions sets CI=true.
+          env: name === 'tui' ? { ...env, FORCE_COLOR: '3', CI: '' } : env,
         },
       })),
       {
