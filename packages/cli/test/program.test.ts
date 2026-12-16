@@ -79,6 +79,13 @@ describe('--help (S1.2 AC2)', () => {
       expect(r.out).toContain(o);
     }
   });
+  it('`serve --help` lists the server options', async () => {
+    const r = await run('serve', '--help');
+    expect(r.code).toBe(0);
+    for (const o of ['--port', '--host', '--allow-remote', '--token', '--cors', '--dev']) {
+      expect(r.out).toContain(o);
+    }
+  });
 });
 
 describe('errors (S1.2 AC3)', () => {
@@ -105,7 +112,6 @@ describe('errors (S1.2 AC3)', () => {
 
 describe('stubs and default action', () => {
   it.each([
-    [['serve'], 'serve', '7.1'],
     [['mcp', 'auth', 'github'], 'mcp auth', '9.10'],
     [['doctor'], 'doctor', '8.5'],
     [['upgrade'], 'upgrade', '8.4'],

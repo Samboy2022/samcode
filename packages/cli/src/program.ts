@@ -11,6 +11,7 @@ import { type ConfigCommandOptions, configEdit, configGet, configPath, configSet
 import { mcpAdd, mcpList, mcpRemove } from './commands/mcp.js';
 import { modelsCommand } from './commands/models.js';
 import { type RunOptions, runCommand } from './commands/run.js';
+import { type ServeOptions, serveCommand } from './commands/serve.js';
 import { sessionsDelete, sessionsExport, sessionsList } from './commands/sessions.js';
 import { type CliContext, defaultContext } from './core.js';
 import { NotImplementedError } from './errors.js';
@@ -127,7 +128,10 @@ export function buildProgram(io: CliIO, hooks: ProgramHooks): Command {
     .option('--host <host>', 'host to bind', '127.0.0.1')
     .option('--allow-remote', 'allow binding to a non-local host')
     .option('--token <t>', 'bearer token (random if omitted)')
-    .action(stub('serve', '7.1'));
+    .option('--cors <origin>', 'allow CORS requests from this origin')
+    .option('--dev', 'serve interactive Scalar API docs at /docs')
+    .option('-m, --model <provider/model>', 'default model for new sessions')
+    .action((opts: ServeOptions) => exitWith(serveCommand(opts, context(), io)));
 
   const auth = program.command('auth').description('manage provider credentials');
   const authActions = { login: authLogin, logout: authLogout, list: authList } as const;

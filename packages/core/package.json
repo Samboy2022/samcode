@@ -13,9 +13,11 @@
   },
   "dependencies": {
     "@ai-sdk/provider": "4.0.40",
+    "@hono/node-server": "2.1.13",
     "@samcode-code/models": "workspace:*",
     "ai": "7.1.5",
     "diff": "9.0.0",
+    "hono": "5.0.3",
     "ignore": "7.0.17",
     "jsonc-parser": "3.3.1",
     "picomatch": "4.0.7",

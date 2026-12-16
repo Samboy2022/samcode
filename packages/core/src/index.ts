@@ -321,6 +321,30 @@ export {
   type ProviderRegistryOptions,
 } from './provider/registry.js';
 export { classifyError, type ErrorClass, type RetryOptions, withRetry } from './provider/retry.js';
+export {
+  assertHostAllowed,
+  buildOpenApiSpec,
+  createServerApp,
+  extractBearerToken,
+  extractHostname,
+  fuzzyScore,
+  generateServerToken,
+  isAllowedHostHeader,
+  isLocalHost,
+  RateLimiter,
+  type RunningServer,
+  readServerState,
+  removeServerState,
+  type ServerAppOptions,
+  type ServerState,
+  type StartServerOptions,
+  scalarDocsHtml,
+  searchProjectFiles,
+  serverStatePath,
+  startServer,
+  timingSafeTokenEqual,
+  writeServerState,
+} from './server/index.js';
 export { exportSessionJson, exportSessionMarkdown } from './session/export.js';
 export { SessionManager, type SessionManagerOptions } from './session/manager.js';
 export { type HeaderRecord, RECORD_VERSION, type SessionRecord, SessionRecordSchema } from './session/records.js';

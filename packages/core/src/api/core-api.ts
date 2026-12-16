@@ -156,6 +156,17 @@ export class InProcessCoreClient implements CoreAPI {
   async getSession(id: string): Promise<SessionDetail> {
     return this.#sessions('getSession').load(id).detail();
   }
+  async deleteSession(id: string): Promise<void> {
+    if (this.#turns.has(id)) {
+      throw new SamCodeError('TURN_IN_PROGRESS', 'Cannot delete a session while a turn is running.', {
+        hint: 'Interrupt the turn first.',
+      });
+    }
+    const deleted = this.#sessions('deleteSession').delete(id);
+    if (!deleted) {
+      throw new SamCodeError('SESSION_NOT_FOUND', `Session "${id}" was not found.`);
+    }
+  }
   /** Starts a turn in the background; progress arrives as events. One active turn per session. */
   async prompt(sessionId: string, input: UserInput): Promise<TurnHandle> {
     const runner = this.#o.runner ?? notImplemented('prompt', '2.8');
@@ -255,6 +266,10 @@ export class InProcessCoreClient implements CoreAPI {
     }
     const session = this.#sessions('setModel').load(sessionId);
     session.setMeta({ model });
+    if (this.#catalog) {
+      this.#catalogLoad ??= this.#catalog.load();
+      await this.#catalogLoad;
+    }
     const info = this.#catalog?.get(model);
     if (info && this.#o.compactor) {
       const active = messagesAfterCompaction(session.messages);
@@ -280,6 +295,10 @@ export class InProcessCoreClient implements CoreAPI {
       });
     }
     const session = this.#sessions('setAgent').load(sessionId);
+    if (this.#catalog) {
+      this.#catalogLoad ??= this.#catalog.load();
+      await this.#catalogLoad;
+    }
     assertModelAllowedForAgent(agent, this.#catalog?.get(session.model));
     session.setMeta({ agent });
   }
