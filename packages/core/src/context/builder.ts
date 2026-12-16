@@ -6,7 +6,8 @@
  *   1. Core identity & rules (per agent)
  *   2. Model-family adjustments (`anthropic` | `openai` | `google` | `generic`)
  *   3. Tool usage guide (+ `<tool_output>` prompt-injection reminder, [S16] T2)
- *   4. Rules files (AGENTS.md etc.)  <-- Anthropic cacheControl breakpoint
+ *   4. Rules files (AGENTS.md etc.), then the project overview (stack, commands, README start;
+ *      built once)  <-- Anthropic cacheControl breakpoint
  *   5. Environment (OS, shell, cwd, git, date, 2-level file tree)
  *   6. Skills index (names + descriptions)
  *   7. History (messages after the last compaction) <-- Anthropic cacheControl breakpoint on last user message
@@ -18,6 +19,7 @@ import { convertToModelMessages } from '../provider/convert.js';
 import { parseModelRef } from '../provider/model-ref.js';
 import type { ShellConfig } from '../tool/bash/shell.js';
 import { buildEnvironmentBlock } from './environment.js';
+import { buildProjectOverview } from './project-overview.js';
 
 export interface SkillIndexEntry {
   name: string;
@@ -31,6 +33,8 @@ export interface ContextBuilderOptions {
   shell?: ShellConfig;
   ignore?: readonly string[];
   now?: () => Date;
+  /** `false` leaves the project overview out (tests that snapshot the prompt). */
+  projectOverview?: boolean;
   /** Custom system prompt override (e.g. from custom agents or tests). */
   customIdentity?: string;
 }
@@ -63,6 +67,8 @@ export interface ContextSections {
   family: string;
   toolGuide: string;
   rules: string;
+  /** Languages, frameworks, commands and README start ([S07] §3); built once per builder. */
+  overview: string;
   environment: string;
   skills: string;
 }
@@ -113,6 +119,7 @@ function formatSkillsIndex(skills: readonly SkillIndexEntry[] | undefined): stri
 export class ContextBuilder {
   readonly #o: ContextBuilderOptions;
   #env: { turnId: string; text: string } | undefined;
+  #overview: Promise<string> | undefined;
 
   constructor(options: ContextBuilderOptions) {
     this.#o = options;
@@ -130,7 +137,12 @@ export class ContextBuilder {
     if (input.turnId !== undefined) this.#env = { turnId: input.turnId, text: environment };
     const skills = formatSkillsIndex(input.skills);
 
-    const sections: ContextSections = { identity, family, toolGuide, rules, environment, skills };
+    // Stable for the session: computed once, kept in the cached prefix.
+    this.#overview ??= buildProjectOverview(this.#o.cwd, this.#o.ignore ? { ignore: this.#o.ignore } : {}).catch(
+      () => '',
+    );
+    const overview = this.#o.projectOverview === false ? '' : await this.#overview;
+    const sections: ContextSections = { identity, family, toolGuide, rules, overview, environment, skills };
     return this.#assemble(input, sections);
   }
 
@@ -147,10 +159,10 @@ export class ContextBuilder {
   }
 
   #assemble(input: BuildContextInput, sections: ContextSections): BuiltContext {
-    const { identity, family, toolGuide, rules, environment, skills } = sections;
+    const { identity, family, toolGuide, rules, overview, environment, skills } = sections;
     const anthropicCaching = usesAnthropicCaching(input.modelRef, input.modelInfo);
 
-    const stableContent = [identity, family, toolGuide, rules].filter(Boolean).join('\n\n');
+    const stableContent = [identity, family, toolGuide, rules, overview].filter(Boolean).join('\n\n');
     const volatileContent = [environment, skills].filter(Boolean).join('\n\n');
 
     const instructions: SystemModelMessage[] = [];

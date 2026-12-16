@@ -121,12 +121,12 @@ describe('S7.4 AC2: target scope selector', () => {
   it('tab cycles User → Project → Project local and saves go to that file', async () => {
     const client = new SettingsClient();
     const { frame, keys } = mount(client, host());
-    await tick(60);
-    expect(frame()).toContain('Save to: [User ▾] /home/u/.config/samcode/config.jsonc');
+    // Wait for each frame instead of a fixed delay: renders are slower on a loaded machine.
+    await vi.waitFor(() => expect(frame()).toContain('Save to: [User ▾] /home/u/.config/samcode/config.jsonc'));
     await keys('\t');
-    expect(frame()).toContain('[Project ▾] /p/samcode.jsonc');
+    await vi.waitFor(() => expect(frame()).toContain('[Project ▾] /p/samcode.jsonc'));
     await keys('\t');
-    expect(frame()).toContain('[Project local ▾] /p/.samcode/config.local.jsonc');
+    await vi.waitFor(() => expect(frame()).toContain('[Project local ▾] /p/.samcode/config.local.jsonc'));
     // General → Language: type a value.
     await keys(RIGHT, ...Array(5).fill(DOWN), '\r', 'fr', '\r');
     expect(updates(client).at(-1)).toEqual(['local', { language: 'fr' }]);

@@ -1,7 +1,8 @@
 /**
  * Environment block for the system prompt ([S07] §3 item 5, [S13] §6, [S16] T4):
  * OS, shell, cwd, git branch + ahead/behind + short status (max 30 files), date,
- * and project file tree (top 2 levels, ≤ 200 entries, respecting `.gitignore`).
+ * and project file tree (top 3 levels, ≤ 300 entries, deepest folders with their file counts,
+ * respecting `.gitignore` and the config `ignore` list).
  * Secret env vars matching `KEY|TOKEN|SECRET|PASSWORD` are stripped.
  */
 import { execFile } from 'node:child_process';
@@ -13,8 +14,10 @@ const execFileAsync = promisify(execFile);
 
 export const SECRET_ENV_PATTERN = /KEY|TOKEN|SECRET|PASSWORD/i;
 export const MAX_GIT_STATUS_FILES = 30;
-export const MAX_TREE_ENTRIES = 200;
-export const MAX_TREE_DEPTH = 1; // 0 = root children, 1 = two levels
+export const MAX_TREE_ENTRIES = 300;
+export const MAX_TREE_DEPTH = 2; // 0 = root children, 2 = three levels
+/** Entries scanned below the shown levels to count files per folder. */
+const COUNT_SCAN_LIMIT = 6000;
 
 export interface EnvironmentOptions {
   cwd: string;
@@ -108,20 +111,38 @@ export async function buildFileTree(
   cwd: string,
   options: { ignore?: readonly string[]; signal?: AbortSignal } = {},
 ): Promise<{ entries: string[]; truncated: boolean }> {
-  const entries: string[] = [];
-  let truncated = false;
-  for await (const entry of walk(cwd, {
+  const opts = {
     ...(options.ignore ? { ignore: options.ignore } : {}),
     ...(options.signal ? { signal: options.signal } : {}),
-    maxDepth: MAX_TREE_DEPTH,
-    limit: MAX_TREE_ENTRIES + 1,
-  })) {
-    if (entries.length >= MAX_TREE_ENTRIES) {
+  };
+  // The shown levels get their own shallow walk, so a huge folder cannot crowd out the others.
+  const shown: { path: string; dir: boolean; depth: number }[] = [];
+  let truncated = false;
+  for await (const entry of walk(cwd, { ...opts, maxDepth: MAX_TREE_DEPTH, limit: MAX_TREE_ENTRIES + 1 })) {
+    if (shown.length >= MAX_TREE_ENTRIES) {
       truncated = true;
       break;
     }
-    entries.push(entry.dir ? `${entry.path}/` : entry.path);
+    shown.push(entry);
   }
+  // A bounded deeper walk only counts files under each deepest shown folder.
+  const counts = new Map<string, number>();
+  let scanned = 0;
+  for await (const entry of walk(cwd, { ...opts, limit: COUNT_SCAN_LIMIT })) {
+    scanned++;
+    if (entry.dir || entry.depth <= MAX_TREE_DEPTH) continue;
+    const folder = entry.path
+      .split('/')
+      .slice(0, MAX_TREE_DEPTH + 1)
+      .join('/');
+    counts.set(folder, (counts.get(folder) ?? 0) + 1);
+  }
+  const partial = scanned >= COUNT_SCAN_LIMIT ? '+' : '';
+  const entries = shown.map((e) => {
+    if (!e.dir) return e.path;
+    const n = e.depth === MAX_TREE_DEPTH ? counts.get(e.path) : undefined;
+    return n ? `${e.path}/ (${n}${partial} files)` : `${e.path}/`;
+  });
   return { entries, truncated };
 }
 
@@ -164,9 +185,9 @@ export async function buildEnvironmentBlock(options: EnvironmentOptions): Promis
   }
 
   if (tree.entries.length > 0) {
-    lines.push('- Project files (top 2 levels):');
+    lines.push('- Project files (top 3 levels):');
     for (const e of tree.entries) lines.push(`  ${e}`);
-    if (tree.truncated) lines.push('  … (truncated at 200 entries)');
+    if (tree.truncated) lines.push(`  … (truncated at ${MAX_TREE_ENTRIES} entries)`);
   }
 
   return lines.join('\n');
