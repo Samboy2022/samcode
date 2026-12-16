@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { launchTui } from '../../src/launch.js';
 import { loadCustomThemes, themeErrorText, watchThemes } from '../../src/theme/custom.js';
 import { loadTheme, themeNames } from '../../src/theme/engine.js';
@@ -105,21 +105,21 @@ describe('S7.2 AC2: live reload', () => {
       stdin: stdin as unknown as NodeJS.ReadStream,
       stdout: stdout as unknown as NodeJS.WriteStream,
     });
-    await tick(200);
+    await vi.waitFor(() => expect(plain(stdout.output)).toContain('Ask anything'), { timeout: 3_000 });
     writeFileSync(join(dir, 'kano-night.json'), JSON.stringify(KANO));
-    await tick(500);
+    await tick(600);
     stdin.write('/theme');
-    await tick(60);
+    await tick(80);
     stdin.write('\r');
-    await tick(150);
+    await vi.waitFor(() => expect(plain(stdout.output)).toContain('Select a theme'), { timeout: 3_000 });
     stdin.write('kano');
-    await tick(150);
-    expect(plain(stdout.output)).toContain('kano-night');
+    await vi.waitFor(() => expect(plain(stdout.output)).toContain('kano-night'), { timeout: 3_000 });
     stdin.write('\u001b');
-    await tick(60);
+    await tick(80);
     writeFileSync(join(dir, 'bad.json'), '{');
-    await tick(500);
-    expect(plain(stdout.output)).toMatch(/Theme: bad\.json: not valid JSON/);
+    await vi.waitFor(() => expect(plain(stdout.output)).toMatch(/Theme: bad\.json: not valid JSON/), {
+      timeout: 3_000,
+    });
     stdin.write('\u0003');
     await tick(20);
     stdin.write('\u0003');

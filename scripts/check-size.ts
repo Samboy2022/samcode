@@ -10,8 +10,8 @@ const ROOT = resolve(import.meta.dir, '..');
 const MB = 1024 * 1024;
 
 export const BUDGETS = {
-  npmBundle: 10 * MB, // dist/npm, entry + chunks (minified; ≈ 7.7 MB at Task 2.10 incl. all provider SDKs)
-  binary: 110 * MB, // each binary embeds Bun: 71–97 MB today ([S06] §4 estimated 50–90 MB; see D12)
+  npmBundle: 16 * MB, // dist/npm, entry + lazy chunks (minified; ≈ 13.8 MB at Phase 7 incl. shiki, unpdf, hono, provider SDKs)
+  binary: 120 * MB, // each binary embeds Bun + bytecode (≈ 111 MB at Phase 7; see D12)
 } as const;
 
 interface Row {

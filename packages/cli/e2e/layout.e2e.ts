@@ -62,7 +62,8 @@ async function runTurn(cols: number, rows: number): Promise<string[]> {
   const box = sandbox();
   const s = startSamcode({ cwd: box.project, env: box.env, args: ['-m', 'mock/m'], cols, rows });
   running.push(s);
-  await s.waitFor('Do you trust the files in');
+  await s.waitFor('Yes, trust this folder');
+  await new Promise((r) => setTimeout(r, 150));
   s.type('\r');
   await s.waitFor('Ask anything');
   s.type('make greet use a template string');

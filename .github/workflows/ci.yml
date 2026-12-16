@@ -100,7 +100,7 @@ jobs:
           bin=dist/bin/samcode-linux-x64
           "$bin" --version | tee version.txt
           grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+.* \(linux-x64, bun [0-9.]+\)$' version.txt
-          grep -q 'samcode run' <<< "$("$bin" --help)"
+          grep -Eq '^[[:space:]]+run[[:space:]]' <<< "$("$bin" --help)"
           if "$bin" --definitely-not-a-flag 2> err.txt; then echo "expected exit 1"; exit 1; fi
           grep -q "unknown option" err.txt
           # the compiled binary runs a headless turn with the mock model
@@ -193,7 +193,7 @@ jobs:
           out="$(node dist/npm/bin/samcode.js --version)"
           echo "$out"
           [[ "$out" =~ \(linux-x64,\ node\ ${{ matrix.node }}\.[0-9.]+\)$ ]] || { echo "unexpected runtime"; exit 1; }
-          grep -q 'samcode run' <<< "$(node dist/npm/bin/samcode.js --help)"
+          grep -Eq '^[[:space:]]+run[[:space:]]' <<< "$(node dist/npm/bin/samcode.js --help)"
 
   audit:
     name: dependency audit

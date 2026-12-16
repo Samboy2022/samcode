@@ -199,8 +199,23 @@ function archive(targets: readonly Target[]): void {
     if (!windows) chmodSync(join(stage, exe), 0o755);
     copyFileSync(join(ROOT, 'LICENSE'), join(stage, 'LICENSE'));
     const file = `samcode-${target}.${windows ? 'zip' : 'tar.gz'}`;
-    if (windows) run('zip', ['-q', '-X', join(release, file), exe, 'LICENSE'], stage);
-    else run('tar', ['-czf', join(release, file), exe, 'LICENSE'], stage);
+    if (windows) {
+      if (process.platform === 'win32') {
+        run(
+          'powershell',
+          [
+            '-NoProfile',
+            '-Command',
+            `Compress-Archive -Path '${exe}','LICENSE' -DestinationPath '${join(release, file)}' -Force`,
+          ],
+          stage,
+        );
+      } else {
+        run('zip', ['-q', '-X', join(release, file), exe, 'LICENSE'], stage);
+      }
+    } else {
+      run('tar', ['-czf', join(release, file), exe, 'LICENSE'], stage);
+    }
     sums.push(`${sha256(join(release, file))}  ${file}`);
   }
   rmSync(join(DIST, 'stage'), { recursive: true, force: true });
