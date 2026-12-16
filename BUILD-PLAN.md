@@ -1295,14 +1295,14 @@ Update this table whenever a task changes state (R10).
 ### Task 7.2 — S12.3 TypeScript SDK
 **Meta:** P1 · 3 pts · Depends on 7.1 · FRs FR-11.2
 📚 **Specs:** [S04] S12.3 · [S14] §3 (example)
-- [ ] `packages/sdk`: types generated from OpenAPI; `createSamCodeClient({ url, token } | { spawn: true })`
-- [ ] Helpers `events.subscribe`, `permissions.answer`, `turns.waitForIdle`, `runToCompletion`
-- [ ] The [S14] §3 example as an integration test
-- [ ] AC tests 1–2
+- [x] `packages/sdk`: types generated from OpenAPI; `createSamCodeClient({ url, token } | { spawn: true })` — 2026-12-16 · antigravity (`scripts/gen-sdk-types.ts` → `packages/sdk/src/generated.ts`)
+- [x] Helpers `events.subscribe`, `permissions.answer`, `turns.waitForIdle`, `runToCompletion` — 2026-12-16 · antigravity
+- [x] The [S14] §3 example as an integration test — 2026-12-16 · antigravity (`packages/sdk/test/sdk.test.ts`)
+- [x] AC tests 1–2 — 2026-12-16 · antigravity
 
 **Task DoD**
-- [ ] AC tests pass · docs "SDK" · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · docs "SDK" · changeset — 2026-12-16 · antigravity (macOS; 3-OS CI pending D16)
+- [x] Tracker + Progress log updated — 2026-12-16 · antigravity
 
 ### Task 7.3 — S12.4 GitHub Action
 **Meta:** P1 · 5 pts · Depends on 3.12 · FRs FR-11.3
@@ -1675,6 +1675,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-15 | 6.6 + Phase 6 | antigravity | `SkillRegistry` + `loadSkills` (`skills/index.ts`) & `skill` tool (`tool/skill/index.ts`) wired into `ContextBuilder`/`AgentRunner`/`session-core.ts`; untrusted-folder E2E security test (`core/test/security/untrusted-extensibility.test.ts`). All 6 Phase 6 tasks complete on macOS (101 test files, 1204 tests green, typecheck/lint/depcruise clean). | Open Phase 6 exit gate item for owner: real-world Postgres MCP + Pint hook scenario; eval pending (Phase 8); Windows/Linux pending D16. |
 | 2026-12-16 | Phase 5 review | claude-code | Code review of Tasks 5.1–5.8 found 18 bugs + 1 minor; all fixed (`e108432` and this commit; the first compaction fixes landed inside `d17d6e0`). Hangs: @mention and /init permission asks now show and Esc cancels mentions. Compaction: stacked compactions, summary order, in-turn pruning, no blind overflow retry, calibration, side-call cost in /cost and budgets; `compaction.completed` was never subscribed by the TUI, so the "Compacted" note never showed — fixed. Resume/rewind/undo: resumed session's events shown, `-c "prompt"` goes to the resumed session, rewind no longer duplicates the edited message, undo/rewind/compact refuse during a turn. /init: never replaces AGENTS.md (writes AGENTS.draft.md), writes nothing if unfinished (`INIT_INCOMPLETE`). Security: `</tool_output>`/`</mention>` escaped, `@import` symlinks confined by realpath, session ids validated. New tests: `cli/e2e/phase5.e2e.ts` (M4 exit flow in a PTY), `cli/e2e/memory.e2e.ts` (NFR-2), prompts-sync, 13 regression tests. `runner.ts` 583→395 and `app.tsx` 489→391 lines. E2E files now run serially (were flaky in parallel). Open: Esc cannot cancel `/init` while its explore run works; `permission/bash-split.ts` is 422 lines (Phase 3). | D-none |
 | 2026-12-16 | 7.1 | antigravity | Phase 7 started (branch `phase-7`). Local HTTP + SSE server (`core/src/server/{security,files,openapi,app,index}.ts`): Hono app with all [S14] §2 endpoints backed by `CoreAPI`, SSE `/events?sessionId=` serialising `EventBus`, random bearer token + `state/server.json` (0600), DNS-rebinding Host-header guard (403), CORS off unless `--cors`, 20 req/s rate limit, remote bind requires `--allow-remote` + warning, `/openapi.json` 3.1.0 from Zod, `/docs` Scalar with `--dev`, `samcode serve` CLI command, `docs/user/server-api.md`, changeset; also fixed `InProcessCoreClient.setModel`/`setAgent` lazy catalog load. | 2 CODEOWNERS approvals & 3-OS CI pending D16. Next: Task 7.2 |
+| 2026-12-16 | 7.2 | antigravity | TypeScript SDK (`packages/sdk`): OpenAPI-generated types (`scripts/gen-sdk-types.ts` → `packages/sdk/src/generated.ts`), `createSamCodeClient({ url, token } \| { spawn: true })`, SSE `events.subscribe`, `permissions.answer`, `questions.answer`, `turns.waitForIdle`, `turns.runToCompletion`, `SamCodeClientError`, [S14] §3 integration test (`packages/sdk/test/sdk.test.ts`), `docs/user/sdk.md`, changeset. | 3-OS CI pending D16. Next: Task 7.3 |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md
