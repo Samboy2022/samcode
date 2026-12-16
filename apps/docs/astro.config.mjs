@@ -8,13 +8,11 @@ export default defineConfig({
     starlight({
       title: 'SamCode Docs',
       description: 'The open-source coding agent that works with any model.',
-      social: {
-        github: 'https://github.com/samcode-org/samcode',
-      },
+      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/samcode-org/samcode' }],
       sidebar: [
         {
           label: 'Guides',
-          autogenerate: { directory: 'guides' },
+          items: [{ autogenerate: { directory: 'guides' } }],
         },
       ],
     }),

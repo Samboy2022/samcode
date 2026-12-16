@@ -27,5 +27,5 @@ jobs:
           cp schema/config.json schema/theme.json apps/web/public/schema/
       - name: Build website & docs
         run: |
-          bun --cwd apps/web run build
-          bun --cwd apps/docs run build
+          bun run --cwd apps/web build
+          bun run --cwd apps/docs build
