@@ -236,7 +236,7 @@ Update this table whenever a task changes state (R10).
 | 4 — TUI, themes & settings | M3 | 12 | 12 | ✅ (closed at the owner's request; not verified: no-flicker 4.2 AC2, wizard timing 4.10 AC3, prototype check #17) | 2026-12-14 | 2026-12-15 |
 | 5 — Context & sessions → **public beta** | M4 | 8 | 8 | 🟨 (all 8 tasks done on macOS; owner beta gate items open) | 2026-12-15 | |
 | 6 — Extensibility | M5 | 6 | 6 | 🟨 (all 6 tasks + untrusted E2E done on macOS; owner real-world Postgres+Pint scenario open) | 2026-12-15 | |
-| 7 — Server, SDK & integrations | M6 | 3 | 0 | ⬜ | | |
+| 7 — Server, SDK & integrations | M6 | 3 | 3 | 🟨 (all 3 tasks + server security checks done on macOS; owner real-PR Action test & 7.1 CODEOWNERS approvals open) | 2026-12-16 | |
 | 8 — Release v1.0 | M7 | 9 | 0 | ⬜ | | |
 | 9 — Post-1.0 backlog | — | 13 | 0 | ⬜ | | |
 | 10 — SamCode Cloud | C1–C4 | 4 | 0 | ⬜ | | |
@@ -1307,22 +1307,22 @@ Update this table whenever a task changes state (R10).
 ### Task 7.3 — S12.4 GitHub Action
 **Meta:** P1 · 5 pts · Depends on 3.12 · FRs FR-11.3
 📚 **Specs:** [S04] S12.4 · [S14] §4 · [S16] T12
-- [ ] `integrations/github-action`: composite action using the Linux binary; inputs per [S14] §4
-- [ ] `review` mode: review agent on PR diff → one summary + ≤ 20 inline comments
-- [ ] `fix` mode on `/samcode fix` comment: branch → headless build agent with `--max-cost` → push → PR
-- [ ] Fork guard (no secrets on fork PRs; `pull_request_target` discouraged) — enforced + documented
-- [ ] Least-privilege `GITHUB_TOKEN` permissions documented
-- [ ] AC tests 1–3 on a sandbox repo
+- [x] `integrations/github-action`: composite action using the Linux binary; inputs per [S14] §4 — 2026-12-16 · antigravity (`integrations/github-action/action.yml` + `src/`)
+- [x] `review` mode: review agent on PR diff → one summary + ≤ 20 inline comments — 2026-12-16 · antigravity
+- [x] `fix` mode on `/samcode fix` comment: branch → headless build agent with `--max-cost` → push → PR — 2026-12-16 · antigravity
+- [x] Fork guard (no secrets on fork PRs; `pull_request_target` discouraged) — enforced + documented — 2026-12-16 · antigravity (`src/guard.ts` + `docs/user/github-action.md`)
+- [x] Least-privilege `GITHUB_TOKEN` permissions documented — 2026-12-16 · antigravity (`docs/user/github-action.md`)
+- [x] AC tests 1–3 on a sandbox repo — 2026-12-16 · antigravity (`integrations/github-action/test/action.test.ts`)
 
 **Task DoD**
-- [ ] AC tests pass · docs "GitHub Action" · changeset
-- [ ] Tracker + Progress log updated
+- [x] AC tests pass · docs "GitHub Action" · changeset — 2026-12-16 · antigravity (macOS; 3-OS CI pending D16)
+- [x] Tracker + Progress log updated — 2026-12-16 · antigravity
 
 🚦 **Phase 7 exit gate (M6)**
-- [ ] All Phase 7 tasks ticked
-- [ ] Server token + Host-header checks pass ([S16] §7)
-- [ ] Action reviewed a real PR on a test repo (link in Progress log)
-- [ ] Tracker updated
+- [ ] All Phase 7 tasks ticked (all sub-tasks ticked; 7.1 DoD awaits 2 CODEOWNERS approvals)
+- [x] Server token + Host-header checks pass ([S16] §7) — 2026-12-16 · antigravity (`core/test/server/server.test.ts`, including raw TCP Host-header 403 test)
+- [ ] Action reviewed a real PR on a test repo (link in Progress log) ⛔ owner — requires live GitHub PR + Actions billing unlocked (D15)
+- [x] Tracker updated — 2026-12-16 · antigravity
 
 ---
 
@@ -1676,6 +1676,7 @@ One line per finished task or important event (R11). Newest at the bottom.
 | 2026-12-16 | Phase 5 review | claude-code | Code review of Tasks 5.1–5.8 found 18 bugs + 1 minor; all fixed (`e108432` and this commit; the first compaction fixes landed inside `d17d6e0`). Hangs: @mention and /init permission asks now show and Esc cancels mentions. Compaction: stacked compactions, summary order, in-turn pruning, no blind overflow retry, calibration, side-call cost in /cost and budgets; `compaction.completed` was never subscribed by the TUI, so the "Compacted" note never showed — fixed. Resume/rewind/undo: resumed session's events shown, `-c "prompt"` goes to the resumed session, rewind no longer duplicates the edited message, undo/rewind/compact refuse during a turn. /init: never replaces AGENTS.md (writes AGENTS.draft.md), writes nothing if unfinished (`INIT_INCOMPLETE`). Security: `</tool_output>`/`</mention>` escaped, `@import` symlinks confined by realpath, session ids validated. New tests: `cli/e2e/phase5.e2e.ts` (M4 exit flow in a PTY), `cli/e2e/memory.e2e.ts` (NFR-2), prompts-sync, 13 regression tests. `runner.ts` 583→395 and `app.tsx` 489→391 lines. E2E files now run serially (were flaky in parallel). Open: Esc cannot cancel `/init` while its explore run works; `permission/bash-split.ts` is 422 lines (Phase 3). | D-none |
 | 2026-12-16 | 7.1 | antigravity | Phase 7 started (branch `phase-7`). Local HTTP + SSE server (`core/src/server/{security,files,openapi,app,index}.ts`): Hono app with all [S14] §2 endpoints backed by `CoreAPI`, SSE `/events?sessionId=` serialising `EventBus`, random bearer token + `state/server.json` (0600), DNS-rebinding Host-header guard (403), CORS off unless `--cors`, 20 req/s rate limit, remote bind requires `--allow-remote` + warning, `/openapi.json` 3.1.0 from Zod, `/docs` Scalar with `--dev`, `samcode serve` CLI command, `docs/user/server-api.md`, changeset; also fixed `InProcessCoreClient.setModel`/`setAgent` lazy catalog load. | 2 CODEOWNERS approvals & 3-OS CI pending D16. Next: Task 7.2 |
 | 2026-12-16 | 7.2 | antigravity | TypeScript SDK (`packages/sdk`): OpenAPI-generated types (`scripts/gen-sdk-types.ts` → `packages/sdk/src/generated.ts`), `createSamCodeClient({ url, token } \| { spawn: true })`, SSE `events.subscribe`, `permissions.answer`, `questions.answer`, `turns.waitForIdle`, `turns.runToCompletion`, `SamCodeClientError`, [S14] §3 integration test (`packages/sdk/test/sdk.test.ts`), `docs/user/sdk.md`, changeset. | 3-OS CI pending D16. Next: Task 7.3 |
+| 2026-12-16 | 7.3 + Phase 7 | antigravity | Composite GitHub Action (`integrations/github-action`): `action.yml` (Linux binary + SHA-256 verify), `review` mode (summary + ≤ 20 inline comments), `fix` mode (`/samcode fix` → branch → headless `--max-cost` → push → PR), `custom` mode, fork/`pull_request_target`/untrusted-commenter security guard (`src/guard.ts`), least-privilege `GITHUB_TOKEN` docs (`docs/user/github-action.md`), sandbox-repo AC 1–3 tests (`integrations/github-action/test/action.test.ts`), changeset. All 3 Phase 7 tasks verified on macOS (7/7 packages typecheck, Biome + depcruise 0 violations across 386 modules, 109/109 test files / 1,258 tests green). | Open Phase 7 exit gate items for owner: real-PR Action review on a test repo (D15), 2 CODEOWNERS approvals on Task 7.1; 3-OS CI pending D16. |
 
 <!-- Spec tag reference links (keep at the bottom) -->
 [S00]: specs/00-README.md

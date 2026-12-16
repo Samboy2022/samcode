@@ -1,0 +1,138 @@
+name: "SamCode Action"
+description: "Review pull requests and fix issues with SamCode (any model provider)."
+branding:
+  icon: "terminal"
+  color: "purple"
+
+inputs:
+  model:
+    description: "Model reference (provider/model-id), e.g. anthropic/claude-sonnet-5-5"
+    required: true
+  mode:
+    description: "Execution mode: review | fix | custom"
+    required: false
+    default: "review"
+  prompt:
+    description: "Custom prompt (used when mode is custom)"
+    required: false
+    default: ""
+  max_cost:
+    description: "Maximum USD budget for this run (--max-cost)"
+    required: false
+    default: "1.00"
+  max_steps:
+    description: "Maximum agent steps (--max-steps)"
+    required: false
+    default: "30"
+  max_inline_comments:
+    description: "Maximum inline review comments (hard-capped at 20)"
+    required: false
+    default: "20"
+  samcode_version:
+    description: "SamCode release version to download (e.g. v1.0.0 or latest)"
+    required: false
+    default: "latest"
+  samcode_bin:
+    description: "Optional path to a pre-installed samcode binary"
+    required: false
+    default: ""
+  github_token:
+    description: "GitHub token with least-privilege permissions"
+    required: false
+    default: ${{ github.token }}
+  anthropic_api_key:
+    description: "Anthropic API key"
+    required: false
+    default: ""
+  openai_api_key:
+    description: "OpenAI API key"
+    required: false
+    default: ""
+  openrouter_api_key:
+    description: "OpenRouter API key"
+    required: false
+    default: ""
+  google_api_key:
+    description: "Google Gemini API key"
+    required: false
+    default: ""
+  deepseek_api_key:
+    description: "DeepSeek API key"
+    required: false
+    default: ""
+
+outputs:
+  result:
+    description: "Final summary or assistant text"
+    value: ${{ steps.run.outputs.result }}
+  exit_reason:
+    description: "Exit reason from samcode run"
+    value: ${{ steps.run.outputs.exit_reason }}
+  branch:
+    description: "Branch created in fix mode"
+    value: ${{ steps.run.outputs.branch }}
+  pr_url:
+    description: "Pull request URL opened in fix mode"
+    value: ${{ steps.run.outputs.pr_url }}
+  comments_posted:
+    description: "Number of inline review comments posted in review mode"
+    value: ${{ steps.run.outputs.comments_posted }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install SamCode Linux binary
+      id: install
+      shell: bash
+      env:
+        SAMCODE_BIN_INPUT: ${{ inputs.samcode_bin }}
+        SAMCODE_VERSION: ${{ inputs.samcode_version }}
+      run: |
+        set -euo pipefail
+        if [ -n "$SAMCODE_BIN_INPUT" ]; then
+          echo "bin=$SAMCODE_BIN_INPUT" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        ARCH="$(uname -m)"
+        case "$ARCH" in
+          x86_64|amd64) TARGET="samcode-linux-x64" ;;
+          aarch64|arm64) TARGET="samcode-linux-arm64" ;;
+          *) echo "Unsupported architecture: $ARCH" >&2; exit 1 ;;
+        esac
+        if [ "$SAMCODE_VERSION" = "latest" ]; then
+          BASE_URL="https://github.com/samcode-code/samcode/releases/latest/download"
+        else
+          BASE_URL="https://github.com/samcode-code/samcode/releases/download/${SAMCODE_VERSION}"
+        fi
+        INSTALL_DIR="${RUNNER_TEMP}/samcode-bin"
+        mkdir -p "$INSTALL_DIR"
+        curl -fsSL "${BASE_URL}/${TARGET}" -o "${INSTALL_DIR}/samcode"
+        curl -fsSL "${BASE_URL}/SHA256SUMS" -o "${INSTALL_DIR}/SHA256SUMS"
+        (cd "$INSTALL_DIR" && grep "  ${TARGET}$" SHA256SUMS | sed "s/${TARGET}/samcode/" | sha256sum -c -)
+        chmod +x "${INSTALL_DIR}/samcode"
+        echo "bin=${INSTALL_DIR}/samcode" >> "$GITHUB_OUTPUT"
+
+    - name: Run SamCode Action
+      id: run
+      shell: bash
+      env:
+        SAMCODE_BIN: ${{ steps.install.outputs.bin }}
+        INPUT_MODEL: ${{ inputs.model }}
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_PROMPT: ${{ inputs.prompt }}
+        INPUT_MAX_COST: ${{ inputs.max_cost }}
+        INPUT_MAX_STEPS: ${{ inputs.max_steps }}
+        INPUT_MAX_INLINE_COMMENTS: ${{ inputs.max_inline_comments }}
+        GITHUB_TOKEN: ${{ inputs.github_token }}
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic_api_key }}
+        OPENAI_API_KEY: ${{ inputs.openai_api_key }}
+        OPENROUTER_API_KEY: ${{ inputs.openrouter_api_key }}
+        GOOGLE_GENERATIVE_AI_API_KEY: ${{ inputs.google_api_key }}
+        DEEPSEEK_API_KEY: ${{ inputs.deepseek_api_key }}
+      run: |
+        set -euo pipefail
+        if command -v bun >/dev/null 2>&1; then
+          bun "${{ github.action_path }}/src/index.ts"
+        else
+          node "${{ github.action_path }}/src/index.ts"
+        fi

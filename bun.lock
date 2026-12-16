@@ -18,6 +18,10 @@
         "vitest": "5.1.2",
       },
     },
+    "integrations/github-action": {
+      "name": "@samcode-code/github-action",
+      "version": "0.0.0",
+    },
     "packages/cli": {
       "name": "@samcode-code/cli",
       "version": "0.0.0",
@@ -303,6 +307,8 @@
     "@samcode-code/cli": ["@samcode-code/cli@workspace:packages/cli"],
 
     "@samcode-code/core": ["@samcode-code/core@workspace:packages/core"],
+
+    "@samcode-code/github-action": ["@samcode-code/github-action@workspace:integrations/github-action"],
 
     "@samcode-code/models": ["@samcode-code/models@workspace:packages/models"],
 

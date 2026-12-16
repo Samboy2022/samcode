@@ -14,16 +14,27 @@ const packages = ['core', 'tui', 'cli', 'sdk', 'plugin', 'models'] as const;
 
 export default defineConfig({
   test: {
-    projects: packages.map((name) => ({
-      test: {
-        name,
-        root: `packages/${name}`,
-        include: ['test/**/*.test.{ts,tsx}'],
-        environment: 'node',
-        // Theme snapshots must keep colour codes ([S04] S7.1 AC1).
-        env: name === 'tui' ? { ...env, FORCE_COLOR: '3' } : env,
+    projects: [
+      ...packages.map((name) => ({
+        test: {
+          name,
+          root: `packages/${name}`,
+          include: ['test/**/*.test.{ts,tsx}'],
+          environment: 'node',
+          // Theme snapshots must keep colour codes ([S04] S7.1 AC1).
+          env: name === 'tui' ? { ...env, FORCE_COLOR: '3' } : env,
+        },
+      })),
+      {
+        test: {
+          name: 'github-action',
+          root: 'integrations/github-action',
+          include: ['test/**/*.test.ts'],
+          environment: 'node',
+          env,
+        },
       },
-    })),
+    ],
     coverage: {
       provider: 'v8',
       include: ['packages/*/src/**/*.{ts,tsx}'],

@@ -1,0 +1,14 @@
+{
+  "name": "@samcode-code/github-action",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Composite GitHub Action for SamCode PR reviews and /samcode fix automation.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}
