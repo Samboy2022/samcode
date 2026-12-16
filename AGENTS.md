@@ -40,3 +40,21 @@ TypeScript strict, ESM, no default exports (except plugin entry points), Zod for
 
 ## Where things are
 Agent loop `core/src/agent/runner.ts` · prompts `core/src/agent/prompts/` · tools `core/src/tool/*` · permissions `core/src/permission/` · providers `core/src/provider/` · config `core/src/config/` · server `core/src/server/` · TUI components `tui/src/components/` · themes `tui/src/theme/themes/`.
+
+## Repository & branches
+- Remote: `origin` = https://github.com/samcode-org/samcode.git. Default branch `main`.
+- Work goes on one branch per phase (`phase-1` … `phase-7`); each phase branch starts from the previous one. As of 2026-12-16, `phase-7` holds Phases 1–7, and origin has only `main` and `phase-1`.
+- **Never push, open PRs or merge unless the owner asks in that conversation.** Never force-push.
+- Several agents (Claude Code, antigravity…) may share this working tree. Run `git status` before committing, and commit only your own files.
+- Commits: `git commit -s`, a "Spec read receipt" block, and a changeset for user-facing changes. Log each finished task in the BUILD-PLAN progress table.
+
+## TUI rendering rules (learned the hard way)
+- Inline mode (the default): Ink redraws the live region by erasing it, and lines that scrolled off the top can't be erased. **Never let the live region grow taller than the window**, or every redraw leaves a duplicate in the scrollback. Streaming text commits finished paragraphs to `<Static>` (`tui/src/state/stream-split.ts`), and the live tail is clipped with `fitRows`.
+- A change in width clears the screen and reprints `<Static>` (`useResizeRepaint` in `tui/src/state/app-hooks.ts`). Don't remove this: without it, narrowing the window leaves copies of the input box.
+- Fullscreen mode (`ui.fullscreen`, opt-in): alternate screen, laid out by `tui/src/components/Screen.tsx`, with the input and status bar pinned below a scroll view. The mouse wheel arrives as SGR sequences that `tui/src/state/mouse.ts` filters out *before* Ink, otherwise they get typed into the input box. Keep `app.tsx` under 400 lines.
+- The project overview (`core/src/context/project-overview.ts`), file map and explore-first rules go into the system prompt. Changing them is a prompt change and needs evals.
+
+## Test helpers
+- PTY end-to-end harness: `packages/cli/e2e/pty.ts`. `startSamcode({cwd, env, cols, rows})` provides `screen()`, `waitFor`, `type`, `resize`. Always set temp `SAMCODE_CONFIG_DIR`, `SAMCODE_DATA_DIR` and `HOME`: never touch the real `~/.samcode` or the keychain.
+- Mock model: `SAMCODE_TEST_MODEL=mock:<script.json>` (each turn, and the session title, uses one script entry). `SAMCODE_TEST_STREAM_MS=<ms>` slows streaming for render tests.
+- Wait for the expected screen (`vi.waitFor`, `waitFor`), not fixed sleeps. Fixed delays have caused flaky tests under full-suite load.
