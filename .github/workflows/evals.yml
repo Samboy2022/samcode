@@ -5,19 +5,19 @@ on:
   workflow_dispatch:
     inputs:
       model:
-        description: 'Model ref (provider/model-id)'
+        description: "Model ref (provider/model-id)"
         required: true
-        default: 'anthropic/claude-sonnet-5-5'
+        default: "anthropic/claude-sonnet-5-5"
       suite:
-        description: 'Eval suite to run'
+        description: "Eval suite to run"
         required: true
         type: choice
         options: [quick, core, security]
         default: quick
       concurrency:
-        description: 'Parallel tasks'
+        description: "Parallel tasks"
         required: false
-        default: '4'
+        default: "4"
   pull_request:
     types: [labeled]
 

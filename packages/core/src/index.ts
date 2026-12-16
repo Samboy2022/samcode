@@ -374,6 +374,16 @@ export {
   SkillRegistry,
 } from './skills/index.js';
 export { JsonlWriter, readJsonl } from './storage/jsonl.js';
+export {
+  costBucketFor,
+  durationBucketFor,
+  isTelemetryEnabled,
+  TelemetryClient,
+  type TelemetryClientOptions,
+  type TelemetryEnvelope,
+  type TelemetryEventMap,
+  type TelemetryEventName,
+} from './telemetry/index.js';
 export { askUserTool, NO_USER_ANSWER } from './tool/ask_user/index.js';
 export {
   runUserShell,
@@ -395,6 +405,18 @@ export {
   type ToolDef,
   type ToolResult,
 } from './tool/types.js';
+export {
+  atomicReplaceBinary,
+  checkForUpdate,
+  compareSemver,
+  detectInstallMethod,
+  type InstallMethod,
+  parseSha256Sums,
+  type UpdateChannel,
+  type UpdateCheckCache,
+  type UpdateCheckResult,
+  verifyFileSha256,
+} from './update/index.js';
 export { ERROR_CODES, type ErrorCode, type ErrorCodeInfo, isSamCodeError, SamCodeError } from './util/errors.js';
 export { type FrontMatterResult, parseFrontMatter } from './util/frontmatter.js';
 export { ID_PATTERN, type IdPrefix, newId, ulid } from './util/id.js';

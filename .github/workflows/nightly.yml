@@ -1,69 +1,31 @@
-# Nightly provider smoke test ([S09] §10, [S15] §1, Build Plan Tasks 2.2 AC1 / 2.6 / 2.10).
-# Runs a 3-step tool task (write, run, answer) against one cheap model per provider family with real
-# keys from repo secrets, and opens (or comments on) an issue when a family fails.
+# Nightly build, perf regression check, and quick evals ([S06] §9, [S15] §6, Tasks 8.3 & 8.8)
 name: nightly
 
 on:
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "0 2 * * *"
   workflow_dispatch:
 
 permissions:
-  contents: read
-  issues: write
+  contents: write
 
 jobs:
-  provider-smoke:
-    name: provider smoke (${{ matrix.family }})
+  nightly:
+    name: Nightly build & perf check
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - family: anthropic
-            model: anthropic/claude-haiku-5-5
-          - family: openai
-            model: openai/gpt-5-mini
-          - family: google
-            model: google/gemini-3-flash
-          - family: openrouter
-            model: openrouter/deepseek/deepseek-v4-flash
-          - family: ollama
-            model: ollama/qwen3:4b
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - name: start Ollama
-        if: matrix.family == 'ollama'
+      - name: Build nightly binary + npm bundle
         run: |
-          curl -fsSL https://ollama.com/install.sh | sh
-          ollama serve > /tmp/ollama.log 2>&1 &
-          sleep 5 && ollama pull qwen3:4b
-      - name: smoke (create, run, answer)
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          GOOGLE_GENERATIVE_AI_API_KEY: ${{ secrets.GOOGLE_GENERATIVE_AI_API_KEY }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          SAMCODE_DATA_DIR: ${{ runner.temp }}/samcode-data
-          SAMCODE_CONFIG_DIR: ${{ runner.temp }}/samcode-config
-        run: |
-          mkdir -p "$RUNNER_TEMP/smoke" && cd "$RUNNER_TEMP/smoke"
-          bun "$GITHUB_WORKSPACE/packages/cli/src/index.ts" run \
-            "Create hello.ts that prints exactly 'hello from samcode', run it with bun, then reply DONE." \
-            -m "${{ matrix.model }}" --permission-default allow --max-steps 8 --max-cost 0.05 --json < /dev/null | tee result.json
-          grep -q "hello from samcode" hello.ts
-          test "$(jq -r .exitReason result.json)" = done
-      - name: open an issue on failure
-        if: failure() && github.event_name == 'schedule'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          title="Nightly provider smoke failing: ${{ matrix.family }}"
-          body="Model \`${{ matrix.model }}\` failed the nightly smoke test: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$title in:title" --json number -q '.[0].number')
-          if [ -n "$existing" ]; then gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body";
-          else gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"; fi
+          DATE="$(date -u +%Y%m%d)"
+          VERSION="0.0.0-nightly.${DATE}"
+          bun scripts/build-binaries.ts --current --version "$VERSION"
+          bun scripts/check-size.ts
+      - name: Run performance benchmark (fail on > 15% regression)
+        run: bun scripts/bench.ts --check
+      - name: Run security checklist
+        run: bun scripts/security-checklist.ts

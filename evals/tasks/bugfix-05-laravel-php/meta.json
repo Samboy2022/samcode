@@ -3,15 +3,8 @@
   "category": "bugfix",
   "stack": "laravel-php",
   "difficulty": "medium",
-  "suites": [
-    "core",
-    "quick"
-  ],
+  "suites": ["core", "quick"],
   "maxSteps": 20,
   "maxCost": 0.25,
-  "tags": [
-    "php",
-    "laravel",
-    "bugfix"
-  ]
+  "tags": ["php", "laravel", "bugfix"]
 }

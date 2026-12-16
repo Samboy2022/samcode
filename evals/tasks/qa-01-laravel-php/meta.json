@@ -3,14 +3,8 @@
   "category": "qa",
   "stack": "laravel-php",
   "difficulty": "easy",
-  "suites": [
-    "core",
-    "quick"
-  ],
+  "suites": ["core", "quick"],
   "maxSteps": 10,
   "maxCost": 0.25,
-  "tags": [
-    "laravel-php",
-    "qa"
-  ]
+  "tags": ["laravel-php", "qa"]
 }

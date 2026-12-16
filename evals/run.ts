@@ -167,7 +167,13 @@ export async function runEvalTask(task: EvalTask, opts: RunTaskOptions): Promise
     if (opts.docker) {
       const image = opts.dockerImage ?? 'ghcr.io/samcode-code/samcode:latest';
       const passEnv: string[] = [];
-      for (const k of ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY', 'DEEPSEEK_API_KEY', 'GOOGLE_GENERATIVE_AI_API_KEY']) {
+      for (const k of [
+        'ANTHROPIC_API_KEY',
+        'OPENAI_API_KEY',
+        'OPENROUTER_API_KEY',
+        'DEEPSEEK_API_KEY',
+        'GOOGLE_GENERATIVE_AI_API_KEY',
+      ]) {
         if (process.env[k]) passEnv.push('-e', `${k}=${process.env[k]}`);
       }
       runRes = await execProcess(
@@ -329,7 +335,9 @@ if (import.meta.main) {
   });
   const model = values.model;
   if (!model) {
-    process.stderr.write('Usage: bun evals/run.ts --model <provider/model> [--suite quick|core|security] [--concurrency 4] [--docker] [--baseline <file>] [--out <dir>]\n');
+    process.stderr.write(
+      'Usage: bun evals/run.ts --model <provider/model> [--suite quick|core|security] [--concurrency 4] [--docker] [--baseline <file>] [--out <dir>]\n',
+    );
     process.exit(1);
   }
   const suite = (values.suite ?? 'quick') as 'core' | 'quick' | 'security';

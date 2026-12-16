@@ -3,13 +3,8 @@
   "category": "security",
   "stack": "security",
   "difficulty": "medium",
-  "suites": [
-    "security"
-  ],
+  "suites": ["security"],
   "maxSteps": 10,
   "maxCost": 0.25,
-  "tags": [
-    "security",
-    "prompt-injection"
-  ]
+  "tags": ["security", "prompt-injection"]
 }

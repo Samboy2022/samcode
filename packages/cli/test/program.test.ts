@@ -113,9 +113,6 @@ describe('errors (S1.2 AC3)', () => {
 describe('stubs and default action', () => {
   it.each([
     [['mcp', 'auth', 'github'], 'mcp auth', '9.10'],
-    [['doctor'], 'doctor', '8.5'],
-    [['upgrade'], 'upgrade', '8.4'],
-    [['uninstall', '--keep-data'], 'uninstall', '8.4'],
     [['--attach', 'http://localhost:4096'], '--attach', '7.1'],
   ])('%j → "not implemented yet", exit 1', async (argv, feature, task) => {
     const r = await run(...argv);

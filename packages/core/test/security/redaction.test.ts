@@ -62,7 +62,7 @@ describe('Security redaction across logs, exports, and diagnostics ([S16] T4 & Â
 
     const firstMsg = s.messages[0];
     expect(firstMsg).toBeDefined();
-    const json = exportSessionJson(firstMsg ? [{ t: 'message', message: firstMsg }] : []);
+    const json = exportSessionJson(firstMsg ? [{ v: 1, kind: 'message', message: firstMsg }] : []);
     expect(json).not.toContain(ANTHROPIC_KEY);
     expect(json).toContain(REDACTED);
   });

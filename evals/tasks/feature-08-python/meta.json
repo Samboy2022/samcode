@@ -3,13 +3,8 @@
   "category": "feature",
   "stack": "python",
   "difficulty": "easy",
-  "suites": [
-    "core"
-  ],
+  "suites": ["core"],
   "maxSteps": 20,
   "maxCost": 0.25,
-  "tags": [
-    "python",
-    "feature"
-  ]
+  "tags": ["python", "feature"]
 }

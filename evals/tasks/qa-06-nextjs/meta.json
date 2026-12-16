@@ -3,13 +3,8 @@
   "category": "qa",
   "stack": "nextjs",
   "difficulty": "easy",
-  "suites": [
-    "core"
-  ],
+  "suites": ["core"],
   "maxSteps": 10,
   "maxCost": 0.25,
-  "tags": [
-    "nextjs",
-    "qa"
-  ]
+  "tags": ["nextjs", "qa"]
 }

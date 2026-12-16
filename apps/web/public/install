@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# SamCode installer for macOS and Linux ([S06] §7, [S16] T8, Task 8.4)
+# Usage: curl -fsSL https://samcode.dev/install | bash
+set -euo pipefail
+
+REPO="${SAMCODE_REPO:-samcode-org/samcode}"
+VERSION="${SAMCODE_VERSION:-latest}"
+INSTALL_DIR="${SAMCODE_INSTALL_DIR:-$HOME/.samcode/bin}"
+
+OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
+ARCH="$(uname -m)"
+
+case "$OS" in
+  darwin) OS_NAME="darwin" ;;
+  linux) OS_NAME="linux" ;;
+  *) echo "Unsupported OS: $OS" >&2; exit 1 ;;
+esac
+
+case "$ARCH" in
+  x86_64|amd64) ARCH_NAME="x64" ;;
+  arm64|aarch64) ARCH_NAME="arm64" ;;
+  *) echo "Unsupported architecture: $ARCH" >&2; exit 1 ;;
+esac
+
+LIBC_SUFFIX=""
+if [ "$OS_NAME" = "linux" ]; then
+  if ldd --version 2>&1 | grep -qi musl || [ -f /etc/alpine-release ]; then
+    LIBC_SUFFIX="-musl"
+  fi
+fi
+
+ASSET="samcode-${OS_NAME}-${ARCH_NAME}${LIBC_SUFFIX}.tar.gz"
+if [ "$VERSION" = "latest" ]; then
+  BASE_URL="https://github.com/${REPO}/releases/latest/download"
+else
+  BASE_URL="https://github.com/${REPO}/releases/download/${VERSION}"
+fi
+
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
+
+echo "Downloading ${ASSET}..."
+curl -fsSL "${BASE_URL}/${ASSET}" -o "${TMP_DIR}/${ASSET}"
+curl -fsSL "${BASE_URL}/SHA256SUMS" -o "${TMP_DIR}/SHA256SUMS"
+
+EXPECTED="$(grep "  ${ASSET}$" "${TMP_DIR}/SHA256SUMS" | awk '{print $1}')"
+if [ -z "$EXPECTED" ]; then
+  echo "Checksum entry for ${ASSET} not found in SHA256SUMS." >&2
+  exit 1
+fi
+
+if command -v sha256sum >/dev/null 2>&1; then
+  ACTUAL="$(sha256sum "${TMP_DIR}/${ASSET}" | awk '{print $1}')"
+elif command -v shasum >/dev/null 2>&1; then
+  ACTUAL="$(shasum -a 256 "${TMP_DIR}/${ASSET}" | awk '{print $1}')"
+else
+  echo "Neither sha256sum nor shasum found; refusing unverified install." >&2
+  exit 1
+fi
+
+if [ "$EXPECTED" != "$ACTUAL" ]; then
+  echo "Checksum mismatch for ${ASSET}! Expected ${EXPECTED}, got ${ACTUAL}." >&2
+  exit 1
+fi
+
+mkdir -p "$INSTALL_DIR"
+tar -xzf "${TMP_DIR}/${ASSET}" -C "$TMP_DIR"
+install -m 755 "${TMP_DIR}/samcode" "${INSTALL_DIR}/samcode"
+
+# Add INSTALL_DIR to shell profile if not already in PATH
+if ! echo ":$PATH:" | grep -q ":${INSTALL_DIR}:"; then
+  SHELL_NAME="$(basename "${SHELL:-sh}")"
+  case "$SHELL_NAME" in
+    zsh) PROFILE="$HOME/.zshrc" ;;
+    bash) PROFILE="$HOME/.bashrc" ;;
+    *) PROFILE="$HOME/.profile" ;;
+  esac
+  LINE="export PATH=\"${INSTALL_DIR}:\$PATH\""
+  if [ -f "$PROFILE" ] && grep -Fq "$INSTALL_DIR" "$PROFILE"; then
+    :
+  else
+    printf '\n# SamCode\n%s\n' "$LINE" >> "$PROFILE"
+    echo "Added ${INSTALL_DIR} to ${PROFILE}"
+  fi
+fi
+
+echo "Installed SamCode to ${INSTALL_DIR}/samcode"
+"${INSTALL_DIR}/samcode" --version

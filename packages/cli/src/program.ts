@@ -8,11 +8,14 @@ import { Command, CommanderError, Option } from 'commander';
 import { agentCreate } from './commands/agent.js';
 import { authList, authLogin, authLogout } from './commands/auth.js';
 import { type ConfigCommandOptions, configEdit, configGet, configPath, configSet } from './commands/config.js';
+import { doctorCommand } from './commands/doctor.js';
 import { mcpAdd, mcpList, mcpRemove } from './commands/mcp.js';
 import { modelsCommand } from './commands/models.js';
 import { type RunOptions, runCommand } from './commands/run.js';
 import { type ServeOptions, serveCommand } from './commands/serve.js';
 import { sessionsDelete, sessionsExport, sessionsList } from './commands/sessions.js';
+import { uninstallCommand } from './commands/uninstall.js';
+import { upgradeCommand } from './commands/upgrade.js';
 import { type CliContext, defaultContext } from './core.js';
 import { NotImplementedError } from './errors.js';
 
@@ -260,17 +263,20 @@ export function buildProgram(io: CliIO, hooks: ProgramHooks): Command {
       exitWith(sessionsExport(id, opts, context(), io)),
     );
 
-  program.command('doctor').description('check your setup and print a report').action(stub('doctor', '8.5'));
+  program
+    .command('doctor')
+    .description('check your setup and print a report')
+    .action(() => exitWith(doctorCommand(context(), io)));
   program
     .command('upgrade')
     .description('upgrade samcode')
     .addOption(new Option('--channel <channel>', 'release channel').choices(['stable', 'beta', 'nightly']))
-    .action(stub('upgrade', '8.4'));
+    .action((opts: { channel?: 'stable' | 'beta' | 'nightly' }) => exitWith(upgradeCommand(opts, context(), io)));
   program
     .command('uninstall')
     .description('remove samcode')
     .option('--keep-data', 'keep sessions and config')
-    .action(stub('uninstall', '8.4'));
+    .action((opts: { keepData?: boolean }) => exitWith(uninstallCommand(opts, context(), io)));
 
   return program;
 }

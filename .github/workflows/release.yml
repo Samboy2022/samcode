@@ -1,0 +1,99 @@
+# Release pipeline ([S06] §5–§6, Task 8.3 / S13.1)
+name: release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run build/package/checksum verification without publishing"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  pull-requests: write
+  id-token: write
+  packages: write
+
+jobs:
+  changeset:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    name: Changesets version PR
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: Create Version Packages PR
+        uses: changesets/action@v1
+        with:
+          version: bunx changeset version
+          title: "chore: version packages"
+          commit: "chore: version packages"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build-and-release:
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    name: Build, sign & publish release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: bun install --frozen-lockfile
+      - name: Verify tests and lint
+        run: bun run lint && bun run typecheck && bun run test
+      - name: Build npm bundle + all 8 binaries + SHA256SUMS
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${VERSION:-0.0.0-dryrun}"
+          bun scripts/build-binaries.ts --all --version "$VERSION"
+          bun scripts/check-size.ts
+      - name: Sign SHA256SUMS with minisign (when MINISIGN_KEY is configured)
+        if: env.MINISIGN_KEY != '' && inputs.dry_run != true
+        env:
+          MINISIGN_KEY: ${{ secrets.MINISIGN_KEY }}
+          MINISIGN_PASSWORD: ${{ secrets.MINISIGN_PASSWORD }}
+        run: |
+          echo "$MINISIGN_KEY" > /tmp/minisign.key
+          printf '%s\n' "$MINISIGN_PASSWORD" | minisign -S -s /tmp/minisign.key -m dist/release/SHA256SUMS -x dist/release/SHA256SUMS.minisig
+          rm -f /tmp/minisign.key
+      - name: Generate package manager manifests (Homebrew, Scoop, winget, AUR)
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${VERSION:-0.0.0-dryrun}"
+          bun scripts/release.ts --version "$VERSION" --checksums dist/release/SHA256SUMS --out dist/manifests --dry-run
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') && inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PRERELEASE=""
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then PRERELEASE="--prerelease"; fi
+          gh release create "$GITHUB_REF_NAME" dist/release/* --generate-notes $PRERELEASE
+      - name: Publish npm packages with OIDC provenance
+        if: startsWith(github.ref, 'refs/tags/v') && inputs.dry_run != true
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          TAG="latest"
+          if [[ "$GITHUB_REF_NAME" == *-beta* ]]; then TAG="beta"; fi
+          if [[ "$GITHUB_REF_NAME" == *-nightly* ]]; then TAG="nightly"; fi
+          npm publish dist/npm --provenance --access public --tag "$TAG"
+          for pkg in packages/sdk packages/plugin packages/models; do
+            npm publish "$pkg" --provenance --access public --tag "$TAG"
+          done

@@ -3,13 +3,8 @@
   "category": "refactor",
   "stack": "laravel-php",
   "difficulty": "medium",
-  "suites": [
-    "core"
-  ],
+  "suites": ["core"],
   "maxSteps": 20,
   "maxCost": 0.25,
-  "tags": [
-    "laravel-php",
-    "refactor"
-  ]
+  "tags": ["laravel-php", "refactor"]
 }
