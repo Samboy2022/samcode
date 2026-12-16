@@ -103,8 +103,8 @@ describe('S7.4 AC1: groups, fields, inline validation', () => {
     const client = new SettingsClient();
     const { frame, keys } = mount(client, host());
     await tick(60);
-    // Appearance → Show cost (8th field) → toggle off.
-    await keys(DOWN, RIGHT, ...Array(7).fill(DOWN), '\r');
+    // Appearance → Show cost (9th field) → toggle off.
+    await keys(DOWN, RIGHT, ...Array(8).fill(DOWN), '\r');
     expect(updates(client).at(-1)).toEqual(['user', { 'ui.showCost': false }]);
     await tick(60);
     expect(frame()).toContain('Saved Show cost to /home/u/.config/samcode/config.jsonc.');

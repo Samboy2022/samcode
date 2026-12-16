@@ -869,6 +869,7 @@ Update this table whenever a task changes state (R10).
 - [x] `tui/src/app.tsx`: `<Static>` completed messages; live region = streaming message, running tool cards, todo panel, input, status bar — 2026-12-14 · claude-code
 - [x] Throttle streaming renders to ≤ 30 fps — 2026-12-14 · claude-code (event batches per 33 ms frame + Ink `maxFps: 30`)
 - [x] Inline mode default; `ui.fullscreen` alt-screen option stubbed — 2026-12-14 · claude-code (startup note)
+  - `ui.fullscreen` implemented (opt-in, owner request): alternate screen, input + status bar pinned, wheel / PgUp / PgDn / Ctrl+Home / Ctrl+End scrolling — 2026-12-16 · claude-code (cli/e2e/fullscreen.e2e.ts)
 - [x] Resize: live region re-layout only — 2026-12-14 · claude-code (width from `useWindowSize`; `<Static>` output is never redrawn)
 - [x] `samcode [prompt]` submits first prompt; project root = git root if inside a repo — 2026-12-14 · claude-code
 - [x] UI strings in `tui/src/i18n/en.ts` catalogue from day one (NFR-10) — 2026-12-14 · claude-code

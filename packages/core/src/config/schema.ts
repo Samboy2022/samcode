@@ -112,7 +112,12 @@ export const UiConfigSchema = z.object({
   compactToolCards: z.boolean().optional(),
   scrollback: z.number().int().positive().optional(),
   notifications: z.enum(['off', 'bell', 'os']).optional(),
-  fullscreen: z.boolean().optional().describe('Alternate-screen mode instead of inline (Task 4.2).'),
+  fullscreen: z
+    .boolean()
+    .optional()
+    .describe(
+      'Fullscreen (alternate screen): input pinned at the bottom, conversation scrolls with the mouse wheel or PgUp/PgDn.',
+    ),
 });
 
 /**

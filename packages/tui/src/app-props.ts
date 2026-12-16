@@ -9,8 +9,8 @@ import type { InputServices } from './input/services.js';
 import type { Notifier } from './notify.js';
 import type { SettingsHost } from './screens/Settings.js';
 import type { WizardResult, WizardStep } from './screens/Wizard.js';
+import type { ScrollSource } from './state/mouse.js';
 import type { NoteTone } from './state/reducer.js';
-
 export interface AppProps {
   client: CoreAPI;
   /** Project root (git root or cwd). */
@@ -33,6 +33,8 @@ export interface AppProps {
   notify?: Notifier;
   /** Notes shown at start (untrusted folder, config errors…). */
   startupNotes?: { text: string; tone?: NoteTone; hint?: string }[];
+  /** `ui.fullscreen` on a real terminal: alternate screen, pinned input, wheel scrolling. */
+  fullscreen?: { scroll?: ScrollSource };
   /** Batch interval for streaming renders (ms); tests use 0. */
   frameMs?: number;
   /** Persist a model chosen with /model (user config). */

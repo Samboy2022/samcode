@@ -4,7 +4,7 @@
  * dialog, the input box and the status bar. State comes only from core events via `CoreClient`.
  */
 import type { ModelRef, PermissionAnswer } from '@samcode-code/core';
-import { Box, Static, useApp, useInput, useWindowSize } from 'ink';
+import { Box, useApp, useInput, useWindowSize } from 'ink';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { AppProps } from './app-props.js';
 import { subscribeBatched } from './client/in-process.js';
@@ -14,6 +14,7 @@ import { type ReasoningEffort, runSlashCommand } from './commands/registry.js';
 import { InputBox } from './components/InputBox.js';
 import { LiveArea } from './components/LiveArea.js';
 import { DoneItemView } from './components/Messages.js';
+import { Screen } from './components/Screen.js';
 import { StatusBar } from './components/StatusBar.js';
 import { todoDocked, todosOpen } from './components/TodoPanel.js';
 import { DialogHost } from './DialogHost.js';
@@ -283,12 +284,10 @@ export function App(props: AppProps) {
     dispatch({ type: 'answered', requestId });
     client.answerQuestion(requestId, answer).catch((e: Error) => note(e.message, 'error'));
   };
-
   const docked = todoDocked(width + 1) && todosOpen(state.todos) && !todoHidden; // +1: thresholds are terminal columns
-  // Finished items wait (live) until their code is highlighted, then go to <Static>; a width
-  // change reprints <Static> (`repaint` key) so nothing is left duplicated.
+  // Finished items go to <Static> once highlighted; a width change reprints it (no duplicates).
   const ready = useStaticGate(state.done);
-  const repaint = useResizeRepaint(columns);
+  const repaint = useResizeRepaint(props.fullscreen ? 0 : columns);
   const renderDone = (item: DoneItem) => (
     <Box key={item.id} width={width}>
       <DoneItemView
@@ -307,93 +306,94 @@ export function App(props: AppProps) {
   );
 
   return (
-    <>
-      <Static key={repaint} items={state.done.slice(0, ready)}>
-        {(item) => renderDone(item)}
-      </Static>
-      <Box flexDirection="column" width={width}>
-        {state.done.slice(ready).map((item) => renderDone(item))}
-        <LiveArea state={state} docked={docked} hidden={todoHidden} frame={spinner[frame] ?? ''} width={width} />
-        <Box marginTop={1} flexDirection="column">
-          {wizard && !dialog ? (
-            <Wizard
-              client={client}
-              cwd={props.cwd}
-              width={width}
-              steps={wizard}
-              {...(props.auth ? { auth: props.auth } : {})}
-              {...(themeName ? { theme: themeName } : {})}
-              onTheme={setThemeName}
-              onModel={(ref) => {
-                if (sessionRef.current) void client.setModel(sessionRef.current, ref);
-                dispatch({ type: 'model', model: ref });
-                modelRef.current = ref;
-              }}
-              onFinish={(r) => {
-                setWizard(undefined);
-                if (wizard.length > 1) note(t(r.skipped ? 'wizard.skipped' : 'wizard.done'), 'success');
-                props.setup?.onDone?.(r);
-              }}
-            />
-          ) : null}
-          {wizard && !dialog
-            ? null
-            : (DialogHost({
-                dialog,
-                width,
-                client,
-                cwd: props.cwd,
-                agent,
-                commands,
-                ...(sessionRef.current ? { sessionId: sessionRef.current } : {}),
-                onResume: (id) => void resumeSession(id),
-                onRewind,
-                note,
-                answerPermission,
-                answerQuestion,
-                close: (kind) => dispatch({ type: 'closeDialog', kind }),
-                ...(state.model ? { model: state.model } : {}),
-                ...(themeName ? { themeName } : {}),
-                ...(props.auth ? { auth: props.auth } : {}),
-                ...(props.modelPrefs ? { modelPrefs: props.modelPrefs } : {}),
-                ...(props.settings ? { settings: props.settings } : {}),
-              }) ?? (
-                <InputBox
-                  isActive={!dialog}
-                  busy={state.busy}
-                  width={width}
-                  commands={BUILTIN_COMMANDS}
-                  onMenuChange={setMenuOpen}
-                  onSubmit={(text) => void submit(text)}
-                  queued={queued}
-                  {...(latestPrefill ? { restore: latestPrefill } : {})}
-                  {...(props.input?.history ? { history: props.input.history } : {})}
-                  {...(props.input?.listFiles ? { listFiles: props.input.listFiles } : {})}
-                  onNote={(text, tone) => note(text, tone)}
-                  onKey={appKeys({
-                    exit,
-                    help: () => void runSlashCommand('/help', commands, BUILTIN_COMMANDS),
-                    rewind: () => dispatch({ type: 'openDialog', dialog: { kind: 'rewind' } }),
-                    canRewind: () => !state.busy && sessionRef.current !== undefined,
-                    escAt: escEmptyAt,
-                  })}
-                />
-              ))}
-        </Box>
-        <StatusBar
-          agent={agent}
-          width={width}
-          {...(state.model ? { model: state.model } : {})}
-          {...(state.cost ? { cost: state.cost } : {})}
-          {...(props.mode ? { mode: props.mode } : {})}
-          {...(state.contextTokens !== undefined && contextWindow
-            ? { context: { used: state.contextTokens, window: contextWindow } }
-            : {})}
-          showCost={showCost}
-          showTokens={showTokens}
-          {...(quitArmed ? { note: t('quit.again') } : {})}
-        />
+    <Screen
+      items={state.done}
+      ready={ready}
+      repaint={repaint}
+      renderItem={renderDone}
+      width={width}
+      fullscreen={props.fullscreen}
+      live={<LiveArea state={state} docked={docked} hidden={todoHidden} frame={spinner[frame] ?? ''} width={width} />}
+    >
+      <Box marginTop={1} flexDirection="column">
+        {wizard && !dialog ? (
+          <Wizard
+            client={client}
+            cwd={props.cwd}
+            width={width}
+            steps={wizard}
+            {...(props.auth ? { auth: props.auth } : {})}
+            {...(themeName ? { theme: themeName } : {})}
+            onTheme={setThemeName}
+            onModel={(ref) => {
+              if (sessionRef.current) void client.setModel(sessionRef.current, ref);
+              dispatch({ type: 'model', model: ref });
+              modelRef.current = ref;
+            }}
+            onFinish={(r) => {
+              setWizard(undefined);
+              if (wizard.length > 1) note(t(r.skipped ? 'wizard.skipped' : 'wizard.done'), 'success');
+              props.setup?.onDone?.(r);
+            }}
+          />
+        ) : null}
+        {wizard && !dialog
+          ? null
+          : (DialogHost({
+              dialog,
+              width,
+              client,
+              cwd: props.cwd,
+              agent,
+              commands,
+              ...(sessionRef.current ? { sessionId: sessionRef.current } : {}),
+              onResume: (id) => void resumeSession(id),
+              onRewind,
+              note,
+              answerPermission,
+              answerQuestion,
+              close: (kind) => dispatch({ type: 'closeDialog', kind }),
+              ...(state.model ? { model: state.model } : {}),
+              ...(themeName ? { themeName } : {}),
+              ...(props.auth ? { auth: props.auth } : {}),
+              ...(props.modelPrefs ? { modelPrefs: props.modelPrefs } : {}),
+              ...(props.settings ? { settings: props.settings } : {}),
+            }) ?? (
+              <InputBox
+                isActive={!dialog}
+                busy={state.busy}
+                width={width}
+                commands={BUILTIN_COMMANDS}
+                onMenuChange={setMenuOpen}
+                onSubmit={(text) => void submit(text)}
+                queued={queued}
+                {...(latestPrefill ? { restore: latestPrefill } : {})}
+                {...(props.input?.history ? { history: props.input.history } : {})}
+                {...(props.input?.listFiles ? { listFiles: props.input.listFiles } : {})}
+                onNote={(text, tone) => note(text, tone)}
+                onKey={appKeys({
+                  exit,
+                  help: () => void runSlashCommand('/help', commands, BUILTIN_COMMANDS),
+                  rewind: () => dispatch({ type: 'openDialog', dialog: { kind: 'rewind' } }),
+                  canRewind: () => !state.busy && sessionRef.current !== undefined,
+                  escAt: escEmptyAt,
+                })}
+              />
+            ))}
       </Box>
-    </>
+      <StatusBar
+        agent={agent}
+        width={width}
+        {...(state.model ? { model: state.model } : {})}
+        {...(state.cost ? { cost: state.cost } : {})}
+        {...(props.mode ? { mode: props.mode } : {})}
+        {...(state.contextTokens !== undefined && contextWindow
+          ? { context: { used: state.contextTokens, window: contextWindow } }
+          : {})}
+        showCost={showCost}
+        showTokens={showTokens}
+        {...(quitArmed ? { note: t('quit.again') } : {})}
+      />
+    </Screen>
   );
 }

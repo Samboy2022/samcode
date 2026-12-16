@@ -142,7 +142,8 @@ describe('samcode run (Task 2.10)', () => {
     const h = home([{ hang: 'Thinking about' }], {
       onInterrupt: (cb) => {
         handler = cb;
-        setTimeout(cb, 50);
+        // The mock hangs after the partial text, so waiting longer is safe; 50 ms raced it under load.
+        setTimeout(cb, 400);
         return () => {
           handler = undefined;
         };

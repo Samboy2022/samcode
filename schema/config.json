@@ -475,7 +475,7 @@
           ]
         },
         "fullscreen": {
-          "description": "Alternate-screen mode instead of inline (Task 4.2).",
+          "description": "Fullscreen (alternate screen): input pinned at the bottom, conversation scrolls with the mouse wheel or PgUp/PgDn.",
           "type": "boolean"
         }
       }

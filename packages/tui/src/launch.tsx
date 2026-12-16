@@ -11,6 +11,7 @@ import { render } from 'ink';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App, type AppProps } from './app.js';
 import { t } from './i18n/en.js';
+import { MOUSE_OFF, MOUSE_ON, MouseInput } from './state/mouse.js';
 import type { NoteTone } from './state/reducer.js';
 import { type ThemeContextValue, ThemeProvider, themeContextValue } from './theme/context.js';
 import { type CustomThemes, loadCustomThemes, themeErrorText, watchThemes } from './theme/custom.js';
@@ -159,7 +160,10 @@ export async function launchTui(o: LaunchOptions): Promise<void> {
   let custom = loadCustomThemes(o.themesDir);
   const { value } = themeValue(o.config, depth, background, plain, hyperlinks, custom);
   const notes = [...(o.startupNotes ?? [])];
-  if (o.config.ui?.fullscreen) notes.push({ text: t('fullscreen.later'), tone: 'info' });
+  // Fullscreen needs a real terminal; piped or CI output stays inline.
+  const fullscreen = o.config.ui?.fullscreen === true && stdout.isTTY === true && stdin.isTTY === true;
+  if (fullscreen) notes.push({ text: t('fullscreen.hint'), tone: 'info' });
+  const mouse = fullscreen ? new MouseInput(stdin) : undefined;
   const {
     config: _c,
     env: _e,
@@ -182,11 +186,33 @@ export async function launchTui(o: LaunchOptions): Promise<void> {
         custom = loadCustomThemes(o.themesDir);
       }}
       {...(o.themesDir ? { themesDir: o.themesDir } : {})}
-      app={{ ...app, startupNotes: notes }}
+      app={{
+        ...app,
+        startupNotes: notes,
+        ...(fullscreen ? { fullscreen: { ...(mouse ? { scroll: mouse } : {}) } } : {}),
+      }}
     />,
-    { stdin, stdout, exitOnCtrlC: false, maxFps: 30, patchConsole: o.patchConsole ?? true },
+    {
+      stdin: mouse ?? stdin,
+      stdout,
+      exitOnCtrlC: false,
+      maxFps: 30,
+      patchConsole: o.patchConsole ?? true,
+      alternateScreen: fullscreen,
+    },
   );
-  await instance.waitUntilExit();
+  if (!mouse) return void (await instance.waitUntilExit());
+  // Wheel reporting on for the session; always switched off again, even on a crash.
+  const mouseOff = () => stdout.write(MOUSE_OFF);
+  stdout.write(MOUSE_ON);
+  process.once('exit', mouseOff);
+  try {
+    await instance.waitUntilExit();
+  } finally {
+    mouseOff();
+    process.off('exit', mouseOff);
+    mouse.dispose();
+  }
 }
 
 export type { ModelRef };

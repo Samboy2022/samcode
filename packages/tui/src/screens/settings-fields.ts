@@ -70,6 +70,12 @@ export function settingGroups(themes: readonly string[] = themeNames()): Setting
         { key: 'ui.codeLineNumbers', label: 'Line numbers in code', kind: toggle },
         { key: 'ui.asciiOnly', label: 'ASCII only', kind: toggle },
         { key: 'ui.reducedMotion', label: 'Reduced motion', kind: toggle },
+        {
+          key: 'ui.fullscreen',
+          label: 'Fullscreen',
+          kind: toggle,
+          help: 'Input pinned at the bottom; scroll with the wheel or PgUp/PgDn. Applies on next start.',
+        },
         { key: 'ui.plain', label: 'Plain output', kind: toggle, help: 'Screen-reader friendly lines.' },
         { key: 'ui.showCost', label: 'Show cost', kind: toggle },
         { key: 'ui.showTokens', label: 'Show tokens', kind: toggle },

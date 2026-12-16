@@ -227,7 +227,9 @@ export const en = {
     'Edit rules in /settings (Task 4.11) or your config file; approvals you give with "always" last for the session.',
   'trust.untrusted':
     'This folder is not trusted yet: project settings that can run code are off and project permission rules can only be stricter. The trust prompt arrives with the setup wizard (Task 4.10).',
-  'fullscreen.later': 'ui.fullscreen is not available yet (inline mode is used).',
+  'fullscreen.hint':
+    'Fullscreen: scroll with the mouse wheel or PgUp/PgDn. To select text, hold Shift (Option in iTerm2) while dragging.',
+  'fullscreen.more': '↓ {n} more lines · wheel/PgDn to scroll · Ctrl+End latest',
 } as const;
 
 export type MessageKey = keyof typeof en;
