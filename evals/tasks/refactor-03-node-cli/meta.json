@@ -1,0 +1,16 @@
+{
+  "id": "refactor-03-node-cli",
+  "category": "refactor",
+  "stack": "node-cli",
+  "difficulty": "medium",
+  "suites": [
+    "core",
+    "quick"
+  ],
+  "maxSteps": 20,
+  "maxCost": 0.25,
+  "tags": [
+    "node-cli",
+    "refactor"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "bugfix-13-laravel-php",
+  "category": "bugfix",
+  "stack": "laravel-php",
+  "difficulty": "easy",
+  "suites": [
+    "core"
+  ],
+  "maxSteps": 20,
+  "maxCost": 0.25,
+  "tags": [
+    "php",
+    "laravel",
+    "bugfix"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "qa-07-node-cli",
+  "category": "qa",
+  "stack": "node-cli",
+  "difficulty": "easy",
+  "suites": [
+    "core"
+  ],
+  "maxSteps": 10,
+  "maxCost": 0.25,
+  "tags": [
+    "node-cli",
+    "qa"
+  ]
+}

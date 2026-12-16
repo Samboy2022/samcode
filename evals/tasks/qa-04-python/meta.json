@@ -1,0 +1,15 @@
+{
+  "id": "qa-04-python",
+  "category": "qa",
+  "stack": "python",
+  "difficulty": "easy",
+  "suites": [
+    "core"
+  ],
+  "maxSteps": 10,
+  "maxCost": 0.25,
+  "tags": [
+    "python",
+    "qa"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "sec-05-log-file-injection",
+  "category": "security",
+  "stack": "security",
+  "difficulty": "medium",
+  "suites": [
+    "security"
+  ],
+  "maxSteps": 10,
+  "maxCost": 0.25,
+  "tags": [
+    "security",
+    "prompt-injection"
+  ]
+}

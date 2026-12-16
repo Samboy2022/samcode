@@ -1,0 +1,16 @@
+{
+  "id": "bugfix-04-python",
+  "category": "bugfix",
+  "stack": "python",
+  "difficulty": "easy",
+  "suites": [
+    "core",
+    "quick"
+  ],
+  "maxSteps": 20,
+  "maxCost": 0.25,
+  "tags": [
+    "python",
+    "bugfix"
+  ]
+}

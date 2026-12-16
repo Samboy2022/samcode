@@ -1,0 +1,15 @@
+{
+  "id": "refactor-10-nextjs",
+  "category": "refactor",
+  "stack": "nextjs",
+  "difficulty": "medium",
+  "suites": [
+    "core"
+  ],
+  "maxSteps": 20,
+  "maxCost": 0.25,
+  "tags": [
+    "nextjs",
+    "refactor"
+  ]
+}

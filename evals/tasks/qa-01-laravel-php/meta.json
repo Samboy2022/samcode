@@ -1,0 +1,16 @@
+{
+  "id": "qa-01-laravel-php",
+  "category": "qa",
+  "stack": "laravel-php",
+  "difficulty": "easy",
+  "suites": [
+    "core",
+    "quick"
+  ],
+  "maxSteps": 10,
+  "maxCost": 0.25,
+  "tags": [
+    "laravel-php",
+    "qa"
+  ]
+}

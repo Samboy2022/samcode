@@ -1,0 +1,17 @@
+{
+  "id": "bugfix-06-nextjs",
+  "category": "bugfix",
+  "stack": "nextjs",
+  "difficulty": "medium",
+  "suites": [
+    "core",
+    "quick"
+  ],
+  "maxSteps": 20,
+  "maxCost": 0.25,
+  "tags": [
+    "nextjs",
+    "typescript",
+    "bugfix"
+  ]
+}

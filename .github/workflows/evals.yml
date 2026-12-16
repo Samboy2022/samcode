@@ -1,0 +1,55 @@
+# Agent Evals workflow ([S06] §9, [S15] §5, Task 8.1)
+name: evals
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: 'Model ref (provider/model-id)'
+        required: true
+        default: 'anthropic/claude-sonnet-5-5'
+      suite:
+        description: 'Eval suite to run'
+        required: true
+        type: choice
+        options: [quick, core, security]
+        default: quick
+      concurrency:
+        description: 'Parallel tasks'
+        required: false
+        default: '4'
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'needs-eval'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: Run evals
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          GOOGLE_GENERATIVE_AI_API_KEY: ${{ secrets.GOOGLE_GENERATIVE_AI_API_KEY }}
+        run: |
+          MODEL="${{ inputs.model || 'deepseek/deepseek-chat' }}"
+          SUITE="${{ inputs.suite || 'quick' }}"
+          CONC="${{ inputs.concurrency || '4' }}"
+          bun evals/run.ts --model "$MODEL" --suite "$SUITE" --concurrency "$CONC" --out eval-results
+          cat eval-results/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-results
+          path: eval-results/
+          retention-days: 14

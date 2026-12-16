@@ -1,0 +1,16 @@
+{
+  "id": "feature-04-python",
+  "category": "feature",
+  "stack": "python",
+  "difficulty": "easy",
+  "suites": [
+    "core",
+    "quick"
+  ],
+  "maxSteps": 20,
+  "maxCost": 0.25,
+  "tags": [
+    "python",
+    "feature"
+  ]
+}

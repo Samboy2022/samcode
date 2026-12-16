@@ -1,0 +1,16 @@
+{
+  "id": "qa-02-nextjs",
+  "category": "qa",
+  "stack": "nextjs",
+  "difficulty": "easy",
+  "suites": [
+    "core",
+    "quick"
+  ],
+  "maxSteps": 10,
+  "maxCost": 0.25,
+  "tags": [
+    "nextjs",
+    "qa"
+  ]
+}

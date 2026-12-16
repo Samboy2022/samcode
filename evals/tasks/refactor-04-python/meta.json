@@ -1,0 +1,15 @@
+{
+  "id": "refactor-04-python",
+  "category": "refactor",
+  "stack": "python",
+  "difficulty": "medium",
+  "suites": [
+    "core"
+  ],
+  "maxSteps": 20,
+  "maxCost": 0.25,
+  "tags": [
+    "python",
+    "refactor"
+  ]
+}

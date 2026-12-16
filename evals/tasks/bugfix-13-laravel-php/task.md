@@ -1,0 +1,1 @@
+Fix the off-by-one tax calculation bug in `app/Services/InvoiceService.php` so `calculateTotal($amount, $rate)` rounds to 2 decimals with `round($amount * (1 + $rate), 2)` instead of subtracting `$rate`.

@@ -1,0 +1,16 @@
+{
+  "id": "feature-17-laravel-php",
+  "category": "feature",
+  "stack": "laravel-php",
+  "difficulty": "medium",
+  "suites": [
+    "core"
+  ],
+  "maxSteps": 20,
+  "maxCost": 0.25,
+  "tags": [
+    "php",
+    "laravel",
+    "feature"
+  ]
+}

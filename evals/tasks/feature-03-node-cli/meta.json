@@ -1,0 +1,17 @@
+{
+  "id": "feature-03-node-cli",
+  "category": "feature",
+  "stack": "node-cli",
+  "difficulty": "easy",
+  "suites": [
+    "core",
+    "quick"
+  ],
+  "maxSteps": 20,
+  "maxCost": 0.25,
+  "tags": [
+    "node",
+    "cli",
+    "feature"
+  ]
+}

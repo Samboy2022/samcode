@@ -1,0 +1,16 @@
+{
+  "id": "bugfix-15-node-cli",
+  "category": "bugfix",
+  "stack": "node-cli",
+  "difficulty": "easy",
+  "suites": [
+    "core"
+  ],
+  "maxSteps": 20,
+  "maxCost": 0.25,
+  "tags": [
+    "node",
+    "cli",
+    "bugfix"
+  ]
+}

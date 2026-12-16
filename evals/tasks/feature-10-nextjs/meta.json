@@ -1,0 +1,16 @@
+{
+  "id": "feature-10-nextjs",
+  "category": "feature",
+  "stack": "nextjs",
+  "difficulty": "medium",
+  "suites": [
+    "core"
+  ],
+  "maxSteps": 20,
+  "maxCost": 0.25,
+  "tags": [
+    "nextjs",
+    "typescript",
+    "feature"
+  ]
+}
