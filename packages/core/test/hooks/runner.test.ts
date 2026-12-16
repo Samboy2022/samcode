@@ -16,6 +16,9 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
+const nodeCmd = (script: string) =>
+  process.platform === 'win32' ? `& "${process.execPath}" "${script}"` : `"${process.execPath}" "${script}"`;
+
 describe('Task 6.5 — HookRunner and loop integration (S11.3)', () => {
   it('AC1: passes JSON stdin + env vars, respects match regex, parses {context} on exit 0, warns on non-zero', async () => {
     const dir = tempDir();
@@ -34,11 +37,11 @@ describe('Task 6.5 — HookRunner and loop integration (S11.3)', () => {
     const runner = new HookRunner({
       trusted: true,
       hooks: {
-        user_prompt: [{ command: `"${process.execPath}" "${h1}"` }, { command: `"${process.execPath}" "${h2}"` }],
+        user_prompt: [{ command: nodeCmd(h1) }, { command: nodeCmd(h2) }],
         post_tool: [
           {
             match: '^edit$',
-            command: `"${process.execPath}" "${h3}"`,
+            command: nodeCmd(h3),
           },
         ],
       },
@@ -75,7 +78,7 @@ describe('Task 6.5 — HookRunner and loop integration (S11.3)', () => {
         pre_tool: [
           {
             match: '^write$',
-            command: `"${process.execPath}" "${blockScript}"`,
+            command: nodeCmd(blockScript),
           },
         ],
       },
