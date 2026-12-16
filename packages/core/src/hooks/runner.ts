@@ -75,11 +75,16 @@ function runShellHook(
       ...(payload.filePaths?.length ? { SAMCODE_FILE_PATHS: payload.filePaths.join(' ') } : {}),
     };
 
-    const proc = spawn(shell.file, shell.args(hook.command), {
+    // PowerShell `-Command` collapses non-zero native exit codes to 0/1 unless `$LASTEXITCODE` is
+    // forwarded explicitly — required on Windows so exit 2 blocks a tool call ([S12] §4).
+    const cmd =
+      shell.kind === 'pwsh' ? `${hook.command}\nif ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE }` : hook.command;
+    const proc = spawn(shell.file, shell.args(cmd), {
       cwd: payload.cwd,
       env,
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
+      ...(shell.verbatim ? { windowsVerbatimArguments: true } : {}),
     });
 
     let stdout = '';
