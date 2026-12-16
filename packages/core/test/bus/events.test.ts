@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isSamCodeEventType, SAMCODE_EVENT_TYPES } from '../../src/bus/events.js';
-import { specSection } from '../specs.js';
+import { HAS_SPECS, specSection } from '../specs.js';
 
 /** Event names listed in [S05] §6, with `a.b|c` expanded to `a.b`, `a.c`. */
 function specEventNames(): string[] {
@@ -19,7 +19,7 @@ function specEventNames(): string[] {
 }
 
 describe('SamCodeEvent names ([S05] §6)', () => {
-  it('match the spec exactly, in order', () => {
+  it.skipIf(!HAS_SPECS)('match the spec exactly, in order', () => {
     const fromSpec = specEventNames();
     expect(fromSpec.length).toBeGreaterThan(20);
     expect([...SAMCODE_EVENT_TYPES]).toEqual(fromSpec);

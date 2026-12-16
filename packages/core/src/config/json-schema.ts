@@ -21,6 +21,14 @@ type JsonSchema = {
   [k: string]: unknown;
 };
 
+/** Internal spec references (`[S09] §5`, `Task 4.2`) mean nothing to users: drop them. */
+export function publicText(text: string): string {
+  return text
+    .replace(/\s*\((?:\[S[A-Z0-9]+\][^()]*|Task [\d.]+[^()]*)\)/g, '')
+    .replace(/\s+([.,;:])/g, '$1')
+    .trim();
+}
+
 /**
  * `permission.protectedBranches` is an engine-internal field (the top-level key feeds it, and the
  * schema refuses it inside `permission`): leave it out of what editors suggest.
@@ -29,6 +37,7 @@ function stripInternal(node: unknown, key = ''): void {
   if (typeof node !== 'object' || node === null) return;
   const s = node as JsonSchema;
   if (key === 'permission' && s.properties) delete s.properties.protectedBranches;
+  if (typeof s.description === 'string') s.description = publicText(s.description);
   for (const [k, v] of Object.entries(s.properties ?? {})) stripInternal(v, k);
   for (const v of [s.items, s.additionalProperties, ...(s.anyOf ?? []), ...(s.oneOf ?? [])]) stripInternal(v, key);
 }

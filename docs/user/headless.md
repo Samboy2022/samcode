@@ -1,7 +1,5 @@
 # Headless runs (`samcode run`)
 
-> Stub (Build Plan Tasks 2.10 and 3.12). Full page in the docs epic; spec: [S14] §1.
-
 ```bash
 samcode run "Fix the failing tests" -m anthropic/claude-sonnet-5-5 \
   --allow edit --allow "bash(npm test*)" --max-steps 40 --max-cost 0.50

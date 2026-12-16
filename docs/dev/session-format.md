@@ -1,6 +1,6 @@
 # Session file format (v1)
 
-Spec: [S13] §1. Code: `packages/core/src/session/records.ts` (Zod schemas, the contract),
+Code: `packages/core/src/session/records.ts` (Zod schemas, the contract),
 `session.ts` (state + replay), `manager.ts` (files + index), `storage/jsonl.ts`.
 
 ## Location
@@ -15,11 +15,11 @@ One JSON object per line, append-only. Every record has `"v": 1` and a `kind`:
 | kind | fields | effect on replay |
 |---|---|---|
 | `header` | `id`, `cwd`, `createdAt`, `samcodeVersion`, `parentId?` | first line only |
-| `message` | `message` (full `Message`, [S05] §5) | appended to `messages` |
+| `message` | `message` (full `Message`) | appended to `messages` |
 | `part.update` | `messageId`, `index`, `part` | sets `parts[index]` of that message (completed parts only) |
 | `meta` | `at?`, `title?`, `model?`, `agent?`, `archived?` | updates session metadata |
 | `usage` | `messageId`, `usage`, `finish?` | sets the message's usage/finish, adds to cost totals |
-| `compaction` | `summaryMessageId`, `replaced[]` | history only; applied by the Compactor (Task 5.5) |
+| `compaction` | `summaryMessageId`, `replaced[]` | history only; applied by the Compactor |
 | `rewind` | `toMessageId` | drops every message after `toMessageId` |
 
 Streaming deltas are never written: a part is written once it is complete (text at step end,

@@ -1,24 +1,19 @@
-<!-- Read BUILD-PLAN.md §1 first. PRs without a spec read receipt are sent back without review. -->
+<!-- Thanks for contributing! Please read CONTRIBUTING.md first. -->
 
 ## What and why
 
-<!-- One or two sentences. Link the issue (`Closes #…`) and the Build Plan task. -->
+<!-- One or two sentences: what changes, and why. Link the issue: `Closes #123`. -->
 
-## Spec read receipt
+## How I tested it
 
-```text
-Spec read receipt — Task X.Y (Sx.y Title)
-Read: S00, SAG, S05 §3–§7, …
-Prototype files checked: …
-```
+<!-- Commands you ran, tests you added, what you checked by hand. -->
 
 ## Checklist
 
-- [ ] **Tasks ticked in `BUILD-PLAN.md`** (`- [x] … — <date> · <you>`), tracker updated, Progress log line added
-- [ ] Tests for every acceptance criterion (and for every bug fix)
-- [ ] `bun run typecheck && bun run lint && bun run test` green locally
-- [ ] Changeset added (`bun run changeset`), or not user-facing
-- [ ] Docs updated (or a docs TODO issue linked)
-- [ ] Prompt/tool-description change → eval comparison attached (`bun run evals -- --suite quick`), or N/A
-- [ ] UI change → screenshots / recording attached, or N/A
-- [ ] Commits signed off (`git commit -s`, DCO)
+- [ ] Tests added or updated (every bug fix has a test that fails without it)
+- [ ] `bun run typecheck && bun run lint && bun run test` pass locally
+- [ ] `bun run test:e2e` passes, if the terminal UI or CLI changed
+- [ ] Changeset added (`bun run changeset`), or the change isn't user-facing
+- [ ] Docs in `docs/user/` updated, or no user-visible change
+- [ ] UI change: screenshot or recording attached, or N/A
+- [ ] Commits signed off (`git commit -s`)

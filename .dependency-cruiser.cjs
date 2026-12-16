@@ -1,5 +1,5 @@
 /**
- * Package boundaries from specs/05-ARCHITECTURE.md §3:
+ * Package boundaries (architecture rule):
  *   cli → tui → sdk | core-types ;  cli → core ;  core never imports tui.
  * "core-types" = type-only imports from core (erased at build time).
  * @type {import('dependency-cruiser').IConfiguration}

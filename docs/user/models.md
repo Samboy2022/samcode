@@ -1,7 +1,5 @@
 # Models
 
-> Stub (Build Plan Task 2.5). Full page in the docs epic.
-
 `samcode models [provider] [--refresh] [--json]` lists every model SamCode knows, with context size and
 price (USD per 1M input / output tokens).
 

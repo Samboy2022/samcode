@@ -1,6 +1,6 @@
 # Security policy
 
-SamCode runs code and shell commands on your machine and handles API keys, so we take security reports seriously ([S16] §6).
+SamCode runs code and shell commands on your machine and handles API keys, so we take security reports seriously.
 
 ## Reporting a vulnerability
 

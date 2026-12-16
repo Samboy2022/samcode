@@ -1,7 +1,5 @@
 # Providers
 
-> Stub (Build Plan Task 2.2). Full page in the docs epic.
-
 SamCode talks to models through one interface (Vercel AI SDK 7). Pick a model with a **model ref**,
 `provider/model-id`, for example `anthropic/claude-sonnet-5-5` or `openrouter/deepseek/deepseek-chat`.
 

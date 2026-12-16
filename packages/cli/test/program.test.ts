@@ -120,7 +120,8 @@ describe('stubs and default action', () => {
   ])('%j → "not implemented yet", exit 1', async (argv, feature, task) => {
     const r = await run(...argv);
     expect(r.code).toBe(1);
-    expect(r.err).toBe(`samcode ${feature}: not implemented yet (planned in BUILD-PLAN.md Task ${task}).\n`);
+    expect(r.err).toBe(`samcode ${feature}: not implemented yet (coming in a later release).\n`);
+    expect(task).toMatch(/^\d+\.\d+$/);
     expect(r.launchTui).not.toHaveBeenCalled();
   });
 

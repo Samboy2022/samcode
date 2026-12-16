@@ -1,5 +1,11 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+
+/**
+ * The specification pack is maintainer-only (not in the public repository): checks against it
+ * run where `specs/` exists and are skipped in a fresh clone.
+ */
+export const HAS_SPECS = existsSync(fileURLToPath(new URL('../../../specs/05-ARCHITECTURE.md', import.meta.url)));
 
 /** Read a spec file from `specs/` so tests can check canonical names against it. */
 export function readSpec(file: string): string {

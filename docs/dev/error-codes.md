@@ -1,6 +1,6 @@
 # Error codes
 
-Every user-facing error is a `SamCodeError` with a stable **code**, a **message** and a **hint** ([S05] §9).
+Every user-facing error is a `SamCodeError` with a stable **code**, a **message** and a **hint**.
 The catalogue lives in `packages/core/src/util/errors.ts`; this page documents it. A test (`packages/core/test/util/errors.test.ts`) fails if a code is missing here.
 
 ```ts

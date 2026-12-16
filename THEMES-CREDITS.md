@@ -2,7 +2,7 @@
 
 SamCode's built-in themes (`packages/tui/src/theme/themes/`) include palettes reproduced from these
 projects. All are under the MIT licence (Gruvbox: MIT/X11). SamCode maps each palette onto its own
-token set ([specs/03](specs/03-DESIGN-SYSTEM.md) §2). A few values differ from the originals: tertiary
+token set (see [docs/user/themes.md](docs/user/themes.md)). A few values differ from the originals: tertiary
 text, diff backgrounds and some light-theme accents were darkened or lightened so that every painted
 text/background pair meets WCAG AA (`bun run check:contrast`).
 

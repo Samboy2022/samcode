@@ -15,14 +15,14 @@ Change values with `samcode config set <key> <value> [--scope user|project|local
 | `model` | string |  | Default model, provider/model-id. |
 | `smallModel` | string |  | Cheap model for titles, summaries and compaction. |
 | `fallbackModels` | string[] |  | Tried in order when the model fails. |
-| `reasoning` | object |  | Reasoning effort, and an optional token budget for providers that take one ([S09] §5). |
+| `reasoning` | object |  | Reasoning effort, and an optional token budget for providers that take one. |
 | `reasoning.effort` | "off" \| "low" \| "medium" \| "high" |  |  |
 | `reasoning.budgetTokens` | integer |  |  |
-| `provider` | { [name]: object } |  | Custom providers and overrides ([S09] §2.1). |
+| `provider` | { [name]: object } |  | Custom providers and overrides. |
 | `disabledProviders` | string[] |  | Providers to hide and never call. |
 | `enabledProviders` | string[] \| null |  | Allow-list of providers (null = all). |
 | `agent` | string | `"build"` | Default primary agent. |
-| `agents` | { [name]: object } |  | Overrides for agents ([S07] §2). |
+| `agents` | { [name]: object } |  | Overrides for agents. |
 | `maxSteps` | integer | `100` | Model steps per turn before stopping. |
 | `instructions` | string[] |  | Extra rules files; merged across layers. |
 | `compaction` | object |  | When and how long conversations are summarised to fit the context window. |
@@ -32,7 +32,7 @@ Change values with `samcode config set <key> <value> [--scope user|project|local
 | `compaction.pruneToolOutputs` | boolean | `true` |  |
 | `edit` | object |  | Edit format: auto picks per model family; replace (search/replace) or patch. |
 | `edit.format` | "auto" \| "replace" \| "patch" | `"auto"` |  |
-| `permission` | object |  | Permission rules and mode ([S08] §3, [S10] §4). |
+| `permission` | object |  | Permission rules and mode. |
 | `permission.mode` | "default" \| "acceptEdits" \| "plan" \| "auto" |  |  |
 | `permission.trustedInstallHosts` | string[] |  |  |
 | `sandbox` | object |  | OS sandbox for shell commands (P2). |
@@ -61,9 +61,9 @@ Change values with `samcode config set <key> <value> [--scope user|project|local
 | `shell.windows` | "pwsh" \| "powershell" \| "git-bash" \| "cmd" |  |  |
 | `tools` | { [name]: boolean } |  | Turn optional tools on or off, e.g. web_search, lsp. |
 | `lsp` | { [name]: object } |  | Language servers by name (when tools.lsp is on). |
-| `ignore` | string[] |  | Globs the list, glob and grep tools skip, on top of .gitignore. |
-| `mcp` | { [name]: object } |  | MCP servers by name ([S12] §2). |
-| `hooks` | { [name]: object[] } |  | Shell hooks ([S12] §3). |
+| `ignore` | string[] |  | Globs the list, glob and grep tools skip, on top of.gitignore. |
+| `mcp` | { [name]: object } |  | MCP servers by name. |
+| `hooks` | { [name]: object[] } |  | Shell hooks. |
 | `plugins` | string[] |  | Plugin packages or files; merged across layers. |
 | `skills` | object |  | Folders with SKILL.md skills. |
 | `skills.paths` | string[] |  |  |
@@ -76,7 +76,7 @@ Change values with `samcode config set <key> <value> [--scope user|project|local
 | `currency.source` | "manual" |  |  |
 | `autoupdate` | "off" \| "notify" \| "auto" | `"notify"` | Update behaviour. |
 | `channel` | "stable" \| "beta" \| "nightly" | `"stable"` | Release channel. |
-| `telemetry` | boolean | `false` | Anonymous usage events; off by default ([S16] §5). |
+| `telemetry` | boolean | `false` | Anonymous usage events; off by default. |
 | `sessions` | object |  | Session retention and checkpoints (undo). |
 | `sessions.retentionDays` | integer | `90` |  |
 | `sessions.checkpoints` | object |  |  |

@@ -1,8 +1,8 @@
-> **Before any task, follow `BUILD-PLAN.md` §1 (mandatory spec reading + checklist marking).**
+> **Maintainers:** if `BUILD-PLAN.md` and `specs/` exist in your checkout, follow `BUILD-PLAN.md` §1 before any task (mandatory spec reading and checklist marking). They are private planning files: git-ignored, never committed or pushed. Contributors without them follow [CONTRIBUTING.md](CONTRIBUTING.md).
 
 # AGENTS.md — SamCode repository
 
-Context for AI coding agents (Claude Code, SamCode itself, Kilo, Cursor…) working on this repo. Specs live in `specs/00–18` (decision D2).
+Context for AI coding agents (Claude Code, SamCode itself, Kilo, Cursor…) working on this repo. Tags like `[S05] §4` in code comments point to the maintainers' private spec pack (`specs/`, not in the public repo).
 
 ## What this is
 SamCode: an MIT-licensed terminal coding agent that works with any model provider. TypeScript, Bun workspaces.
@@ -46,7 +46,9 @@ Agent loop `core/src/agent/runner.ts` · prompts `core/src/agent/prompts/` · to
 - Work goes on one branch per phase (`phase-1` … `phase-7`); each phase branch starts from the previous one. As of 2026-12-16, `phase-7` holds Phases 1–7, and origin has only `main` and `phase-1`.
 - **Never push, open PRs or merge unless the owner asks in that conversation.** Never force-push.
 - Several agents (Claude Code, antigravity…) may share this working tree. Run `git status` before committing, and commit only your own files.
-- Commits: `git commit -s`, a "Spec read receipt" block, and a changeset for user-facing changes. Log each finished task in the BUILD-PLAN progress table.
+- Commits: `git commit -s`, Conventional Commit messages, and a changeset for user-facing changes. Maintainers also add a "Spec read receipt" and log each finished task in the BUILD-PLAN progress table.
+- **Never commit `specs/`, `BUILD-PLAN.md` or `docs/dev/prototype-behaviour.md`** (git-ignored; the repository is public). Tests that read `specs/` skip when it is absent (`HAS_SPECS` in `packages/core/test/specs.ts`).
+- Branch names describe the change, never a phase number: `feat/…`, `fix/…`, `docs/…`, `test/…`, `refactor/…`, `chore/…`.
 
 ## TUI rendering rules (learned the hard way)
 - Inline mode (the default): Ink redraws the live region by erasing it, and lines that scrolled off the top can't be erased. **Never let the live region grow taller than the window**, or every redraw leaves a duplicate in the scrollback. Streaming text commits finished paragraphs to `<Static>` (`tui/src/state/stream-split.ts`), and the live tail is clipped with `fitRows`.

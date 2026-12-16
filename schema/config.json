@@ -44,10 +44,10 @@
       "required": [
         "effort"
       ],
-      "description": "Reasoning effort, and an optional token budget for providers that take one ([S09] §5)."
+      "description": "Reasoning effort, and an optional token budget for providers that take one."
     },
     "provider": {
-      "description": "Custom providers and overrides ([S09] §2.1).",
+      "description": "Custom providers and overrides.",
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -165,7 +165,7 @@
       "type": "string"
     },
     "agents": {
-      "description": "Overrides for agents ([S07] §2).",
+      "description": "Overrides for agents.",
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -214,7 +214,7 @@
             "required": [
               "effort"
             ],
-            "description": "Reasoning effort, and an optional token budget for providers that take one ([S09] §5)."
+            "description": "Reasoning effort, and an optional token budget for providers that take one."
           },
           "tools": {
             "type": "object",
@@ -336,7 +336,7 @@
       }
     },
     "permission": {
-      "description": "Permission rules and mode ([S08] §3, [S10] §4).",
+      "description": "Permission rules and mode.",
       "type": "object",
       "properties": {
         "mode": {
@@ -560,14 +560,14 @@
       }
     },
     "ignore": {
-      "description": "Globs the list, glob and grep tools skip, on top of .gitignore.",
+      "description": "Globs the list, glob and grep tools skip, on top of.gitignore.",
       "type": "array",
       "items": {
         "type": "string"
       }
     },
     "mcp": {
-      "description": "MCP servers by name ([S12] §2).",
+      "description": "MCP servers by name.",
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -664,7 +664,7 @@
       }
     },
     "hooks": {
-      "description": "Shell hooks ([S12] §3).",
+      "description": "Shell hooks.",
       "type": "object",
       "propertyNames": {
         "type": "string",
@@ -793,7 +793,7 @@
       ]
     },
     "telemetry": {
-      "description": "Anonymous usage events; off by default ([S16] §5).",
+      "description": "Anonymous usage events; off by default.",
       "type": "boolean"
     },
     "sessions": {

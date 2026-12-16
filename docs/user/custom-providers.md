@@ -1,7 +1,5 @@
 # Custom providers
 
-> Stub (Build Plan Task 2.3). Full page in the docs epic.
-
 Any OpenAI-compatible endpoint (vLLM, LiteLLM, LM Studio, a company gateway, a reseller) can be added
 under `provider` in your **user** config, `~/.config/samcode/config.jsonc`:
 

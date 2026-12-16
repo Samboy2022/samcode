@@ -10,3 +10,8 @@ coverage/
 # Bun --compile leftovers (temporary binaries)
 *.bun-build
 .samcode/config.local.jsonc
+# Maintainer-only planning material: kept locally, never published
+/specs/
+/BUILD-PLAN.md
+/docs/dev/prototype-behaviour.md
+CLAUDE.local.md

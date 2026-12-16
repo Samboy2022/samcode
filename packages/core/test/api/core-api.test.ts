@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { type CoreAPI, InProcessCoreClient } from '../../src/api/core-api.js';
 import { EventBus } from '../../src/bus/bus.js';
 import { SamCodeError } from '../../src/util/errors.js';
-import { specSection } from '../specs.js';
+import { HAS_SPECS, specSection } from '../specs.js';
 
 /** Method names declared in the `interface CoreAPI` block of [S05] §4. */
 function specMethodNames(): string[] {
@@ -39,7 +39,7 @@ const calls: Record<Exclude<keyof CoreAPI, 'subscribe'>, (c: CoreAPI) => Promise
 };
 
 describe('CoreAPI ([S05] §4)', () => {
-  it('has exactly the methods in the spec', () => {
+  it.skipIf(!HAS_SPECS)('has exactly the methods in the spec', () => {
     const fromSpec = specMethodNames();
     expect(fromSpec).toContain('subscribe');
     expect([...Object.keys(calls), 'subscribe'].sort()).toEqual([...fromSpec].sort());

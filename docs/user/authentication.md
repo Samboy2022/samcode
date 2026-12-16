@@ -1,7 +1,5 @@
 # Authentication
 
-> Stub (Build Plan Task 2.4). Full page in the docs epic.
-
 SamCode looks for a provider's key in this order, first match wins:
 
 1. `--api-key` on the command line (not recommended: it ends up in shell history);

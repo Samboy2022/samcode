@@ -31,7 +31,6 @@ SamCode detects colour support from `COLORTERM` and `TERM`:
 
 ## Gallery
 
-<!-- Screenshots of each theme arrive with the new TUI (Task 4.2). -->
 
 ## Custom themes
 

@@ -1,98 +1,152 @@
 # Contributing to SamCode
 
-Thanks for helping build SamCode: an MIT-licensed terminal coding agent that works with any model.
+Thanks for helping build SamCode, the MIT-licensed terminal coding agent that works with any model.
+Contributions of every size are welcome: bug reports, docs fixes, new themes, provider support,
+tests and features.
 
-> **Mandatory:** read [`BUILD-PLAN.md`](BUILD-PLAN.md) §1 before you start. It applies to humans and AI agents alike. Every task names the specs you must read first, and you must tick the checklist as you finish work.
+New to open source? Start with an issue labelled
+[`good first issue`](https://github.com/samcode-org/samcode/labels/good%20first%20issue) and read
+this page once. It covers everything you need.
 
-## Getting started
+## Ways to contribute
 
-### Requirements
-
-| Tool | Version |
+| You want to… | Do this |
 |---|---|
-| [Bun](https://bun.sh) | 1.4.2 (pinned in `package.json#packageManager` and `.bun-version`) |
-| Node.js | 22 LTS or 24 LTS (to test the npm install path) |
-| Git | 2.40+ |
-| ripgrep | any (used by tests later; the app downloads it if missing) |
+| Report a bug | [Open a bug report](https://github.com/samcode-org/samcode/issues/new/choose) with your OS, terminal, `samcode --version` and steps to reproduce. |
+| Ask for a feature | Open a feature request first and describe the problem, not just the solution. Wait for a maintainer before you build anything large. |
+| Ask for a provider | Use the provider request template. |
+| Fix a typo or docs | Send a pull request directly; no issue needed. |
+| Fix a bug | Send a pull request with a test that fails without your fix. |
+| Report a security problem | **Don't open a public issue.** Follow [SECURITY.md](SECURITY.md). |
 
-### Bootstrap
+## Your first pull request, step by step
+
+### 1. Set up the project
+
+Follow [docs/dev/development-setup.md](docs/dev/development-setup.md): fork, clone, `bun install`,
+`bun run dev`. It takes about five minutes.
+
+### 2. Create a branch
+
+Keep your fork's `main` in sync, then branch from it. Name the branch after the change:
 
 ```bash
-git clone https://github.com/Samboy2022/samcode.git && cd samcode
-bun install
-bun run dev              # runs packages/cli from source with hot reload
-bun run test             # vitest (unit + integration)
-bun run typecheck && bun run lint
-bun run build            # npm bundle + binary for this OS → dist/
-./dist/bin/samcode-<os>-<arch> --version
+git checkout main
+git pull upstream main
+git checkout -b fix/edit-tool-crlf        # or feat/…, docs/…, test/…, refactor/…
 ```
 
-`bun run dev` sets `SAMCODE_DATA_DIR=.samcode-dev`, so development never touches your real sessions.
-
-### Scripts
-
-| Script | What it does |
+| Prefix | For |
 |---|---|
-| `bun run dev` | CLI from source with `--watch` |
-| `bun run test` / `test:coverage` | Vitest across all packages (with coverage report in `coverage/`) |
-| `bun run typecheck` | `tsc` per package via Turborepo |
-| `bun run lint` | Biome (format + lint) **and** dependency-cruiser package boundaries |
-| `bun run format` | Biome auto-format |
-| `bun run build` | Turborepo builds + npm bundle + binary for the current OS |
-| `bun run build:all` | npm bundle + all 8 binaries + archives + `SHA256SUMS` |
-| `bun run check:size` | Bundle/binary size budget |
-| `bun run changeset` | Record a user-facing change |
+| `feat/` | a new feature |
+| `fix/` | a bug fix |
+| `docs/` | documentation only |
+| `test/` | tests only |
+| `refactor/` | code changes that don't change behaviour |
+| `chore/` | tooling, dependencies, CI |
 
-### Repository layout
+### 3. Make your change
 
-```text
-packages/core    engine (no UI code)          packages/tui     Ink UI (talks to core via CoreAPI only)
-packages/cli     the `samcode` binary          packages/sdk     HTTP/SSE client
-packages/plugin  plugin types                  packages/models  bundled model catalogue
-specs/           the specification pack        scripts/         build & release scripts
-docs/dev/        developer docs
+- Keep it focused: one pull request, one change.
+- Follow the [code style](#code-style) and the rules in [AGENTS.md](AGENTS.md).
+- Add or update tests. Every bug fix needs a test that fails without it.
+- Update the docs in `docs/user/` when users will notice the change.
+
+### 4. Check it
+
+```bash
+bun run typecheck && bun run lint && bun run test
+bun run test:e2e      # if you touched the terminal UI or the CLI
 ```
 
-Boundaries (enforced by `bun run lint`): `core` never imports `tui`; `tui` imports `core` **types only**; `tui` never imports `cli`.
+### 5. Commit
 
-## Contribution flow
+Use [Conventional Commits](https://www.conventionalcommits.org/) and **sign off** every commit
+(`-s` adds the line `Signed-off-by: Your Name <email>`). The sign-off is your agreement to the
+[Developer Certificate of Origin](https://developercertificate.org/): you wrote the change or have
+the right to submit it.
 
-1. **Issue first for features** (label `proposal`). Bugs can go straight to a PR.
-2. Pick a task in `BUILD-PLAN.md` whose **Depends on** tasks are all ticked.
-3. Read the task's 📚 specs, then write your **spec read receipt** (see below).
-4. Branch from `main`, use [Conventional Commits](https://www.conventionalcommits.org/) (`feat(core): …`, `fix(tui): …`).
-5. Sign off every commit (`git commit -s`, [DCO](https://developercertificate.org/)).
-6. Open a PR using the template. PRs are **squash-merged**.
-
-### Spec read receipt (required)
-
-```text
-Spec read receipt — Task 3.4 (S5.1 PermissionEngine)
-Read: S00, SAG, S05 §3–§7, S02 FR-4, S08 §3, S10 §4, S16 §2–§3, S15 §3
-Prototype files checked: packages/legacy/src/agent.ts (confirm flow)
+```bash
+git add <files>
+git commit -s -m "fix(core): keep CRLF line endings when editing a file"
 ```
 
-A PR without a read receipt is sent back without review.
+Format: `type(scope): what changed`. Types: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`,
+`chore`. Scopes: `core`, `tui`, `cli`, `sdk`, `models`, `docs`, `ci`.
 
-### PR checklist
+Forgot to sign off? `git commit --amend -s --no-edit` (last commit), or
+`git rebase --signoff main` (all commits on your branch).
 
-- [ ] Spec read receipt in the description
-- [ ] Sub-tasks ticked in `BUILD-PLAN.md` (`- [x] … — <date> · <you>`) + a Progress log line
-- [ ] Tests for every acceptance criterion (and for every bug fix)
-- [ ] `bun run typecheck && bun run lint && bun run test` green
-- [ ] Changeset added (`bun run changeset`) for user-facing changes
-- [ ] Docs updated (or a docs TODO issue)
-- [ ] Eval comparison for prompt/tool-description changes (`bun run evals -- --suite quick`, from Phase 8)
-- [ ] Screenshots/recording for UI changes
+### 6. Add a changeset (user-facing changes only)
 
-### Reviews
+```bash
+bun run changeset
+```
 
-One maintainer approval. Security-sensitive paths (`packages/core/src/permission/**`, `packages/core/src/tool/bash/**`) need two (see `.github/CODEOWNERS`).
+Pick the packages you changed, choose `patch` (fix) or `minor` (feature), and write one or two
+sentences **for users**. This text goes into the release notes. Skip it for docs-only, test-only and
+internal changes.
+
+### 7. Open the pull request
+
+```bash
+git push origin fix/edit-tool-crlf
+```
+
+Then open a pull request against `samcode-org/samcode:main` and fill in the template. Link the issue
+with `Closes #123`.
+
+### 8. Review
+
+- CI must pass on macOS, Linux and Windows.
+- One maintainer approval is needed. Security-sensitive code (`packages/core/src/permission/**`,
+  `packages/core/src/tool/bash/**`) needs two; see [`.github/CODEOWNERS`](.github/CODEOWNERS).
+- Answer review comments with new commits; don't force-push during review, so reviewers can see
+  what changed.
+- Pull requests are **squash-merged**, so the PR title becomes the commit message.
 
 ## Code style
 
-TypeScript strict + ESM, no default exports (except plugin entry points), Zod for all external input, `SamCodeError` with `code`/`hint` for user-facing errors, `AbortSignal` through anything cancellable, files under 400 lines, never `console.log` in library code (use the redacting logger). Windows is first-class: use `path` helpers, no POSIX-only assumptions. Full rules: [`AGENTS.md`](AGENTS.md).
+- TypeScript strict, ESM. No default exports (except plugin entry points).
+- Validate all external input (config, tool arguments, HTTP) with Zod.
+- User-facing errors are `SamCodeError` with a `code` and a `hint` that says how to fix it.
+- Pass an `AbortSignal` through anything async that can be cancelled.
+- Keep files under 400 lines, and one tool per folder under `packages/core/src/tool/`.
+- Never `console.log` in library code: use the redacting logger. Never log secrets.
+- **Windows is first-class:** use `path` helpers and don't assume a POSIX shell.
+- Formatting is automatic: `bun run format`.
+
+### Rules that keep SamCode safe
+
+1. Every tool call goes through `PermissionEngine.check()`. Never run a side effect without it, and
+   never weaken the hard-deny list (`packages/core/src/permission/hard-deny.ts`) without a security
+   review.
+2. `core` never imports `tui`; the UI learns about state through events only.
+3. Use the existing names for classes, events, config keys and statuses. Don't invent synonyms.
+4. Config changes go through the Zod schema in `packages/core/src/config/schema.ts`, followed by
+   `bun run gen:schema` (and a migration if a key is renamed).
+5. Nothing on the startup path may use the network.
+
+## Testing
+
+- Loop behaviour: use `MockLanguageModel` scripts, never a real model.
+- Terminal UI: component tests with `ink-testing-library`; whole-app behaviour with the
+  pseudo-terminal harness in `packages/cli/e2e/pty.ts`.
+- Wait for the expected output, not fixed delays: fixed sleeps make tests flaky on slow machines.
+- Tests must not touch your real settings or keychain. Use temporary folders and set
+  `SAMCODE_CONFIG_DIR`, `SAMCODE_DATA_DIR` and `HOME`.
+
+## Using AI coding agents
+
+You're welcome to use AI tools, including SamCode itself. [AGENTS.md](AGENTS.md) gives them the
+project rules. You are responsible for every line you submit: read it, test it, and be ready to
+explain it in review.
+
+## Code of conduct
+
+Be kind and assume good intent. Everyone taking part agrees to the
+[Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Licence
 
-By contributing you agree that your contributions are licensed under the [MIT License](LICENSE).
+By contributing, you agree that your contributions are licensed under the [MIT License](LICENSE).
